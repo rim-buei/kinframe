@@ -44,18 +44,21 @@ func (s *FSStore) resolve(key string) (string, error) {
 
 func (s *FSStore) classPath(full string) string { return full + ".storage_class" }
 
-func (s *FSStore) readClass(full string) string {
+func (s *FSStore) readClass(full string) (string, error) {
 	b, err := os.ReadFile(s.classPath(full))
-	if err != nil {
-		return ClassStandard
+	if os.IsNotExist(err) {
+		return ClassStandard, nil
 	}
-	return strings.TrimSpace(string(b))
+	return strings.TrimSpace(string(b)), err
 }
 
 func (s *FSStore) writeClass(full, class string) error {
 	if class == "" || class == ClassStandard {
-		_ = os.Remove(s.classPath(full))
-		return nil
+		err := os.Remove(s.classPath(full))
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
 	}
 	return os.WriteFile(s.classPath(full), []byte(class+"\n"), 0o644)
 }
@@ -87,8 +90,7 @@ func (s *FSStore) Put(_ context.Context, key string, body io.Reader, _ string) e
 	if err := os.Rename(tmp, full); err != nil {
 		return err
 	}
-	_ = s.writeClass(full, ClassStandard)
-	return nil
+	return s.writeClass(full, ClassStandard)
 }
 
 // Get opens an object for reading. Archived originals return ErrObjectArchived.
@@ -97,7 +99,11 @@ func (s *FSStore) Get(_ context.Context, key string) (io.ReadCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.readClass(full) == ClassGlacier {
+	class, err := s.readClass(full)
+	if err != nil {
+		return nil, err
+	}
+	if class == ClassGlacier {
 		return nil, ErrObjectArchived
 	}
 	return os.Open(full)
@@ -109,12 +115,11 @@ func (s *FSStore) Delete(_ context.Context, key string) error {
 	if err != nil {
 		return err
 	}
-	_ = os.Remove(s.classPath(full))
 	err = os.Remove(full)
-	if os.IsNotExist(err) {
-		return nil
+	if err != nil && !os.IsNotExist(err) {
+		return err
 	}
-	return err
+	return s.writeClass(full, ClassStandard)
 }
 
 // PresignPut is unsupported for the filesystem backend (upload via the app).
@@ -168,5 +173,5 @@ func (s *FSStore) StorageClassOf(key string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return s.readClass(full), nil
+	return s.readClass(full)
 }

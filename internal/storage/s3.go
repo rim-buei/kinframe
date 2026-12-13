@@ -8,7 +8,6 @@ import (
 )
 
 // ObjectStore is the S3-facing interface used by app and worker.
-// TODO: implement with AWS SDK v2 (presigned PUT, GetObject, CopyObject, DeleteObject).
 type ObjectStore interface {
 	PresignPut(ctx context.Context, key string, contentType string, expiry time.Duration) (url string, err error)
 	PresignGet(ctx context.Context, key string, expiry time.Duration) (url string, err error)
@@ -16,9 +15,8 @@ type ObjectStore interface {
 	Get(ctx context.Context, key string) (io.ReadCloser, error)
 	Delete(ctx context.Context, key string) error
 	// TransitionStorageClass moves an object between hot and archive classes.
-	// TODO: implement via CopyObject with StorageClass (Glacier Flexible Retrieval by default).
 	TransitionStorageClass(ctx context.Context, key string, storageClass string) error
-	// RestoreObject starts a Glacier restore. TODO: wire RestoreObject API + poll completion.
+	// RestoreObject starts a Glacier restore. Remote restores may require polling for completion.
 	RestoreObject(ctx context.Context, key string, days int, tier string) error
 }
 
