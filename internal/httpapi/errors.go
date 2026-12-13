@@ -29,7 +29,7 @@ func (s *Server) requestError(r *http.Request, err error) (int, string) {
 	case errors.Is(err, media.ErrTooLarge):
 		return http.StatusRequestEntityTooLarge, media.ErrTooLarge.Error()
 	}
-	for _, conflict := range []error{media.ErrForbiddenEdit, media.ErrOriginalArchived, media.ErrAlbumLimit, jobs.ErrJobConflict} {
+	for _, conflict := range []error{media.ErrForbiddenEdit, media.ErrOriginalArchived, media.ErrAlbumLimit, media.ErrUploadConflict, jobs.ErrJobConflict} {
 		if errors.Is(err, conflict) {
 			return http.StatusConflict, conflict.Error()
 		}

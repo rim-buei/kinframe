@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/rim-buei/kinframe/internal/library"
 	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/space"
@@ -75,19 +76,27 @@ func nextFile(reader *multipart.Reader) (*multipart.Part, error) {
 	}
 }
 
-func (s *Server) uploadPart(r *http.Request, access library.AlbumAccess, part *multipart.Part) (media.MediaItem, error) {
+func (s *Server) uploadPart(r *http.Request, access library.AlbumAccess, part *multipart.Part, key string) (media.MediaItem, error) {
 	ct := part.Header.Get("Content-Type")
 	if ct == "" {
 		ct = "application/octet-stream"
 	}
 	return s.library.Media.UploadMedia(r.Context(), media.UploadOptions{
 		AlbumID: access.Album.ID, UploadedBy: access.Account.ID, Filename: part.FileName(),
-		ContentType: ct, Body: part,
+		ContentType: ct, Body: part, UploadKey: key,
 	})
 }
 
 // The JSON API accepts one file per request.
 func (s *Server) uploadAlbumMedia(r *http.Request, access library.AlbumAccess) (media.MediaItem, error) {
+	key := r.Header.Get("Idempotency-Key")
+	if key != "" {
+		id, err := uuid.Parse(key)
+		if err != nil || id == uuid.Nil {
+			return media.MediaItem{}, validation.Error("invalid upload key")
+		}
+		key = id.String()
+	}
 	reader, err := r.MultipartReader()
 	if err != nil {
 		return media.MediaItem{}, errInvalidMultipart
@@ -99,7 +108,7 @@ func (s *Server) uploadAlbumMedia(r *http.Request, access library.AlbumAccess) (
 	if err != nil {
 		return media.MediaItem{}, err
 	}
-	return s.uploadPart(r, access, part)
+	return s.uploadPart(r, access, part, key)
 }
 
 func (s *Server) redirectAlbum(w http.ResponseWriter, r *http.Request, id, flash string, err error) {

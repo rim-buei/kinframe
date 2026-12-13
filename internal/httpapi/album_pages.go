@@ -78,7 +78,7 @@ func (s *Server) handleAlbumUploadForm(w http.ResponseWriter, r *http.Request) {
 			}
 			break
 		}
-		if _, err = s.uploadPart(r, access, part); err != nil {
+		if _, err = s.uploadPart(r, access, part, ""); err != nil {
 			failed++
 			if first == nil {
 				first = err

@@ -55,3 +55,41 @@ func TestBatchUploadForm(t *testing.T) {
 		})
 	}
 }
+
+func TestUploadKeyAPI(t *testing.T) {
+	s := albumServer(t)
+	ctx := auth.ContextWithAccount(t.Context(), auth.Account{ID: "u"})
+	photo := testutil.JPEG(t)
+	const key = "9b8109cb-76cd-4a25-8c60-cd8f9dbc8fe5"
+	for _, tc := range []struct {
+		key  string
+		data []byte
+		want int
+	}{
+		{"bad", photo, 400}, {key, photo, 201}, {key, photo, 201}, {key, append(photo, 1), 409}, {"", photo, 201},
+	} {
+		var body bytes.Buffer
+		form := multipart.NewWriter(&body)
+		part, err := form.CreateFormFile("file", "a.jpg")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = part.Write(tc.data); err != nil {
+			t.Fatal(err)
+		}
+		if err = form.Close(); err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequestWithContext(ctx, "POST", "/api/albums/b/media", &body)
+		r.Header.Set("Content-Type", form.FormDataContentType())
+		r.Header.Set("Idempotency-Key", tc.key)
+		w := httptest.NewRecorder()
+		s.http.Handler.ServeHTTP(w, r)
+		if w.Code != tc.want {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	if items, err := s.library.Media.ListMedia(ctx, "b"); err != nil || len(items) != 2 {
+		t.Fatal(items, err)
+	}
+}
