@@ -3,7 +3,7 @@ package jobs
 import (
 	"bytes"
 	"context"
-
+	"errors"
 	"io"
 	"log/slog"
 	"path/filepath"
@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/rim-buei/kinframe/internal/config"
-
+	"github.com/rim-buei/kinframe/internal/db"
 	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/storage"
 	"github.com/rim-buei/kinframe/internal/testutil"
@@ -104,20 +104,45 @@ func TestArchiveRestoreKeepsDerivatives(t *testing.T) {
 	_ = rc.Close()
 }
 
-func TestEnqueueConflict(t *testing.T) {
-	ctx, q, ms, _, _ := setupArchive(t)
-	al, err := ms.CreateAlbum(ctx, "sp1", "A", "", "a1")
+func TestConcurrentJobLifecycle(t *testing.T) {
+	ctx, q, ms, _, worker := setupArchive(t)
+	other, err := db.Open(worker.cfg.DatabasePath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := q.EnqueueArchive(ctx, al); err != nil {
+	defer other.Close()
+	al, err := ms.CreateAlbum(ctx, "sp1", "Trip", "", "a1")
+	if err != nil {
 		t.Fatal(err)
 	}
-	al, _ = ms.GetAlbum(ctx, al.ID)
-	if _, err := q.EnqueueArchive(ctx, al); err != ErrJobConflict {
-		// album is archiving, enqueue checks hot — different error is OK
-		if err == nil {
-			t.Fatal("expected error")
+	compete := func(op func(*Queue) (Job, error), expected error) Job {
+		t.Helper()
+		type result struct {
+			job Job
+			err error
 		}
+		results := make(chan result, 2)
+		start := make(chan struct{})
+		for _, queue := range []*Queue{q, NewQueue(other)} {
+			go func() {
+				<-start
+				job, err := op(queue)
+				results <- result{job, err}
+			}()
+		}
+		close(start)
+		a, b := <-results, <-results
+		if a.err != nil {
+			a, b = b, a
+		}
+		if a.err != nil || !errors.Is(b.err, expected) {
+			t.Fatalf("got %v and %v, want one %v", a.err, b.err, expected)
+		}
+		return a.job
+	}
+	queued := compete(func(queue *Queue) (Job, error) { return queue.EnqueueArchive(ctx, al) }, ErrJobConflict)
+	leased := compete(func(queue *Queue) (Job, error) { return queue.LeaseOne(ctx) }, ErrNoJob)
+	if leased.ID != queued.ID || leased.Attempts != 1 {
+		t.Fatal(leased)
 	}
 }

@@ -47,7 +47,7 @@ type Job struct {
 }
 
 var (
-	ErrJobConflict = errors.New("active job already exists for album")
+	ErrJobConflict = errors.New("album or job state has changed")
 	ErrNoJob       = errors.New("no job available")
 )
 
@@ -59,116 +59,99 @@ type Queue struct {
 // NewQueue wraps the database.
 func NewQueue(db *sql.DB) *Queue { return &Queue{db: db} }
 
-// EnqueueArchive creates an archive job and sets album → archiving (caller enforces authz).
+// EnqueueArchive and EnqueueRestore claim the album before inserting a job.
+// The caller's album snapshot may already be stale.
 func (q *Queue) EnqueueArchive(ctx context.Context, album media.Album) (Job, error) {
-	if album.ArchiveState != media.ArchiveHot {
-		return Job{}, fmt.Errorf("album must be hot to archive (state=%s)", album.ArchiveState)
-	}
-	return q.enqueue(ctx, album, TypeAlbumArchive, media.ArchiveArchiving)
+	return q.enqueue(ctx, album, TypeAlbumArchive)
 }
 
-// EnqueueRestore creates a restore job and sets album → restoring.
 func (q *Queue) EnqueueRestore(ctx context.Context, album media.Album) (Job, error) {
-	if album.ArchiveState != media.ArchiveGlacier {
-		return Job{}, fmt.Errorf("album must be glacier to restore (state=%s)", album.ArchiveState)
-	}
-	return q.enqueue(ctx, album, TypeAlbumRestore, media.ArchiveRestoring)
+	return q.enqueue(ctx, album, TypeAlbumRestore)
 }
 
-func (q *Queue) enqueue(ctx context.Context, album media.Album, typ JobType, next media.ArchiveState) (Job, error) {
-	var active int
-	err := q.db.QueryRowContext(ctx, `
-SELECT COUNT(1) FROM jobs
-WHERE album_id = ? AND status IN ('queued', 'running')
-`, album.ID).Scan(&active)
+type transition struct {
+	from, running, to media.ArchiveState
+}
+
+func (typ JobType) transition() (transition, error) {
+	switch typ {
+	case TypeAlbumArchive:
+		return transition{media.ArchiveHot, media.ArchiveArchiving, media.ArchiveGlacier}, nil
+	case TypeAlbumRestore:
+		return transition{media.ArchiveGlacier, media.ArchiveRestoring, media.ArchiveHot}, nil
+	default:
+		return transition{}, fmt.Errorf("unknown job type %q", typ)
+	}
+}
+
+const jobColumns = "id, type, album_id, space_id, status, progress_pct, eta_seconds, error, attempts, run_after, created_at, updated_at"
+
+func (q *Queue) enqueue(ctx context.Context, album media.Album, typ JobType) (Job, error) {
+	tr, err := typ.transition()
 	if err != nil {
 		return Job{}, err
 	}
-	if active > 0 {
-		return Job{}, ErrJobConflict
-	}
-
 	id := uuid.NewString()
-	tx, err := q.db.BeginTx(ctx, nil)
+	var job Job
+	err = database.WithTx(ctx, q.db, func(tx *sql.Tx) error {
+		if err := updateOne(ctx, tx, `
+UPDATE albums SET archive_state=?, archive_job_id=?, updated_at=datetime('now')
+WHERE id=? AND space_id=? AND archive_state=? AND deleted_at IS NULL
+AND NOT EXISTS (SELECT 1 FROM jobs WHERE album_id=albums.id AND status IN ('queued','running'))
+`, tr.running, id, album.ID, album.SpaceID, tr.from); err != nil {
+			return err
+		}
+		var scanErr error
+		job, scanErr = scanJob(tx.QueryRowContext(ctx, `
+INSERT INTO jobs (id,type,album_id,space_id,status)
+VALUES (?,?,?,?,'queued') RETURNING `+jobColumns, id, typ, album.ID, album.SpaceID))
+		return scanErr
+	})
 	if err != nil {
 		return Job{}, err
 	}
-	defer func() { _ = tx.Rollback() }()
-
-	_, err = tx.ExecContext(ctx, `
-INSERT INTO jobs (id, type, album_id, space_id, status)
-VALUES (?, ?, ?, ?, 'queued')
-`, id, string(typ), album.ID, album.SpaceID)
-	if err != nil {
-		return Job{}, err
-	}
-	_, err = tx.ExecContext(ctx, `
-UPDATE albums SET archive_state = ?, archive_job_id = ?, updated_at = datetime('now')
-WHERE id = ?
-`, string(next), id, album.ID)
-	if err != nil {
-		return Job{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return Job{}, err
-	}
-	return q.Get(ctx, id)
+	return job, nil
 }
 
-// Get loads a job by id.
+func updateOne(ctx context.Context, tx *sql.Tx, query string, args ...any) error {
+	result, err := tx.ExecContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrJobConflict
+	}
+	return nil
+}
+
 func (q *Queue) Get(ctx context.Context, id string) (Job, error) {
-	row := q.db.QueryRowContext(ctx, `
-SELECT id, type, album_id, space_id, status, progress_pct, eta_seconds, error, attempts, run_after, created_at, updated_at
-FROM jobs WHERE id = ?
-`, id)
-	return scanJob(row)
+	return scanJob(q.db.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM jobs WHERE id=?", id))
 }
 
-// LeaseOne claims the next queued job (single-writer friendly).
+// LeaseOne atomically claims a due job and returns the exact row claimed.
 func (q *Queue) LeaseOne(ctx context.Context) (Job, error) {
-	tx, err := q.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Job{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	var id string
-	err = tx.QueryRowContext(ctx, `
-SELECT id FROM jobs
-WHERE status = 'queued' AND run_after <= datetime('now')
-ORDER BY created_at ASC
-LIMIT 1
-`).Scan(&id)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Job{}, ErrNoJob
-	}
-	if err != nil {
-		return Job{}, err
-	}
-	_, err = tx.ExecContext(ctx, `
-UPDATE jobs SET status = 'running', attempts = attempts + 1, updated_at = datetime('now')
-WHERE id = ? AND status = 'queued'
-`, id)
-	if err != nil {
-		return Job{}, err
-	}
-	if err := tx.Commit(); err != nil {
-		return Job{}, err
-	}
-	return q.Get(ctx, id)
+	return scanJob(q.db.QueryRowContext(ctx, `
+UPDATE jobs SET status='running', attempts=attempts+1, updated_at=datetime('now')
+WHERE id=(SELECT id FROM jobs WHERE status='queued' AND run_after<=datetime('now')
+ ORDER BY created_at,rowid LIMIT 1)
+RETURNING `+jobColumns))
 }
 
-// SetProgress updates progress_pct.
 func (q *Queue) SetProgress(ctx context.Context, id string, pct int) error {
-	if pct < 0 {
-		pct = 0
+	result, err := q.db.ExecContext(ctx, `
+UPDATE jobs SET progress_pct=?, updated_at=datetime('now') WHERE id=? AND status='running'
+`, max(0, min(pct, 99)), id)
+	if err != nil {
+		return err
 	}
-	if pct > 100 {
-		pct = 100
+	n, err := result.RowsAffected()
+	if err == nil && n == 0 {
+		return ErrJobConflict
 	}
-	_, err := q.db.ExecContext(ctx, `
-UPDATE jobs SET progress_pct = ?, updated_at = datetime('now') WHERE id = ?
-`, pct, id)
 	return err
 }
 
