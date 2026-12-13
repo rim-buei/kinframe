@@ -9,3 +9,9 @@ dist
 kinframe
 README.md
 **/*_test.go
+
+.env.*
+.envrc
+.aws
+.codex
+.agents

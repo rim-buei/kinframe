@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/rim-buei/kinframe/internal/auth"
 	"github.com/rim-buei/kinframe/internal/config"
 	"github.com/rim-buei/kinframe/internal/db"
 	"github.com/rim-buei/kinframe/internal/httpapi"
@@ -48,6 +49,12 @@ func run() error {
 		return fmt.Errorf("config: %w", err)
 	}
 
+	if cmd == "app" {
+		if err := cfg.ValidateAuth(); err != nil {
+			return fmt.Errorf("auth config: %w", err)
+		}
+	}
+
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	slog.SetDefault(logger)
 
@@ -71,7 +78,7 @@ func run() error {
 
 	switch cmd {
 	case "app":
-		sealer, err := httpapi.RequireSessionSecret(cfg)
+		sealer, err := auth.NewSealer(cfg.SessionSecret)
 		if err != nil {
 			return err
 		}

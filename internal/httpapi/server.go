@@ -5,7 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"fmt"
+
 	"log/slog"
 	"net/http"
 	"os"
@@ -211,12 +211,4 @@ func BuildOIDC(ctx context.Context, cfg config.Config, logger *slog.Logger) (aut
 		return auth.NewFakeOIDC(cfg, real), nil
 	}
 	return real, nil
-}
-
-// RequireSessionSecret ensures SESSION_SECRET is present when serving auth cookies.
-func RequireSessionSecret(cfg config.Config) (*auth.Sealer, error) {
-	if cfg.SessionSecret == "" {
-		return nil, fmt.Errorf("SESSION_SECRET is required (set a long random string in the environment)")
-	}
-	return auth.NewSealer(cfg.SessionSecret)
 }

@@ -21,7 +21,7 @@ This repository is early MVP: SQLite, Docker Compose (Caddy + app + worker), Goo
 
 ```bash
 cp .env.example .env
-# Set SESSION_SECRET to a long random string.
+# Set SESSION_SECRET in .env to the output of openssl rand -hex 32.
 # Optionally set DEV_FAKE_OIDC=1 for local login without Google.
 # Or set GOOGLE_* client credentials.
 
@@ -32,16 +32,16 @@ curl -fsS http://localhost:8080/healthz
 
 Services:
 
-- caddy — reverse proxy on host port `8080`
+- caddy — reverse proxy on `127.0.0.1:8080`
 - app — HTTP + login; runs migrations on start
-- worker — polls `jobs` (archive/restore execution is TODO)
+- worker — processes archive/restore jobs and reclaims jobs after five minutes without a lease renewal
 
 ## Auth configuration
 
 | Variable | Purpose |
 |----------|---------|
 | `PUBLIC_BASE_URL` | Absolute origin for OIDC redirect URIs |
-| `SESSION_SECRET` | **Required.** AES key material for sealed cookies |
+| `SESSION_SECRET` | **Required.** Random cookie key material (minimum 32 bytes outside localhost) |
 | `SESSION_TTL_HOURS` | Session lifetime (default 720) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth web client |
 | `DEV_FAKE_OIDC` | `1` enables a local-only "Dev login" button |
