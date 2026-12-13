@@ -52,15 +52,16 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 		s.sessions = auth.NewSessionManager(db, sealer, cfg.SessionTTL, cfg.CookieSecure())
 	}
 
-	r := chi.NewRouter()
-	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
-	r.Use(middleware.Recoverer)
-	r.Use(middleware.Timeout(120 * time.Second))
+	root := chi.NewRouter()
+	root.Use(middleware.RequestID)
+	root.Use(middleware.RealIP)
+	root.Use(middleware.Recoverer)
+	standard := middleware.Timeout(2 * time.Minute)
 	if s.sessions != nil {
-		r.Use(auth.Middleware(s.sessions))
+		root.Use(auth.Middleware(s.sessions))
 	}
 
+	r := root.With(standard)
 	r.Get("/healthz", s.handleHealthz)
 
 	r.Get("/", s.handleSpacesHome)
@@ -71,7 +72,7 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 	r.Post("/spaces/{spaceID}/albums", s.handleSpaceCreateAlbumForm)
 
 	r.Get("/albums/{albumID}", s.handleAlbumPage)
-	r.Post("/albums/{albumID}/upload", s.handleAlbumUploadForm)
+	root.With(uploadTimeout).Post("/albums/{albumID}/upload", s.handleAlbumUploadForm)
 	r.Post("/albums/{albumID}/media/{mediaID}/delete", s.handleAlbumDeleteMediaForm)
 	r.Post("/albums/{albumID}/delete", s.handleAlbumDeleteForm)
 	r.Post("/albums/{albumID}/archive", s.albumJobForm(s.jobs.EnqueueArchive, "Archive queued"))
@@ -88,7 +89,8 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 
 	r.Get("/themes/{themeID}/static/*", s.handleThemeStatic)
 
-	r.Route("/api", func(r chi.Router) {
+	root.Route("/api", func(api chi.Router) {
+		r := api.With(standard)
 		r.Get("/", s.handleAPIRoot)
 		r.Get("/me", s.handleMe)
 
@@ -114,7 +116,7 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 		r.Patch("/albums/{albumID}", s.handleUpdateAlbum)
 		r.Delete("/albums/{albumID}", s.handleDeleteAlbum)
 		r.Get("/albums/{albumID}/media", s.handleListMedia)
-		r.Post("/albums/{albumID}/media", s.handleUploadMedia)
+		api.With(uploadTimeout).Post("/albums/{albumID}/media", s.handleUploadMedia)
 		r.Post("/albums/{albumID}/archive", s.albumJobAPI(s.jobs.EnqueueArchive))
 		r.Post("/albums/{albumID}/restore", s.albumJobAPI(s.jobs.EnqueueRestore))
 		r.Delete("/media/{mediaID}", s.handleDeleteMedia)
@@ -124,7 +126,7 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 
 	s.http = &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           r,
+		Handler:           root,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	return s, nil

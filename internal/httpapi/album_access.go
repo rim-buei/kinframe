@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"context"
 	"io"
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/rim-buei/kinframe/internal/library"
@@ -37,6 +39,21 @@ func (s *Server) pageAlbum(w http.ResponseWriter, r *http.Request, minRole space
 		return library.AlbumAccess{}, false
 	}
 	return access, true
+}
+
+// Give slow uploads their own budget. Context cancellation alone cannot
+// interrupt a blocked request body read.
+func uploadTimeout(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		deadline := time.Now().Add(30 * time.Minute)
+		ctx, cancel := context.WithDeadline(r.Context(), deadline)
+		defer cancel()
+		controller := http.NewResponseController(w)
+		if controller.SetReadDeadline(deadline) == nil {
+			defer controller.SetReadDeadline(time.Time{})
+		}
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }
 
 const errInvalidMultipart = validation.Error("invalid multipart form")

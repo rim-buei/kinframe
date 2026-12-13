@@ -124,7 +124,8 @@
       const xhr = new XMLHttpRequest();
       xhr.open("POST", form.dataset.endpoint);
       xhr.responseType = "json";
-      xhr.timeout = 150000;
+      // Leave time for the server to report an upload deadline.
+      xhr.timeout = 31 * 60 * 1000;
       xhr.upload.onprogress = event => {
         if (!event.lengthComputable) return;
         const fraction = event.loaded / event.total;
