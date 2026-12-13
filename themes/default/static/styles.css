@@ -786,6 +786,11 @@ html:has(.viewer[open]) { overflow: hidden; }
 .viewer button:focus-visible { outline: 2px solid white; }
 
 /* Batch uploads */
+.upload-panel.dragging {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
 .upload-panel [hidden] { display: none; }
 .upload-panel .stack { margin: 0; }
 .upload-panel p {

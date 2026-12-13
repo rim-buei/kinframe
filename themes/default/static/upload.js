@@ -40,29 +40,35 @@
     button.textContent = "Remove";
     button.setAttribute("aria-label", "Remove " + entry.file.name);
     button.addEventListener("click", () => {
-      const remaining = new DataTransfer();
-      for (const other of entries) {
-        if (other !== entry) remaining.items.add(other.file);
-      }
-      input.files = remaining.files;
       const sibling = entry.row.nextElementSibling || entry.row.previousElementSibling;
       if (entry.preview) URL.revokeObjectURL(entry.preview);
       entry.row.remove();
       entries = entries.filter(other => other !== entry);
+      syncFiles();
       updateSelection();
       (sibling?.querySelector("button") || input).focus();
     });
     entry.row.append(button);
   }
 
-  input.addEventListener("change", () => {
-    for (const entry of entries) {
-      if (entry.preview) URL.revokeObjectURL(entry.preview);
+  function syncFiles() {
+    const selection = new DataTransfer();
+    for (const entry of entries) selection.items.add(entry.file);
+    input.files = selection.files;
+  }
+
+  function addFiles(files) {
+    if (busy || !files.length) return;
+    if (!window.DataTransfer) {
+      for (const entry of entries) {
+        if (entry.preview) URL.revokeObjectURL(entry.preview);
+      }
+      entries = [];
+      list.replaceChildren();
+      results.hidden = true;
+      submit.textContent = "Upload";
     }
-    list.replaceChildren();
-    submit.textContent = "Upload";
-    progress.hidden = results.hidden = true;
-    entries = Array.from(input.files, file => {
+    for (const file of files) {
       const row = document.createElement("li");
       const name = document.createElement("span");
       const label = document.createElement("span");
@@ -80,10 +86,31 @@
         if (file.type.startsWith("image/")) addPreview(entry);
       }
       if (window.DataTransfer) addRemoveButton(entry);
-      return entry;
-    });
+      entries.push(entry);
+    }
+    if (window.DataTransfer) syncFiles();
     updateSelection();
-  });
+  }
+
+  input.addEventListener("change", () => addFiles(input.files));
+
+  if (window.DataTransfer) {
+    form.querySelector("#upload-help").append(" Drop files here or choose more to add to the list.");
+    form.addEventListener("dragover", event => {
+      if (!event.dataTransfer.types.includes("Files")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = busy ? "none" : "copy";
+      form.classList.toggle("dragging", !busy);
+    });
+    form.addEventListener("dragleave", event => {
+      if (!form.contains(event.relatedTarget)) form.classList.remove("dragging");
+    });
+    form.addEventListener("drop", event => {
+      event.preventDefault();
+      form.classList.remove("dragging");
+      addFiles(event.dataTransfer.files);
+    });
+  }
 
   function updateSelection() {
     list.hidden = !entries.length;
