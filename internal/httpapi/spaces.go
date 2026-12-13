@@ -207,6 +207,7 @@ func (s *Server) handleListInvites(w http.ResponseWriter, r *http.Request) {
 			"max_uses":   inv.MaxUses,
 			"expires_at": formatOptTime(inv.ExpiresAt),
 			"revoked_at": formatOptTime(inv.RevokedAt),
+			"status":     inv.Status(),
 			"created_by": inv.CreatedBy,
 		})
 	}

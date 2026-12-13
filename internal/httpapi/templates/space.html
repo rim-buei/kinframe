@@ -82,12 +82,13 @@
     <thead><tr><th>Role</th><th>Uses</th><th>Status</th><th></th></tr></thead>
     <tbody>
     {{range .Invites}}
+    {{$status := .Status}}
     <tr>
       <td>{{.DefaultRole}}</td>
       <td>{{.UseCount}}{{if .MaxUses}} / {{.MaxUses}}{{end}}</td>
-      <td>{{if .RevokedAt}}revoked{{else}}active{{end}}</td>
+      <td>{{$status}}</td>
       <td>
-        {{if not .RevokedAt}}
+        {{if eq $status "active"}}
         <form method="post" action="/spaces/{{$.Space.Slug}}/invites/{{.ID}}/revoke">
           <button class="ghost" type="submit">Revoke</button>
         </form>

@@ -56,6 +56,20 @@ type InviteLink struct {
 	UseCount    int
 }
 
+// Status is shared by invite listings and acceptance checks.
+func (inv InviteLink) Status() string {
+	switch {
+	case inv.RevokedAt != nil:
+		return "revoked"
+	case inv.ExpiresAt != nil && !time.Now().Before(*inv.ExpiresAt):
+		return "expired"
+	case inv.MaxUses != nil && inv.UseCount >= *inv.MaxUses:
+		return "exhausted"
+	default:
+		return "active"
+	}
+}
+
 // CreatedInvite is returned once with the plaintext token.
 type CreatedInvite struct {
 	Invite InviteLink
@@ -488,9 +502,7 @@ func (s *Store) LookupInviteByToken(ctx context.Context, token string) (InviteLi
 	if err != nil {
 		return InviteLink{}, Space{}, err
 	}
-	if sp.DeletedAt != nil || inv.RevokedAt != nil ||
-		(inv.ExpiresAt != nil && !time.Now().Before(*inv.ExpiresAt)) ||
-		(inv.MaxUses != nil && inv.UseCount >= *inv.MaxUses) {
+	if sp.DeletedAt != nil || inv.Status() != "active" {
 		return InviteLink{}, Space{}, ErrInviteGone
 	}
 	return inv, sp, nil
