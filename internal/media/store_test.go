@@ -3,7 +3,7 @@ package media
 import (
 	"bytes"
 	"context"
-
+	"io/fs"
 	"path/filepath"
 	"testing"
 
@@ -123,5 +123,48 @@ func TestBuildImageDerivatives(t *testing.T) {
 	}
 	if w != 64 || h != 48 || len(th.JPEG) == 0 || len(pr.JPEG) == 0 {
 		t.Fatalf("%d %d thumb=%d preview=%d", w, h, len(th.JPEG), len(pr.JPEG))
+	}
+}
+
+func TestUploadRollbackAndAlbumDeletion(t *testing.T) {
+	ctx := t.Context()
+	st, sp, owner := setupMedia(t)
+	al, err := st.CreateAlbum(ctx, sp, "Trip", "", owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	upload := func(user string) (MediaItem, error) {
+		return st.UploadMedia(ctx, UploadOptions{AlbumID: al.ID, UploadedBy: user, Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
+	}
+	if _, err := upload("missing"); err == nil {
+		t.Fatal("expected foreign key error")
+	}
+	root := st.objects.(*storage.FSStore).Root()
+	if err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			t.Errorf("orphan object %s", path)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	item, err := upload(owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = st.DeleteAlbum(ctx, al.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = st.GetAlbum(ctx, al.ID); err != ErrNotFound {
+		t.Fatal(err)
+	}
+	if cards, err := st.ListAlbumCards(ctx, sp); err != nil || len(cards) > 0 {
+		t.Fatal(cards, err)
+	}
+	if albums, err := st.ListAlbums(ctx, sp); err != nil || len(albums) > 0 {
+		t.Fatal(albums, err)
+	}
+	if m, err := st.GetMedia(ctx, item.ID); err != nil || m.DeletedAt == nil {
+		t.Fatal(m, err)
 	}
 }

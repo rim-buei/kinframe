@@ -270,7 +270,9 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 	}
 	if album.MaxItems != nil {
 		var n int
-		_ = s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM media WHERE album_id = ? AND deleted_at IS NULL`, album.ID).Scan(&n)
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM media WHERE album_id = ? AND deleted_at IS NULL`, album.ID).Scan(&n); err != nil {
+			return MediaItem{}, err
+		}
 		if n >= *album.MaxItems {
 			return MediaItem{}, ErrAlbumLimit
 		}
@@ -316,49 +318,67 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 		thumb, preview = th, pr
 	}
 
-	if err := s.objects.Put(ctx, origKey, bytes.NewReader(raw), opt.ContentType); err != nil {
-		return MediaItem{}, fmt.Errorf("put original: %w", err)
+	files := []struct {
+		key, contentType string
+		data             []byte
+	}{
+		{origKey, opt.ContentType, raw}, {thumbKey, "image/jpeg", thumb.JPEG}, {previewKey, "image/jpeg", preview.JPEG},
 	}
-	if err := s.objects.Put(ctx, thumbKey, bytes.NewReader(thumb.JPEG), "image/jpeg"); err != nil {
-		_ = s.objects.Delete(ctx, origKey)
-		return MediaItem{}, fmt.Errorf("put thumb: %w", err)
+	var stored []string
+	cleanup := func(cause error) error {
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		for _, key := range stored {
+			if err := s.objects.Delete(cleanupCtx, key); err != nil {
+				cause = errors.Join(cause, fmt.Errorf("cleanup upload: %w", err))
+			}
+		}
+		return cause
 	}
-	if err := s.objects.Put(ctx, previewKey, bytes.NewReader(preview.JPEG), "image/jpeg"); err != nil {
-		_ = s.objects.Delete(ctx, origKey)
-		_ = s.objects.Delete(ctx, thumbKey)
-		return MediaItem{}, fmt.Errorf("put preview: %w", err)
+	for _, file := range files {
+		if err := s.objects.Put(ctx, file.key, bytes.NewReader(file.data), file.contentType); err != nil {
+			return MediaItem{}, cleanup(fmt.Errorf("store upload: %w", err))
+		}
+		stored = append(stored, file.key)
 	}
 
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return MediaItem{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	_, err = tx.ExecContext(ctx, `
+	err = database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
+		// State and quota may have changed while decoding or writing objects.
+		var maxItems sql.NullInt64
+		err := tx.QueryRowContext(ctx, `
+UPDATE albums SET updated_at=datetime('now')
+WHERE id=? AND archive_state='hot' AND deleted_at IS NULL RETURNING max_items`, album.ID).Scan(&maxItems)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrForbiddenEdit
+		}
+		if err != nil {
+			return err
+		}
+		if maxItems.Valid {
+			var count int64
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM media WHERE album_id=? AND deleted_at IS NULL`, album.ID).Scan(&count); err != nil {
+				return err
+			}
+			if count >= maxItems.Int64 {
+				return ErrAlbumLimit
+			}
+		}
+		_, err = tx.ExecContext(ctx, `
 INSERT INTO media (id, album_id, space_id, kind, original_key, byte_size, content_type, width, height, checksum, uploaded_by)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `, mediaID, album.ID, album.SpaceID, string(kind), origKey, len(raw), opt.ContentType, width, height, checksum, opt.UploadedBy)
-	if err != nil {
-		return MediaItem{}, err
-	}
-	_, err = tx.ExecContext(ctx, `
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `
 INSERT INTO media_derivatives (id, media_id, kind, object_key, byte_size, width, height)
-VALUES (?, ?, 'thumb', ?, ?, ?, ?)
-`, uuid.NewString(), mediaID, thumbKey, len(thumb.JPEG), thumb.Width, thumb.Height)
+VALUES (?, ?, 'thumb', ?, ?, ?, ?), (?, ?, 'preview', ?, ?, ?, ?)
+`, uuid.NewString(), mediaID, thumbKey, len(thumb.JPEG), thumb.Width, thumb.Height,
+			uuid.NewString(), mediaID, previewKey, len(preview.JPEG), preview.Width, preview.Height)
+		return err
+	})
 	if err != nil {
-		return MediaItem{}, err
-	}
-	_, err = tx.ExecContext(ctx, `
-INSERT INTO media_derivatives (id, media_id, kind, object_key, byte_size, width, height)
-VALUES (?, ?, 'preview', ?, ?, ?, ?)
-`, uuid.NewString(), mediaID, previewKey, len(preview.JPEG), preview.Width, preview.Height)
-	if err != nil {
-		return MediaItem{}, err
-	}
-	_, _ = tx.ExecContext(ctx, `UPDATE albums SET updated_at = datetime('now') WHERE id = ?`, album.ID)
-	if err := tx.Commit(); err != nil {
-		return MediaItem{}, err
+		return MediaItem{}, cleanup(err)
 	}
 	return s.GetMedia(ctx, mediaID)
 }
