@@ -10,6 +10,9 @@
   const results = form.querySelector("[data-results]");
   const retry = form.querySelector("[data-retry]");
   const limit = Number(form.dataset.limit);
+  const pause = form.querySelector("[data-pause]");
+  const actions = document.querySelectorAll(".archive-bar button, .danger-zone button, .media-grid button");
+  let paused = false;
   let entries = [];
   let busy = false;
 
@@ -21,6 +24,7 @@
 
   input.addEventListener("change", () => {
     list.replaceChildren();
+    submit.textContent = "Upload";
     progress.hidden = results.hidden = true;
     entries = Array.from(input.files, file => {
       const row = document.createElement("li");
@@ -76,11 +80,16 @@
     if (!batch.length) return;
     busy = input.disabled = submit.disabled = true;
     results.hidden = true;
+    paused = false;
+    pause.hidden = batch.length < 2;
+    for (const button of actions) button.disabled = true;
     progress.hidden = false;
     progress.value = 0;
     const bytes = batch.reduce((total, e) => total + Math.max(e.file.size, 1), 0);
     let done = 0;
     for (const [i, entry] of batch.entries()) {
+      if (paused) break;
+      pause.hidden = i === batch.length - 1;
       summary.textContent = `Uploading ${i + 1} of ${batch.length} · ${entry.file.name}`;
       const size = Math.max(entry.file.size, 1);
       await send(entry, fraction => {
@@ -89,6 +98,8 @@
       done += size;
     }
     busy = input.disabled = false;
+    pause.hidden = true;
+    for (const button of actions) button.disabled = false;
     const saved = entries.filter(e => e.state === "saved").length;
     if (saved === entries.length) {
       progress.value = 100;
@@ -98,7 +109,11 @@
       return;
     }
     progress.hidden = true;
-    summary.textContent = `${saved} of ${entries.length} saved. ${entries.length - saved} not saved.`;
+    const pending = entries.filter(e => e.state === "ready").length;
+    submit.disabled = pending === 0;
+    submit.textContent = pending ? "Resume" : "Upload";
+    summary.textContent = `${saved} of ${entries.length} saved.` +
+      (pending ? ` ${pending} waiting.` : ` ${entries.length - saved} not saved.`);
     retry.hidden = !entries.some(e => e.state === "failed");
     results.hidden = false;
   }
@@ -106,6 +121,16 @@
   form.addEventListener("submit", event => {
     event.preventDefault();
     upload("ready");
+  });
+  pause.addEventListener("click", () => {
+    paused = true;
+    pause.hidden = true;
+    summary.textContent = "Finishing this file before pausing…";
+  });
+  window.addEventListener("beforeunload", event => {
+    if (!busy) return;
+    event.preventDefault();
+    event.returnValue = true;
   });
   retry.addEventListener("click", () => upload("failed"));
 })();

@@ -32,6 +32,7 @@
     <div class="stack">
       <input type="file" name="file" accept="image/*,video/*" multiple required aria-label="Choose photos or videos" aria-describedby="upload-help">
       <button type="submit">Upload</button>
+      <button type="button" class="ghost" data-pause hidden>Pause after this file</button>
     </div>
     <p id="upload-help">Choose one or more photos or videos. Up to {{fileSize .UploadLimit}} each.</p>
     <p role="status" data-summary></p>
