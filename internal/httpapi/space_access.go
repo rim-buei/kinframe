@@ -31,7 +31,7 @@ func (s *Server) apiSpace(w http.ResponseWriter, r *http.Request, min space.Role
 	}
 	access, err := s.loadSpace(r, a, min)
 	if err != nil {
-		writeSpaceErr(w, err)
+		s.apiError(w, r, err)
 		return spaceAccess{}, false
 	}
 	return access, true
@@ -52,11 +52,7 @@ func (s *Server) pageSpace(w http.ResponseWriter, r *http.Request, min space.Rol
 	}
 	access, err := s.loadSpace(r, a, min)
 	if err != nil {
-		if min == space.RoleViewer {
-			http.Error(w, "not found", http.StatusNotFound)
-		} else {
-			http.Error(w, "forbidden", http.StatusForbidden)
-		}
+		s.accessError(w, r, err, min)
 		return spaceAccess{}, false
 	}
 	return access, true

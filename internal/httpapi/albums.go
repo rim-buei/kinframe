@@ -2,7 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
-	"errors"
+
 	"io"
 	"net/http"
 	"strconv"
@@ -46,25 +46,6 @@ func mediaJSON(m media.MediaItem) map[string]any {
 	}
 }
 
-func writeMediaErr(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, media.ErrNotFound), errors.Is(err, space.ErrNotFound):
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
-	case errors.Is(err, space.ErrForbidden):
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden"})
-	case errors.Is(err, media.ErrForbiddenEdit):
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
-	case errors.Is(err, media.ErrOriginalArchived):
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
-	case errors.Is(err, media.ErrTooLarge):
-		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": err.Error()})
-	case errors.Is(err, media.ErrAlbumLimit):
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
-	default:
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-	}
-}
-
 func (s *Server) handleListAlbums(w http.ResponseWriter, r *http.Request) {
 	access, ok := s.apiSpace(w, r, space.RoleViewer)
 	if !ok {
@@ -72,8 +53,7 @@ func (s *Server) handleListAlbums(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := s.media.ListAlbums(r.Context(), access.Space.ID)
 	if err != nil {
-		s.logger.Error("list albums", "err", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		s.apiError(w, r, err)
 		return
 	}
 	out := make([]map[string]any, 0, len(list))
@@ -98,7 +78,7 @@ func (s *Server) handleCreateAlbum(w http.ResponseWriter, r *http.Request) {
 	}
 	al, err := s.media.CreateAlbum(r.Context(), access.Space.ID, body.Title, body.Description, access.Account.ID)
 	if err != nil {
-		writeMediaErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, albumJSON(al))
@@ -129,7 +109,7 @@ func (s *Server) handleUpdateAlbum(w http.ResponseWriter, r *http.Request) {
 	}
 	updated, err := s.media.UpdateAlbum(r.Context(), al.ID, body.Title, body.Description)
 	if err != nil {
-		writeMediaErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, albumJSON(updated))
@@ -142,7 +122,7 @@ func (s *Server) handleDeleteAlbum(w http.ResponseWriter, r *http.Request) {
 	}
 	al := access.Album
 	if err := s.media.DeleteAlbum(r.Context(), al.ID); err != nil {
-		writeMediaErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -156,8 +136,7 @@ func (s *Server) handleListMedia(w http.ResponseWriter, r *http.Request) {
 	al := access.Album
 	list, err := s.media.ListMedia(r.Context(), al.ID)
 	if err != nil {
-		s.logger.Error("list media", "err", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		s.apiError(w, r, err)
 		return
 	}
 	out := make([]map[string]any, 0, len(list))
@@ -174,7 +153,7 @@ func (s *Server) handleUploadMedia(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := s.uploadAlbumMedia(r, access)
 	if err != nil {
-		writeMediaErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, mediaJSON(item))
@@ -187,15 +166,15 @@ func (s *Server) handleDeleteMedia(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := s.media.GetMedia(r.Context(), chi.URLParam(r, "mediaID"))
 	if err != nil {
-		writeMediaErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	if _, _, err := s.spaces.RequireMembership(r.Context(), item.SpaceID, a.ID, space.RoleEditor); err != nil {
-		writeMediaErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	if err := s.media.SoftDeleteMedia(r.Context(), item.AlbumID, item.ID); err != nil {
-		writeMediaErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -208,11 +187,11 @@ func (s *Server) handleMediaFile(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := s.media.GetMedia(r.Context(), chi.URLParam(r, "mediaID"))
 	if err != nil || item.DeletedAt != nil {
-		writeMediaErr(w, media.ErrNotFound)
+		s.apiError(w, r, media.ErrNotFound)
 		return
 	}
 	if _, _, err := s.spaces.RequireMembership(r.Context(), item.SpaceID, a.ID, space.RoleViewer); err != nil {
-		writeMediaErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	kind := r.URL.Query().Get("kind")
@@ -221,7 +200,7 @@ func (s *Server) handleMediaFile(w http.ResponseWriter, r *http.Request) {
 	}
 	rc, ct, err := s.media.OpenObject(r.Context(), item, kind)
 	if err != nil {
-		writeMediaErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	defer rc.Close()

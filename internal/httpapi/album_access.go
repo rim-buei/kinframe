@@ -2,7 +2,7 @@ package httpapi
 
 import (
 	"context"
-	"errors"
+	"github.com/rim-buei/kinframe/internal/validation"
 	"net/http"
 	"net/url"
 
@@ -38,7 +38,7 @@ func (s *Server) apiAlbum(w http.ResponseWriter, r *http.Request, minRole space.
 	}
 	access, err := s.loadAlbum(r.Context(), chi.URLParam(r, "albumID"), a, minRole)
 	if err != nil {
-		writeMediaErr(w, err)
+		s.apiError(w, r, err)
 		return albumAccess{}, false
 	}
 	return access, true
@@ -52,22 +52,13 @@ func (s *Server) pageAlbum(w http.ResponseWriter, r *http.Request, minRole space
 	}
 	access, err := s.loadAlbum(r.Context(), chi.URLParam(r, "albumID"), a, minRole)
 	if err != nil {
-		// A read-only page must not disclose a private album's existence.
-		switch {
-		case errors.Is(err, space.ErrForbidden) && minRole != space.RoleViewer:
-			http.Error(w, "forbidden", http.StatusForbidden)
-		case errors.Is(err, space.ErrForbidden), errors.Is(err, space.ErrNotFound), errors.Is(err, media.ErrNotFound):
-			http.Error(w, "not found", http.StatusNotFound)
-		default:
-			s.logger.Error("load album", "err", err)
-			http.Error(w, "Could not load album.", http.StatusInternalServerError)
-		}
+		s.accessError(w, r, err, minRole)
 		return albumAccess{}, false
 	}
 	return access, true
 }
 
-var errInvalidMultipart = errors.New("invalid multipart form")
+const errInvalidMultipart = validation.Error("invalid multipart form")
 
 func (s *Server) uploadAlbumMedia(r *http.Request, access albumAccess) (media.MediaItem, error) {
 	if err := r.ParseMultipartForm(s.cfg.MaxUploadBytes + (1 << 20)); err != nil {
@@ -75,7 +66,7 @@ func (s *Server) uploadAlbumMedia(r *http.Request, access albumAccess) (media.Me
 	}
 	file, hdr, err := r.FormFile("file")
 	if err != nil {
-		return media.MediaItem{}, errors.New("file required")
+		return media.MediaItem{}, validation.Error("file required")
 	}
 	defer file.Close()
 	ct := hdr.Header.Get("Content-Type")
@@ -88,10 +79,10 @@ func (s *Server) uploadAlbumMedia(r *http.Request, access albumAccess) (media.Me
 	})
 }
 
-func redirectAlbum(w http.ResponseWriter, r *http.Request, id, flash string, err error) {
+func (s *Server) redirectAlbum(w http.ResponseWriter, r *http.Request, id, flash string, err error) {
 	params := url.Values{}
 	if err != nil {
-		params.Set("error", err.Error())
+		params.Set("error", s.errorMessage(r, err))
 	} else {
 		params.Set("flash", flash)
 	}

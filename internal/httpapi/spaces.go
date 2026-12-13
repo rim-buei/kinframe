@@ -2,7 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
-	"errors"
+
 	"net/http"
 	"time"
 
@@ -18,17 +18,6 @@ func (s *Server) requireAccount(w http.ResponseWriter, r *http.Request) (auth.Ac
 		return auth.Account{}, false
 	}
 	return a, true
-}
-
-func writeSpaceErr(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, space.ErrNotFound):
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
-	case errors.Is(err, space.ErrForbidden):
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden"})
-	default:
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-	}
 }
 
 func spaceJSON(sw space.SpaceWithRole) map[string]any {
@@ -48,8 +37,7 @@ func (s *Server) handleListSpaces(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := s.spaces.ListSpacesForAccount(r.Context(), a.ID)
 	if err != nil {
-		s.logger.Error("list spaces", "err", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		s.apiError(w, r, err)
 		return
 	}
 	out := make([]map[string]any, 0, len(list))
@@ -73,7 +61,7 @@ func (s *Server) handleCreateSpace(w http.ResponseWriter, r *http.Request) {
 	}
 	sw, err := s.spaces.CreateSpace(r.Context(), body.Name, a.ID)
 	if err != nil {
-		writeSpaceErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, spaceJSON(sw))
@@ -101,7 +89,7 @@ func (s *Server) handleUpdateSpace(w http.ResponseWriter, r *http.Request) {
 	}
 	updated, err := s.spaces.UpdateSpaceName(r.Context(), access.Space.ID, body.Name)
 	if err != nil {
-		writeSpaceErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 
@@ -114,7 +102,7 @@ func (s *Server) handleDeleteSpace(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.spaces.SoftDeleteSpace(r.Context(), access.Space.ID); err != nil {
-		writeSpaceErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -127,8 +115,7 @@ func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	members, err := s.spaces.ListMembers(r.Context(), access.Space.ID)
 	if err != nil {
-		s.logger.Error("list members", "err", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		s.apiError(w, r, err)
 		return
 	}
 	out := make([]map[string]any, 0, len(members))
@@ -157,7 +144,7 @@ func (s *Server) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.spaces.UpdateMemberRole(r.Context(), access.Space.ID, chi.URLParam(r, "accountID"), space.Role(body.Role), access.Member.Role); err != nil {
-		writeSpaceErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -169,7 +156,7 @@ func (s *Server) handleRemoveMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.spaces.RemoveMember(r.Context(), access.Space.ID, chi.URLParam(r, "accountID"), access.Member.Role); err != nil {
-		writeSpaceErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -187,7 +174,7 @@ func (s *Server) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	created, err := s.createInvite(r, access, body)
 	if err != nil {
-		writeSpaceErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{
@@ -209,8 +196,7 @@ func (s *Server) handleListInvites(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := s.spaces.ListInvites(r.Context(), access.Space.ID)
 	if err != nil {
-		s.logger.Error("list invites", "err", err)
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
+		s.apiError(w, r, err)
 		return
 	}
 	out := make([]map[string]any, 0, len(list))
@@ -234,7 +220,7 @@ func (s *Server) handleRevokeInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.spaces.RevokeInvite(r.Context(), access.Space.ID, chi.URLParam(r, "inviteID")); err != nil {
-		writeSpaceErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -254,7 +240,7 @@ func (s *Server) handleAcceptInviteAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	sp, m, err := s.spaces.AcceptInvite(r.Context(), body.Token, a.ID)
 	if err != nil {
-		writeSpaceErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, spaceJSON(space.SpaceWithRole{Space: sp, Role: m.Role}))

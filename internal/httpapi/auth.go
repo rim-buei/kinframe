@@ -154,7 +154,10 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if s.sessions != nil {
-		_ = s.sessions.Revoke(r.Context(), w, r)
+		if err := s.sessions.Revoke(r.Context(), w, r); err != nil {
+			s.pageError(w, r, err)
+			return
+		}
 	}
 	http.Redirect(w, r, "/login", http.StatusFound)
 }

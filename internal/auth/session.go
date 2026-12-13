@@ -120,10 +120,11 @@ WHERE s.token_hash = ?
 
 // Revoke deletes the session row (if any) and clears the cookie.
 func (m *SessionManager) Revoke(ctx context.Context, w http.ResponseWriter, r *http.Request) error {
+	var revokeErr error
 	c, err := r.Cookie(SessionCookieName)
 	if err == nil && c.Value != "" {
 		if raw, openErr := m.sealer.Open(c.Value); openErr == nil {
-			_, _ = m.db.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, hashToken(string(raw)))
+			_, revokeErr = m.db.ExecContext(ctx, `DELETE FROM sessions WHERE token_hash = ?`, hashToken(string(raw)))
 		}
 	}
 	http.SetCookie(w, &http.Cookie{
@@ -136,7 +137,7 @@ func (m *SessionManager) Revoke(ctx context.Context, w http.ResponseWriter, r *h
 		MaxAge:   -1,
 		Expires:  time.Unix(0, 0).UTC(),
 	})
-	return nil
+	return revokeErr
 }
 
 // SetStateCookie stores sealed OIDC CSRF state.

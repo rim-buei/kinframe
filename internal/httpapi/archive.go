@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"time"
 
@@ -13,6 +12,10 @@ import (
 )
 
 func jobJSON(j jobs.Job) map[string]any {
+	// Older workers persisted raw storage errors, including internal paths.
+	if j.Error != "" {
+		j.Error = "Storage operation failed"
+	}
 	return map[string]any{
 		"id":           j.ID,
 		"type":         j.Type,
@@ -44,7 +47,7 @@ func (s *Server) albumJobAPI(enqueue enqueueAlbumJob) http.HandlerFunc {
 		}
 		job, err := enqueue(r.Context(), access.Album)
 		if err != nil {
-			writeArchiveErr(w, err)
+			s.apiError(w, r, err)
 			return
 		}
 		album, err := s.media.GetAlbum(r.Context(), access.Album.ID)
@@ -65,7 +68,7 @@ func (s *Server) albumJobForm(enqueue enqueueAlbumJob, flash string) http.Handle
 			return
 		}
 		_, err := enqueue(r.Context(), access.Album)
-		redirectAlbum(w, r, access.Album.ID, flash, err)
+		s.redirectAlbum(w, r, access.Album.ID, flash, err)
 	}
 }
 
@@ -76,20 +79,12 @@ func (s *Server) handleGetJob(w http.ResponseWriter, r *http.Request) {
 	}
 	job, err := s.jobs.Get(r.Context(), chi.URLParam(r, "jobID"))
 	if err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+		s.apiError(w, r, err)
 		return
 	}
 	if _, _, err := s.spaces.RequireMembership(r.Context(), job.SpaceID, a.ID, space.RoleViewer); err != nil {
-		writeMediaErr(w, err)
+		s.apiError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, jobJSON(job))
-}
-
-func writeArchiveErr(w http.ResponseWriter, err error) {
-	if errors.Is(err, jobs.ErrJobConflict) {
-		writeJSON(w, http.StatusConflict, map[string]string{"error": err.Error()})
-		return
-	}
-	writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/space"
+	"github.com/rim-buei/kinframe/internal/validation"
 )
 
 func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
@@ -18,7 +19,7 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 	al, sp, m := access.Album, access.Space, access.Member
 	items, err := s.media.ListMedia(r.Context(), al.ID)
 	if err != nil {
-		http.Error(w, "Could not load photos.", 500)
+		s.pageError(w, r, err)
 		return
 	}
 	s.renderPage(w, "album", map[string]any{
@@ -57,9 +58,9 @@ func (s *Server) handleAlbumUploadForm(w http.ResponseWriter, r *http.Request) {
 	}
 	_, err := s.uploadAlbumMedia(r, access)
 	if errors.Is(err, errInvalidMultipart) {
-		err = errors.New("invalid upload")
+		err = validation.Error("invalid upload")
 	}
-	redirectAlbum(w, r, access.Album.ID, "Uploaded", err)
+	s.redirectAlbum(w, r, access.Album.ID, "Uploaded", err)
 }
 
 func (s *Server) handleAlbumDeleteMediaForm(w http.ResponseWriter, r *http.Request) {
@@ -72,11 +73,8 @@ func (s *Server) handleAlbumDeleteMediaForm(w http.ResponseWriter, r *http.Reque
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	if err != nil && !errors.Is(err, media.ErrForbiddenEdit) {
-		s.logger.Error("delete media", "err", err)
-		err = errors.New("Could not delete this item.")
-	}
-	redirectAlbum(w, r, access.Album.ID, "Deleted", err)
+
+	s.redirectAlbum(w, r, access.Album.ID, "Deleted", err)
 }
 
 func (s *Server) handleAlbumDeleteForm(w http.ResponseWriter, r *http.Request) {
@@ -85,7 +83,7 @@ func (s *Server) handleAlbumDeleteForm(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.media.DeleteAlbum(r.Context(), access.Album.ID); err != nil {
-		redirectAlbum(w, r, access.Album.ID, "", err)
+		s.redirectAlbum(w, r, access.Album.ID, "", err)
 		return
 	}
 	http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?flash="+url.QueryEscape("Album deleted"), http.StatusFound)
