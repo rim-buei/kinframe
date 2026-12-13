@@ -208,6 +208,16 @@
     pause.hidden = true;
     summary.textContent = "Finishing this file before pausing…";
   });
+  document.querySelector(".media-sort")?.addEventListener("click", event => {
+    if (!event.target.closest("a") || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (busy) {
+      event.preventDefault();
+      summary.textContent = "Wait for the upload to finish before sorting.";
+    } else if (entries.some(e => e.state === "ready" || e.state === "failed") &&
+               !window.confirm("Sorting reloads this album and clears the upload queue. Continue?")) {
+      event.preventDefault();
+    }
+  });
   window.addEventListener("beforeunload", event => {
     if (!busy) return;
     event.preventDefault();
