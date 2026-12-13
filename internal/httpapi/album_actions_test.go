@@ -2,33 +2,24 @@ package httpapi
 
 import (
 	"bytes"
-	"image"
 	"image/jpeg"
 	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/rim-buei/kinframe/internal/auth"
 	"github.com/rim-buei/kinframe/internal/config"
-	"github.com/rim-buei/kinframe/internal/db"
 	"github.com/rim-buei/kinframe/internal/storage"
+	"github.com/rim-buei/kinframe/internal/testutil"
 )
 
 func albumServer(t *testing.T) *Server {
 	t.Helper()
-	database, err := db.Open(filepath.Join(t.TempDir(), "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { database.Close() })
-	if err = db.Migrate(t.Context(), database); err != nil {
-		t.Fatal(err)
-	}
-	_, err = database.Exec(`
+	database := testutil.Database(t, t.TempDir())
+	_, err := database.Exec(`
  INSERT INTO accounts(id,provider,provider_subject,email) VALUES ('u','google','sub','u@example.org');
  INSERT INTO spaces(id,name,slug,created_by_account_id) VALUES ('s','Family','family','u');
  INSERT INTO memberships(id,space_id,account_id,role) VALUES ('m','s','u','owner');
@@ -176,7 +167,7 @@ func TestAlbumJPEGUpload(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err = jpeg.Encode(part, image.NewRGBA(image.Rect(0, 0, 8, 8)), nil); err != nil {
+			if _, err = part.Write(testutil.JPEG(t)); err != nil {
 				t.Fatal(err)
 			}
 			if err = form.Close(); err != nil {

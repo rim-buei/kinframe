@@ -4,26 +4,17 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/rim-buei/kinframe/internal/db"
+	"github.com/rim-buei/kinframe/internal/testutil"
 )
 
 func TestSessionCreateLoadRevoke(t *testing.T) {
 	ctx := context.Background()
-	dir := t.TempDir()
-	database, err := db.Open(filepath.Join(dir, "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = database.Close() })
-	if err := db.Migrate(ctx, database); err != nil {
-		t.Fatal(err)
-	}
+	database := testutil.Database(t, t.TempDir())
 
-	_, err = database.ExecContext(ctx, `
+	_, err := database.ExecContext(ctx, `
 INSERT INTO accounts (id, provider, provider_subject, email, display_name)
 VALUES ('acc1', 'google', 'sub1', 'a@example.com', 'A')
 `)
@@ -73,15 +64,7 @@ VALUES ('acc1', 'google', 'sub1', 'a@example.com', 'A')
 
 func TestUpsertAccount(t *testing.T) {
 	ctx := context.Background()
-	dir := t.TempDir()
-	database, err := db.Open(filepath.Join(dir, "test.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = database.Close() })
-	if err := db.Migrate(ctx, database); err != nil {
-		t.Fatal(err)
-	}
+	database := testutil.Database(t, t.TempDir())
 
 	a1, err := UpsertAccount(ctx, database, Identity{
 		Provider: ProviderGoogle, ProviderSubject: "sub-x",

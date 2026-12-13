@@ -2,24 +2,16 @@ package space
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
-	"github.com/rim-buei/kinframe/internal/db"
+	"github.com/rim-buei/kinframe/internal/testutil"
 )
 
 func setupStore(t *testing.T) (*Store, string, string) {
 	t.Helper()
-	ctx := context.Background()
-	database, err := db.Open(filepath.Join(t.TempDir(), "t.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = database.Close() })
-	if err := db.Migrate(ctx, database); err != nil {
-		t.Fatal(err)
-	}
-	_, err = database.Exec(`
+
+	database := testutil.Database(t, t.TempDir())
+	_, err := database.Exec(`
 INSERT INTO accounts (id, provider, provider_subject, email, display_name) VALUES
  ('a1', 'google', 's1', 'a1@example.com', 'A One'),
  ('a2', 'google', 's2', 'a2@example.com', 'A Two')

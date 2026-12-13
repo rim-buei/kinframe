@@ -3,9 +3,7 @@ package jobs
 import (
 	"bytes"
 	"context"
-	"image"
-	"image/color"
-	"image/jpeg"
+
 	"io"
 	"log/slog"
 	"path/filepath"
@@ -13,31 +11,17 @@ import (
 	"time"
 
 	"github.com/rim-buei/kinframe/internal/config"
-	"github.com/rim-buei/kinframe/internal/db"
+
 	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/storage"
+	"github.com/rim-buei/kinframe/internal/testutil"
 )
 
 func setupArchive(t *testing.T) (context.Context, *Queue, *media.Store, *storage.FSStore, *Worker) {
 	t.Helper()
 	ctx := context.Background()
 	dir := t.TempDir()
-	database, err := db.Open(filepath.Join(dir, "t.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = database.Close() })
-	if err := db.Migrate(ctx, database); err != nil {
-		t.Fatal(err)
-	}
-	_, err = database.Exec(`
-INSERT INTO accounts (id, provider, provider_subject, email, display_name) VALUES ('a1','google','s1','a@x.com','A');
-INSERT INTO spaces (id, name, slug, created_by_account_id) VALUES ('sp1','S','s','a1');
-INSERT INTO memberships (id, space_id, account_id, role) VALUES ('m1','sp1','a1','owner');
-`)
-	if err != nil {
-		t.Fatal(err)
-	}
+	database := testutil.Family(t, dir)
 	fs, err := storage.NewFSStore(filepath.Join(dir, "obj"))
 	if err != nil {
 		t.Fatal(err)
@@ -54,28 +38,13 @@ INSERT INTO memberships (id, space_id, account_id, role) VALUES ('m1','sp1','a1'
 	return ctx, q, ms, fs, w
 }
 
-func jpegBytes(t *testing.T) []byte {
-	t.Helper()
-	img := image.NewRGBA(image.Rect(0, 0, 16, 12))
-	for y := 0; y < 12; y++ {
-		for x := 0; x < 16; x++ {
-			img.Set(x, y, color.RGBA{R: 10, G: 20, B: 30, A: 255})
-		}
-	}
-	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, img, nil); err != nil {
-		t.Fatal(err)
-	}
-	return buf.Bytes()
-}
-
 func TestArchiveRestoreKeepsDerivatives(t *testing.T) {
 	ctx, q, ms, fs, w := setupArchive(t)
 	al, err := ms.CreateAlbum(ctx, "sp1", "Trip", "", "a1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw := jpegBytes(t)
+	raw := testutil.JPEG(t)
 	item, err := ms.UploadMedia(ctx, media.UploadOptions{
 		AlbumID: al.ID, UploadedBy: "a1", Filename: "a.jpg",
 		ContentType: "image/jpeg", Size: int64(len(raw)), Body: bytes.NewReader(raw),
