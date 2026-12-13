@@ -25,6 +25,16 @@
   {{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
   {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
 
+  {{$pending := or (eq .Album.ArchiveState "archiving") (eq .Album.ArchiveState "restoring")}}
+  {{if $pending}}
+  <div class="flash" data-job-url="/api/jobs/{{.Album.ArchiveJobID}}">
+    <progress max="100" aria-label="Storage progress"></progress>
+    <span role="status">In progress. Thumbnails stay available.</span>
+    <a href="/albums/{{.Album.ID}}">Refresh</a>
+  </div>
+  {{if .Album.ArchiveJobID}}<script defer src="/themes/default/static/job.js"></script>{{end}}
+  {{end}}
+
   {{$editable := and .CanEdit (eq .Album.ArchiveState "hot")}}
   {{if $editable}}
   <script defer src="/themes/default/static/upload.js"></script>
@@ -84,7 +94,7 @@
     </div>
   </dialog>
 
-  {{if .CanArchive}}
+  {{if and .CanArchive (not $pending)}}
   <div class="archive-bar">
     {{if eq .Album.ArchiveState "hot"}}
     <p class="archive-hint">Archiving keeps photo previews available. Restore originals before downloading them or uploading more.</p>
@@ -92,9 +102,6 @@
     {{end}}
     {{if eq .Album.ArchiveState "glacier"}}
     <form method="post" action="/albums/{{.Album.ID}}/restore"><button type="submit">Restore originals</button></form>
-    {{end}}
-    {{if or (eq .Album.ArchiveState "archiving") (eq .Album.ArchiveState "restoring")}}
-    <p class="archive-hint">Job in progress… refresh for updates. Thumbnails stay available.</p>
     {{end}}
   </div>
   {{end}}

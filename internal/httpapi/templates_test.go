@@ -14,6 +14,8 @@ func TestAlbumControls(t *testing.T) {
 		state                  media.ArchiveState
 		edit, archive, restore bool
 	}{
+		{space.RoleViewer, media.ArchiveArchiving, false, false, false},
+		{space.RoleOwner, media.ArchiveRestoring, true, false, false},
 		{space.RoleViewer, media.ArchiveHot, false, false, false},
 		{space.RoleEditor, media.ArchiveHot, true, false, false},
 		{space.RoleAdmin, media.ArchiveHot, true, true, false},
@@ -22,7 +24,7 @@ func TestAlbumControls(t *testing.T) {
 		var out strings.Builder
 		err := pages.ExecuteTemplate(&out, "album.html", map[string]any{
 			"UploadLimit": int64(100 << 20),
-			"Album":       media.Album{ID: "a", ArchiveState: tc.state},
+			"Album":       media.Album{ID: "a", ArchiveState: tc.state, ArchiveJobID: "j"},
 			"Media":       []media.MediaItem{{ID: "p", Kind: media.KindPhoto}, {ID: "v", Kind: media.KindVideo}},
 			"CanEdit":     tc.role.CanEditContent(), "CanArchive": tc.role.CanArchive(),
 		})
@@ -38,6 +40,7 @@ func TestAlbumControls(t *testing.T) {
 			"multiple required":               tc.edit && tc.state == media.ArchiveHot,
 			"100 MiB each":                    tc.edit && tc.state == media.ArchiveHot,
 			"/a/archive":                      tc.archive,
+			"/api/jobs/j":                     tc.state == media.ArchiveArchiving || tc.state == media.ArchiveRestoring,
 			"/a/restore":                      tc.restore,
 		} {
 			if strings.Contains(out.String(), fragment) != want {
