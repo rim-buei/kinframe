@@ -155,49 +155,30 @@ UPDATE jobs SET progress_pct=?, updated_at=datetime('now') WHERE id=? AND status
 	return err
 }
 
-// Succeed marks the job done and sets the album to the terminal archive state.
-func (q *Queue) Succeed(ctx context.Context, job Job, albumState media.ArchiveState) error {
-	tx, err := q.db.BeginTx(ctx, nil)
+// finish changes both rows or neither. A late worker cannot overwrite a newer job.
+func (q *Queue) finish(ctx context.Context, job Job, failed bool) error {
+	tr, err := job.Type.transition()
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
-	_, err = tx.ExecContext(ctx, `
-UPDATE jobs SET status = 'succeeded', progress_pct = 100, error = NULL, updated_at = datetime('now')
-WHERE id = ?
-`, job.ID)
-	if err != nil {
-		return err
+	status, state := StatusSucceeded, tr.to
+	var message any
+	if failed {
+		status, state, message = StatusFailed, tr.from, "Storage operation failed"
 	}
-	_, err = tx.ExecContext(ctx, `
-UPDATE albums SET archive_state = ?, updated_at = datetime('now') WHERE id = ?
-`, string(albumState), job.AlbumID)
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-// Fail marks the job failed and rolls the album back to a stable state.
-func (q *Queue) Fail(ctx context.Context, job Job, albumRollback media.ArchiveState, msg string) error {
-	tx, err := q.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	_, err = tx.ExecContext(ctx, `
-UPDATE jobs SET status = 'failed', error = ?, updated_at = datetime('now') WHERE id = ?
-`, msg, job.ID)
-	if err != nil {
-		return err
-	}
-	_, err = tx.ExecContext(ctx, `
-UPDATE albums SET archive_state = ?, updated_at = datetime('now') WHERE id = ?
-`, string(albumRollback), job.AlbumID)
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
+	return database.WithTx(ctx, q.db, func(tx *sql.Tx) error {
+		if err := updateOne(ctx, tx, `
+UPDATE jobs SET status=?, error=?, updated_at=datetime('now'),
+ progress_pct=CASE WHEN ?='succeeded' THEN 100 ELSE progress_pct END
+WHERE id=? AND album_id=? AND type=? AND status='running' AND attempts=?
+`, status, message, status, job.ID, job.AlbumID, job.Type, job.Attempts); err != nil {
+			return err
+		}
+		return updateOne(ctx, tx, `
+UPDATE albums SET archive_state=?, updated_at=datetime('now')
+WHERE id=? AND archive_job_id=? AND archive_state=?
+`, state, job.AlbumID, job.ID, tr.running)
+	})
 }
 
 type scannable interface {

@@ -145,4 +145,74 @@ func TestConcurrentJobLifecycle(t *testing.T) {
 	if leased.ID != queued.ID || leased.Attempts != 1 {
 		t.Fatal(leased)
 	}
+	if err = q.finish(ctx, leased, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = q.EnqueueArchive(ctx, al); !errors.Is(err, ErrJobConflict) {
+		t.Fatalf("stale snapshot: %v", err)
+	}
+	if err = q.finish(ctx, leased, true); !errors.Is(err, ErrJobConflict) {
+		t.Fatalf("late finish: %v", err)
+	}
+	al, err = ms.GetAlbum(ctx, al.ID)
+	if err != nil || al.ArchiveState != media.ArchiveGlacier {
+		t.Fatal(al, err)
+	}
+	if _, err = q.EnqueueRestore(ctx, al); err != nil {
+		t.Fatal(err)
+	}
+	if err = worker.tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err = ms.DeleteAlbum(ctx, al.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = q.EnqueueArchive(ctx, al); !errors.Is(err, ErrJobConflict) {
+		t.Fatal("queued deleted album", err)
+	}
+}
+
+type restoreFailure struct{ storage.ObjectStore }
+
+func (restoreFailure) RestoreObject(context.Context, string, int, string) error {
+	return errors.New("private storage detail")
+}
+
+func TestRestoreFailure(t *testing.T) {
+	ctx, q, ms, fs, w := setupArchive(t)
+	al, err := ms.CreateAlbum(ctx, "sp1", "Trip", "", "a1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := testutil.JPEG(t)
+	_, err = ms.UploadMedia(ctx, media.UploadOptions{AlbumID: al.ID, UploadedBy: "a1", Filename: "x.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(raw)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = q.EnqueueArchive(ctx, al); err != nil {
+		t.Fatal(err)
+	}
+	if err = w.tick(ctx); err != nil {
+		t.Fatal(err)
+	}
+	al, err = ms.GetAlbum(ctx, al.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	job, err := q.EnqueueRestore(ctx, al)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.store = restoreFailure{fs}
+	if err = w.tick(ctx); err == nil {
+		t.Fatal("failed restore reported success")
+	}
+	job, err = q.Get(ctx, job.ID)
+	if err != nil || job.Status != StatusFailed || job.Error != "Storage operation failed" {
+		t.Fatal(job, err)
+	}
+	al, err = ms.GetAlbum(ctx, al.ID)
+	if err != nil || al.ArchiveState != media.ArchiveGlacier {
+		t.Fatal(al, err)
+	}
 }

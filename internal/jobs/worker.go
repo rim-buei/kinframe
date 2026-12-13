@@ -18,8 +18,8 @@ import (
 
 // Worker leases jobs and transitions originals between hot and Glacier.
 type Worker struct {
-	cfg      config.Config
-	db       *sql.DB
+	cfg config.Config
+
 	logger   *slog.Logger
 	store    storage.ObjectStore
 	queue    *Queue
@@ -30,8 +30,8 @@ type Worker struct {
 // NewWorker constructs a worker with the configured object store.
 func NewWorker(cfg config.Config, db *sql.DB, logger *slog.Logger, store storage.ObjectStore) *Worker {
 	return &Worker{
-		cfg:      cfg,
-		db:       db,
+		cfg: cfg,
+
 		logger:   logger,
 		store:    store,
 		queue:    NewQueue(db),
@@ -44,7 +44,7 @@ func NewWorker(cfg config.Config, db *sql.DB, logger *slog.Logger, store storage
 func (w *Worker) Run(ctx context.Context) error {
 	ticker := time.NewTicker(w.interval)
 	defer ticker.Stop()
-	_ = w.writeHeartbeat()
+	w.writeHeartbeat()
 
 	for {
 		select {
@@ -52,7 +52,7 @@ func (w *Worker) Run(ctx context.Context) error {
 			w.logger.Info("worker stopping")
 			return nil
 		case <-ticker.C:
-			_ = w.writeHeartbeat()
+			w.writeHeartbeat()
 			if err := w.tick(ctx); err != nil && !errors.Is(err, ErrNoJob) {
 				w.logger.Warn("worker tick", "err", err)
 			}
@@ -66,14 +66,15 @@ func (w *Worker) tick(ctx context.Context) error {
 		return err
 	}
 	w.logger.Info("leased job", "id", job.ID, "type", job.Type, "album_id", job.AlbumID)
-	if err := w.runJob(ctx, job); err != nil {
-		w.logger.Error("job failed", "id", job.ID, "err", err)
-		rollback := media.ArchiveHot
-		if job.Type == TypeAlbumRestore {
-			rollback = media.ArchiveGlacier
-		}
-		_ = w.queue.Fail(ctx, job, rollback, err.Error())
-		return err
+	runErr := w.runJob(ctx, job)
+	// Graceful shutdown must still record the outcome of an already leased job.
+	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if err := w.queue.finish(finishCtx, job, runErr != nil); err != nil {
+		return fmt.Errorf("finish job %s: %w", job.ID, errors.Join(runErr, err))
+	}
+	if runErr != nil {
+		return fmt.Errorf("job %s: %w", job.ID, runErr)
 	}
 	return nil
 }
@@ -84,10 +85,7 @@ func (w *Worker) runJob(ctx context.Context, job Job) error {
 		return err
 	}
 	total := len(keys)
-	if total == 0 {
-		// Empty album still transitions.
-		return w.finish(ctx, job)
-	}
+	lastProgress := 0
 
 	glacierClass := w.cfg.GlacierStorageClass
 	if glacierClass == "" {
@@ -101,12 +99,9 @@ func (w *Worker) runJob(ctx context.Context, job Job) error {
 				return fmt.Errorf("archive %s: %w", key, err)
 			}
 		case TypeAlbumRestore:
-			// Start restore (FS completes immediately; S3 may be async — then copy to STANDARD).
 			if err := w.store.RestoreObject(ctx, key, 7, "Standard"); err != nil {
-				// Some S3 responses are OK when already restored / in progress.
-				w.logger.Warn("restore object", "key", key, "err", err)
+				return fmt.Errorf("restore %s: %w", key, err)
 			}
-			// Ensure hot class after restore request (FS sim; S3 CopyObject to STANDARD when available).
 			if err := w.store.TransitionStorageClass(ctx, key, storage.ClassStandard); err != nil {
 				return fmt.Errorf("reheat %s: %w", key, err)
 			}
@@ -114,24 +109,19 @@ func (w *Worker) runJob(ctx context.Context, job Job) error {
 			return fmt.Errorf("unknown job type %s", job.Type)
 		}
 		pct := ((i + 1) * 100) / total
-		_ = w.queue.SetProgress(ctx, job.ID, pct)
+		if pct > lastProgress && pct < 100 {
+			if err := w.queue.SetProgress(ctx, job.ID, pct); err != nil {
+				return fmt.Errorf("update progress: %w", err)
+			}
+			lastProgress = pct
+		}
 	}
-	return w.finish(ctx, job)
+	return nil
 }
 
-func (w *Worker) finish(ctx context.Context, job Job) error {
-	switch job.Type {
-	case TypeAlbumArchive:
-		return w.queue.Succeed(ctx, job, media.ArchiveGlacier)
-	case TypeAlbumRestore:
-		return w.queue.Succeed(ctx, job, media.ArchiveHot)
-	default:
-		return fmt.Errorf("unknown job type %s", job.Type)
+func (w *Worker) writeHeartbeat() {
+	path := filepath.Join(filepath.Dir(w.cfg.DatabasePath), "worker.heartbeat")
+	if err := os.WriteFile(path, []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644); err != nil {
+		w.logger.Warn("write worker heartbeat", "err", err)
 	}
-}
-
-func (w *Worker) writeHeartbeat() error {
-	dir := filepath.Dir(w.cfg.DatabasePath)
-	path := filepath.Join(dir, "worker.heartbeat")
-	return os.WriteFile(path, []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644)
 }
