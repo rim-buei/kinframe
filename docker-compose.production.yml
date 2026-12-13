@@ -1,0 +1,22 @@
+# Merge with docker-compose.yml using Docker Compose 2.24.4 or newer.
+services:
+  caddy:
+    ports: !override
+      - "80:80"
+      - "443:443"
+    environment:
+      KINFRAME_DOMAIN: ${KINFRAME_DOMAIN:?Set the public DNS hostname}
+    volumes:
+      - ./deploy/caddy/Caddyfile.production:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+  app:
+    environment:
+      PUBLIC_BASE_URL: https://${KINFRAME_DOMAIN:?Set the public DNS hostname}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Set the Google OAuth client ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set the Google OAuth client secret}
+      DEV_FAKE_OIDC: "0"
+
+volumes:
+  caddy_data:
+  caddy_config:

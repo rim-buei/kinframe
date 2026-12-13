@@ -36,6 +36,29 @@ Services:
 - app — HTTP + login; runs migrations on start
 - worker — processes archive/restore jobs and reclaims jobs after five minutes without a lease renewal
 
+## Production HTTPS
+
+Use Docker Compose 2.24.4 or newer. Point a public DNS hostname at the host and
+allow inbound TCP ports 80 and 443. Copy `.env.example` to `.env` on a new
+installation only. Set the following values in the private `.env` file:
+
+- `KINFRAME_DOMAIN`: the bare hostname, for example `photos.example.org`.
+- `SESSION_SECRET`: generate once with `openssl rand -hex 32`. Keep it stable.
+  Changing it signs everyone out.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: register
+  `https://photos.example.org/auth/callback/google` with your actual hostname.
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.production.yml config --quiet
+docker compose -f docker-compose.yml -f docker-compose.production.yml up --build -d
+```
+
+Use both files for subsequent production commands. The override sets
+`PUBLIC_BASE_URL` from the hostname, disables fake sign-in, and replaces the
+local port binding. Caddy manages HTTPS and persists certificates in
+`caddy_data`. This configuration sends a one-year HSTS policy for this hostname.
+The base Compose file is for loopback development only.
+
 ## Auth configuration
 
 | Variable | Purpose |
