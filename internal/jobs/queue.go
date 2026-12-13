@@ -47,8 +47,9 @@ type Job struct {
 }
 
 var (
-	ErrJobConflict = errors.New("album or job state has changed")
-	ErrNoJob       = errors.New("no job available")
+	errIncompleteRollback = errors.New("archive rollback incomplete")
+	ErrJobConflict        = errors.New("album or job state has changed")
+	ErrNoJob              = errors.New("no job available")
 )
 
 // Queue creates and leases SQLite-backed jobs.
@@ -156,15 +157,18 @@ UPDATE jobs SET progress_pct=?, updated_at=datetime('now') WHERE id=? AND status
 }
 
 // finish changes both rows or neither. A late worker cannot overwrite a newer job.
-func (q *Queue) finish(ctx context.Context, job Job, failed bool) error {
+func (q *Queue) finish(ctx context.Context, job Job, failure error) error {
 	tr, err := job.Type.transition()
 	if err != nil {
 		return err
 	}
 	status, state := StatusSucceeded, tr.to
 	var message any
-	if failed {
+	if failure != nil {
 		status, state, message = StatusFailed, tr.from, "Storage operation failed"
+		if errors.Is(failure, errIncompleteRollback) {
+			state = media.ArchiveGlacier
+		}
 	}
 	return database.WithTx(ctx, q.db, func(tx *sql.Tx) error {
 		if err := updateOne(ctx, tx, `

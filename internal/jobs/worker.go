@@ -18,8 +18,7 @@ import (
 
 // Worker leases jobs and transitions originals between hot and Glacier.
 type Worker struct {
-	cfg config.Config
-
+	cfg      config.Config
 	logger   *slog.Logger
 	store    storage.ObjectStore
 	queue    *Queue
@@ -30,8 +29,7 @@ type Worker struct {
 // NewWorker constructs a worker with the configured object store.
 func NewWorker(cfg config.Config, db *sql.DB, logger *slog.Logger, store storage.ObjectStore) *Worker {
 	return &Worker{
-		cfg: cfg,
-
+		cfg:      cfg,
 		logger:   logger,
 		store:    store,
 		queue:    NewQueue(db),
@@ -67,10 +65,15 @@ func (w *Worker) tick(ctx context.Context) error {
 	}
 	w.logger.Info("leased job", "id", job.ID, "type", job.Type, "album_id", job.AlbumID)
 	runErr := w.runJob(ctx, job)
+	if runErr != nil && job.Type == TypeAlbumArchive && !errors.Is(runErr, ErrJobConflict) {
+		if rollbackErr := w.rollbackArchive(ctx, job); rollbackErr != nil {
+			runErr = errors.Join(runErr, errIncompleteRollback, rollbackErr)
+		}
+	}
 	// Graceful shutdown must still record the outcome of an already leased job.
 	finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	if err := w.queue.finish(finishCtx, job, runErr != nil); err != nil {
+	if err := w.queue.finish(finishCtx, job, runErr); err != nil {
 		return fmt.Errorf("finish job %s: %w", job.ID, errors.Join(runErr, err))
 	}
 	if runErr != nil {
@@ -124,4 +127,25 @@ func (w *Worker) writeHeartbeat() {
 	if err := os.WriteFile(path, []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644); err != nil {
 		w.logger.Warn("write worker heartbeat", "err", err)
 	}
+}
+
+// Reconcile every original, including keys changed by an earlier attempt.
+// Only advertise a hot album once all objects are back in standard storage.
+func (w *Worker) rollbackArchive(parent context.Context, job Job) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), 2*time.Minute)
+	defer cancel()
+	keys, err := w.media.ListOriginalKeys(ctx, job.AlbumID)
+	if err != nil {
+		return err
+	}
+	var first error
+	for _, key := range keys {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := w.store.TransitionStorageClass(ctx, key, storage.ClassStandard); err != nil && first == nil {
+			first = fmt.Errorf("rollback %s: %w", key, err)
+		}
+	}
+	return first
 }

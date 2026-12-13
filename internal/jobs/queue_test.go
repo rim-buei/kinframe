@@ -145,13 +145,13 @@ func TestConcurrentJobLifecycle(t *testing.T) {
 	if leased.ID != queued.ID || leased.Attempts != 1 {
 		t.Fatal(leased)
 	}
-	if err = q.finish(ctx, leased, false); err != nil {
+	if err = q.finish(ctx, leased, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err = q.EnqueueArchive(ctx, al); !errors.Is(err, ErrJobConflict) {
 		t.Fatalf("stale snapshot: %v", err)
 	}
-	if err = q.finish(ctx, leased, true); !errors.Is(err, ErrJobConflict) {
+	if err = q.finish(ctx, leased, errors.New("late failure")); !errors.Is(err, ErrJobConflict) {
 		t.Fatalf("late finish: %v", err)
 	}
 	al, err = ms.GetAlbum(ctx, al.ID)
