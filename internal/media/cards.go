@@ -2,6 +2,7 @@ package media
 
 import (
 	"context"
+	database "github.com/rim-buei/kinframe/internal/db"
 	"time"
 )
 
@@ -28,12 +29,7 @@ func (s *Store) ListAlbumCards(ctx context.Context, spaceID string) ([]AlbumCard
 	var cards []AlbumCard
 	for rows.Next() {
 		var c AlbumCard
-		var created string
-		if err := rows.Scan(&c.ID, &c.Title, &c.ArchiveState, &created, &c.Count, &c.CoverID); err != nil {
-			return nil, err
-		}
-		c.CreatedAt, err = parseTime(created)
-		if err != nil {
+		if err := rows.Scan(&c.ID, &c.Title, &c.ArchiveState, database.Time(&c.CreatedAt), &c.Count, &c.CoverID); err != nil {
 			return nil, err
 		}
 		cards = append(cards, c)

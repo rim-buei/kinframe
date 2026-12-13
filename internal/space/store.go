@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	database "github.com/rim-buei/kinframe/internal/db"
 )
 
 // Common store errors.
@@ -144,14 +145,11 @@ ORDER BY sp.created_at DESC
 	var out []SpaceWithRole
 	for rows.Next() {
 		var sw SpaceWithRole
-		var created string
-		var deleted sql.NullString
+
 		var role string
-		if err := rows.Scan(&sw.Space.ID, &sw.Space.Name, &sw.Space.Slug, &sw.Space.CreatedByAccountID, &created, &deleted, &role); err != nil {
+		if err := rows.Scan(&sw.Space.ID, &sw.Space.Name, &sw.Space.Slug, &sw.Space.CreatedByAccountID, database.Time(&sw.Space.CreatedAt), database.OptionalTime(&sw.Space.DeletedAt), &role); err != nil {
 			return nil, err
 		}
-		sw.Space.CreatedAt, _ = parseTime(created)
-		sw.Space.DeletedAt = nullTime(deleted)
 		sw.Role = Role(role)
 		out = append(out, sw)
 	}
@@ -166,10 +164,9 @@ FROM spaces WHERE id = ? OR slug = ?
 LIMIT 1
 `
 	var sp Space
-	var created string
-	var deleted sql.NullString
+
 	err := s.db.QueryRowContext(ctx, q, idOrSlug, idOrSlug).Scan(
-		&sp.ID, &sp.Name, &sp.Slug, &sp.CreatedByAccountID, &created, &deleted,
+		&sp.ID, &sp.Name, &sp.Slug, &sp.CreatedByAccountID, database.Time(&sp.CreatedAt), database.OptionalTime(&sp.DeletedAt),
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Space{}, ErrNotFound
@@ -177,8 +174,6 @@ LIMIT 1
 	if err != nil {
 		return Space{}, err
 	}
-	sp.CreatedAt, _ = parseTime(created)
-	sp.DeletedAt = nullTime(deleted)
 	return sp, nil
 }
 
@@ -223,9 +218,9 @@ SELECT id, space_id, account_id, role, created_at FROM memberships
 WHERE space_id = ? AND account_id = ?
 `
 	var m Membership
-	var role, created string
+	var role string
 	err := s.db.QueryRowContext(ctx, q, spaceID, accountID).Scan(
-		&m.ID, &m.SpaceID, &m.AccountID, &role, &created,
+		&m.ID, &m.SpaceID, &m.AccountID, &role, database.Time(&m.CreatedAt),
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Membership{}, ErrNotFound
@@ -234,7 +229,6 @@ WHERE space_id = ? AND account_id = ?
 		return Membership{}, err
 	}
 	m.Role = Role(role)
-	m.CreatedAt, _ = parseTime(created)
 	return m, nil
 }
 
@@ -283,12 +277,11 @@ ORDER BY m.created_at ASC
 	var out []MemberView
 	for rows.Next() {
 		var mv MemberView
-		var role, created string
-		if err := rows.Scan(&mv.ID, &mv.SpaceID, &mv.AccountID, &role, &created, &mv.Email, &mv.DisplayName); err != nil {
+		var role string
+		if err := rows.Scan(&mv.ID, &mv.SpaceID, &mv.AccountID, &role, database.Time(&mv.CreatedAt), &mv.Email, &mv.DisplayName); err != nil {
 			return nil, err
 		}
 		mv.Role = Role(role)
-		mv.CreatedAt, _ = parseTime(created)
 		out = append(out, mv)
 	}
 	return out, rows.Err()
@@ -522,9 +515,9 @@ type scanner interface {
 func scanInvite(row scanner) (InviteLink, error) {
 	var inv InviteLink
 	var role string
-	var exp, rev sql.NullString
+
 	var max sql.NullInt64
-	err := row.Scan(&inv.ID, &inv.SpaceID, &role, &inv.CreatedBy, &exp, &rev, &max, &inv.UseCount)
+	err := row.Scan(&inv.ID, &inv.SpaceID, &role, &inv.CreatedBy, database.OptionalTime(&inv.ExpiresAt), database.OptionalTime(&inv.RevokedAt), &max, &inv.UseCount)
 	if errors.Is(err, sql.ErrNoRows) {
 		return InviteLink{}, ErrNotFound
 	}
@@ -532,8 +525,6 @@ func scanInvite(row scanner) (InviteLink, error) {
 		return InviteLink{}, err
 	}
 	inv.DefaultRole = Role(role)
-	inv.ExpiresAt = nullTime(exp)
-	inv.RevokedAt = nullTime(rev)
 	if max.Valid {
 		v := int(max.Int64)
 		inv.MaxUses = &v
@@ -564,27 +555,4 @@ func randomToken(n int) (string, error) {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(b), nil
-}
-
-func parseTime(s string) (time.Time, error) {
-	for _, layout := range []string{
-		"2006-01-02 15:04:05",
-		time.RFC3339,
-	} {
-		if t, err := time.ParseInLocation(layout, s, time.UTC); err == nil {
-			return t, nil
-		}
-	}
-	return time.Time{}, fmt.Errorf("parse time %q", s)
-}
-
-func nullTime(ns sql.NullString) *time.Time {
-	if !ns.Valid || ns.String == "" {
-		return nil
-	}
-	t, err := parseTime(ns.String)
-	if err != nil {
-		return nil
-	}
-	return &t
 }

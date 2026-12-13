@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	database "github.com/rim-buei/kinframe/internal/db"
 )
 
 // Account is a persisted SSO user row.
@@ -45,31 +46,11 @@ RETURNING id, provider, provider_subject, email, display_name, avatar_url, creat
 `
 	newID := uuid.NewString()
 	var a Account
-	var created string
 	err := db.QueryRowContext(ctx, q,
 		newID, string(id.Provider), id.ProviderSubject, email, display, id.AvatarURL,
-	).Scan(&a.ID, &a.Provider, &a.ProviderSubject, &a.Email, &a.DisplayName, &a.AvatarURL, &created)
+	).Scan(&a.ID, &a.Provider, &a.ProviderSubject, &a.Email, &a.DisplayName, &a.AvatarURL, database.Time(&a.CreatedAt))
 	if err != nil {
 		return Account{}, fmt.Errorf("upsert account: %w", err)
 	}
-	a.CreatedAt, _ = time.Parse("2006-01-02 15:04:05", created)
-	return a, nil
-}
-
-// GetAccount loads an account by id.
-func GetAccount(ctx context.Context, db *sql.DB, id string) (Account, error) {
-	const q = `
-SELECT id, provider, provider_subject, email, display_name, avatar_url, created_at
-FROM accounts WHERE id = ?
-`
-	var a Account
-	var created string
-	err := db.QueryRowContext(ctx, q, id).Scan(
-		&a.ID, &a.Provider, &a.ProviderSubject, &a.Email, &a.DisplayName, &a.AvatarURL, &created,
-	)
-	if err != nil {
-		return Account{}, err
-	}
-	a.CreatedAt, _ = time.Parse("2006-01-02 15:04:05", created)
 	return a, nil
 }

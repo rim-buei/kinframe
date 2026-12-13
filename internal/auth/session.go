@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	database "github.com/rim-buei/kinframe/internal/db"
 )
 
 const (
@@ -100,10 +101,9 @@ WHERE s.token_hash = ?
 `
 	var sess Session
 	var a Account
-	var exp, sCreated, aCreated string
 	err = m.db.QueryRowContext(ctx, q, hash).Scan(
-		&sess.ID, &sess.AccountID, &exp, &sCreated,
-		&a.ID, &a.Provider, &a.ProviderSubject, &a.Email, &a.DisplayName, &a.AvatarURL, &aCreated,
+		&sess.ID, &sess.AccountID, database.Time(&sess.ExpiresAt), database.Time(&sess.CreatedAt),
+		&a.ID, &a.Provider, &a.ProviderSubject, &a.Email, &a.DisplayName, &a.AvatarURL, database.Time(&a.CreatedAt),
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Account{}, Session{}, ErrNoSession
@@ -111,9 +111,6 @@ WHERE s.token_hash = ?
 	if err != nil {
 		return Account{}, Session{}, err
 	}
-	sess.ExpiresAt, _ = time.Parse("2006-01-02 15:04:05", exp)
-	sess.CreatedAt, _ = time.Parse("2006-01-02 15:04:05", sCreated)
-	a.CreatedAt, _ = time.Parse("2006-01-02 15:04:05", aCreated)
 	if time.Now().UTC().After(sess.ExpiresAt) {
 		_ = m.deleteByID(ctx, sess.ID)
 		return Account{}, Session{}, ErrNoSession

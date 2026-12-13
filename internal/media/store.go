@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	database "github.com/rim-buei/kinframe/internal/db"
 	"github.com/rim-buei/kinframe/internal/storage"
 )
 
@@ -456,8 +457,7 @@ func scanAlbum(row scannable) (Album, error) {
 	var state string
 	var maxBytes sql.NullInt64
 	var maxItems sql.NullInt64
-	var created, updated string
-	err := row.Scan(&a.ID, &a.SpaceID, &a.Title, &desc, &state, &job, &maxBytes, &maxItems, &a.CreatedBy, &created, &updated)
+	err := row.Scan(&a.ID, &a.SpaceID, &a.Title, &desc, &state, &job, &maxBytes, &maxItems, &a.CreatedBy, database.Time(&a.CreatedAt), database.Time(&a.UpdatedAt))
 	if err != nil {
 		return Album{}, err
 	}
@@ -472,8 +472,6 @@ func scanAlbum(row scannable) (Album, error) {
 		v := int(maxItems.Int64)
 		a.MaxItems = &v
 	}
-	a.CreatedAt, _ = parseTime(created)
-	a.UpdatedAt, _ = parseTime(updated)
 	return a, nil
 }
 
@@ -482,11 +480,10 @@ func scanMedia(row scannable) (MediaItem, error) {
 	var kind string
 	var w, h, dur sql.NullInt64
 	var checksum sql.NullString
-	var created string
-	var deleted sql.NullString
+
 	err := row.Scan(
 		&m.ID, &m.AlbumID, &m.SpaceID, &kind, &m.OriginalKey, &m.ByteSize, &m.ContentType,
-		&w, &h, &dur, &checksum, &m.UploadedBy, &created, &deleted, &m.ThumbKey, &m.PreviewKey,
+		&w, &h, &dur, &checksum, &m.UploadedBy, database.Time(&m.CreatedAt), database.OptionalTime(&m.DeletedAt), &m.ThumbKey, &m.PreviewKey,
 	)
 	if err != nil {
 		return MediaItem{}, err
@@ -505,19 +502,6 @@ func scanMedia(row scannable) (MediaItem, error) {
 		m.DurationMS = &v
 	}
 	m.Checksum = checksum.String
-	m.CreatedAt, _ = parseTime(created)
-	if deleted.Valid && deleted.String != "" {
-		t, _ := parseTime(deleted.String)
-		m.DeletedAt = &t
-	}
-	return m, nil
-}
 
-func parseTime(s string) (time.Time, error) {
-	for _, layout := range []string{"2006-01-02 15:04:05", time.RFC3339} {
-		if t, err := time.ParseInLocation(layout, s, time.UTC); err == nil {
-			return t, nil
-		}
-	}
-	return time.Time{}, fmt.Errorf("bad time %q", s)
+	return m, nil
 }

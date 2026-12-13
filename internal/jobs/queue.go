@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	database "github.com/rim-buei/kinframe/internal/db"
 	"github.com/rim-buei/kinframe/internal/media"
 )
 
@@ -222,10 +223,10 @@ type scannable interface {
 
 func scanJob(row scannable) (Job, error) {
 	var j Job
-	var typ, status, runAfter, created, updated string
+	var typ, status string
 	var eta sql.NullInt64
 	var errMsg sql.NullString
-	err := row.Scan(&j.ID, &typ, &j.AlbumID, &j.SpaceID, &status, &j.ProgressPct, &eta, &errMsg, &j.Attempts, &runAfter, &created, &updated)
+	err := row.Scan(&j.ID, &typ, &j.AlbumID, &j.SpaceID, &status, &j.ProgressPct, &eta, &errMsg, &j.Attempts, database.Time(&j.RunAfter), database.Time(&j.CreatedAt), database.Time(&j.UpdatedAt))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Job{}, ErrNoJob
 	}
@@ -239,17 +240,6 @@ func scanJob(row scannable) (Job, error) {
 		j.ETASeconds = &v
 	}
 	j.Error = errMsg.String
-	j.RunAfter, _ = parseTime(runAfter)
-	j.CreatedAt, _ = parseTime(created)
-	j.UpdatedAt, _ = parseTime(updated)
-	return j, nil
-}
 
-func parseTime(s string) (time.Time, error) {
-	for _, layout := range []string{"2006-01-02 15:04:05", time.RFC3339} {
-		if t, err := time.ParseInLocation(layout, s, time.UTC); err == nil {
-			return t, nil
-		}
-	}
-	return time.Time{}, fmt.Errorf("bad time %q", s)
+	return j, nil
 }
