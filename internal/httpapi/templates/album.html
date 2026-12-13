@@ -70,9 +70,33 @@
     <a href="?sort=oldest#photos" {{if eq .Sort "oldest"}}aria-current="page"{{end}}>Oldest</a>
     <a href="?sort=uploaded#photos" {{if eq .Sort "uploaded"}}aria-current="page"{{end}}>Recently uploaded</a>
   </nav>
+  {{if $editable}}
+  <script defer src="/themes/default/static/selection.js"></script>
+  <form method="post" id="selection" action="/albums/{{.Album.ID}}/selection">
+    <fieldset class="stack">
+      <legend>Selected items</legend>
+      <label hidden><input type="checkbox" data-all> Select all</label>
+      <output aria-live="polite"></output>
+      {{if .Targets}}
+      <select name="target" aria-label="Destination album">
+        <option value="">Choose album…</option>
+        {{range .Targets}}<option value="{{.ID}}">{{.Title}}</option>{{end}}
+      </select>
+      <button name="action" value="move">Move</button>
+      {{end}}
+      <details>
+        <summary>Delete selected</summary>
+        <button class="danger" name="action" value="delete">Confirm deletion</button>
+      </details>
+    </fieldset>
+  </form>
+  {{end}}
   <div class="media-grid">
     {{range $i, $item := .Media}}
     <figure class="media-item">
+      {{if $editable}}
+      <label class="pick"><input type="checkbox" form="selection" name="media" value="{{.ID}}" aria-label="Select {{.Kind}} {{itemNumber $i}}"></label>
+      {{end}}
       {{if eq .Kind "photo"}}
       <a data-photo {{if eq $.Album.ArchiveState "hot"}}data-original="/api/media/{{.ID}}/file?kind=original" data-filename="kinframe-{{.ID}}"{{end}} href="/api/media/{{.ID}}/file?kind=preview"><img loading="lazy" src="/api/media/{{.ID}}/file?kind=thumb" alt="View photo {{itemNumber $i}}"></a>
       {{else if eq $.Album.ArchiveState "hot"}}

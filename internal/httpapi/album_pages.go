@@ -28,12 +28,26 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 		s.pageError(w, r, err)
 		return
 	}
+	var targets []media.Album
+	if m.Role.CanEditContent() && al.ArchiveState == media.ArchiveHot && len(items) > 0 {
+		albums, err := s.library.Media.ListAlbums(r.Context(), sp.ID)
+		if err != nil {
+			s.pageError(w, r, err)
+			return
+		}
+		for _, other := range albums {
+			if other.ID != al.ID && other.ArchiveState == media.ArchiveHot {
+				targets = append(targets, other)
+			}
+		}
+	}
 	s.renderPage(w, "album", map[string]any{
 		"DisplayName": access.Account.DisplayName,
 		"Album":       al,
 		"UploadLimit": s.library.Media.UploadLimit(al),
 		"Media":       items,
 		"Sort":        mode,
+		"Targets":     targets,
 		"SpaceSlug":   sp.Slug,
 		"SpaceName":   sp.Name,
 		"CanEdit":     m.Role.CanEditContent(),
@@ -155,4 +169,23 @@ func (s *Server) handleCoverForm(w http.ResponseWriter, r *http.Request) {
 	}
 	err := s.library.Media.SetCover(r.Context(), access.Album.ID, r.PostForm.Get("cover"))
 	s.redirectAlbum(w, r, access.Album.ID, "Album cover updated", err)
+}
+
+func (s *Server) handleSelection(w http.ResponseWriter, r *http.Request) {
+	access, ok := s.pageAlbum(w, r, space.RoleEditor)
+	if !ok {
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid selection", http.StatusBadRequest)
+		return
+	}
+	ids := r.PostForm["media"]
+	action := r.PostForm.Get("action")
+	err := s.library.Media.ChangeSelection(r.Context(), access.Album.ID, action, r.PostForm.Get("target"), ids)
+	verb := "Moved"
+	if action == "delete" {
+		verb = "Deleted"
+	}
+	s.redirectAlbum(w, r, access.Album.ID, fmt.Sprintf("%s %d selected", verb, len(ids)), err)
 }

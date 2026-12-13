@@ -41,7 +41,7 @@ var (
 	ErrNotFound         = errors.New("not found")
 	ErrForbiddenEdit    = errors.New("album not editable in current archive state")
 	ErrTooLarge         = errors.New("file exceeds upload limit")
-	ErrUploadConflict   = errors.New("upload key already used for different or deleted media")
+	ErrUploadConflict   = errors.New("upload key already used for different, moved or deleted media")
 	ErrAlbumLimit       = errors.New("album capacity exceeded")
 	ErrOriginalArchived = errors.New("original is archived; use thumb or preview")
 )
@@ -288,7 +288,7 @@ func (s *Store) UploadLimit(album Album) int64 {
 func (s *Store) previousUpload(ctx context.Context, opt UploadOptions, checksum string) (MediaItem, error) {
 	var id string
 	err := s.db.QueryRowContext(ctx, `SELECT id FROM media
-WHERE album_id=? AND uploaded_by=? AND upload_key=?`, opt.AlbumID, opt.UploadedBy, opt.UploadKey).Scan(&id)
+WHERE COALESCE(upload_album_id,album_id)=? AND uploaded_by=? AND upload_key=?`, opt.AlbumID, opt.UploadedBy, opt.UploadKey).Scan(&id)
 	if err != nil {
 		return MediaItem{}, err
 	}
@@ -296,7 +296,7 @@ WHERE album_id=? AND uploaded_by=? AND upload_key=?`, opt.AlbumID, opt.UploadedB
 	if err != nil {
 		return MediaItem{}, err
 	}
-	if item.DeletedAt != nil || item.Checksum != checksum {
+	if item.AlbumID != opt.AlbumID || item.DeletedAt != nil || item.Checksum != checksum {
 		return MediaItem{}, ErrUploadConflict
 	}
 	return item, nil

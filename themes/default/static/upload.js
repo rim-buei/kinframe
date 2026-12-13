@@ -11,7 +11,7 @@
   const retry = form.querySelector("[data-retry]");
   const limit = Number(form.dataset.limit);
   const pause = form.querySelector("[data-pause]");
-  const actions = document.querySelectorAll(".album-edit button, .archive-bar button, .danger-zone button, .media-grid button");
+  const actions = document.querySelectorAll("#selection fieldset, .album-edit button, .archive-bar button, .danger-zone button, .media-grid button");
   let paused = false;
   let entries = [];
   let busy = false;

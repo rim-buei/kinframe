@@ -64,3 +64,61 @@ func TestManageAlbum(t *testing.T) {
 		}
 	}
 }
+
+func TestSelectionForm(t *testing.T) {
+	s := albumServer(t)
+	submit := func(action, target string, ids ...string) *httptest.ResponseRecorder {
+		return albumForm(t, s, "/albums/a/selection", url.Values{"action": {action}, "target": {target}, "media": ids})
+	}
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := s.db.Exec(sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO media(id,album_id,space_id,kind,original_key,byte_size,content_type,uploaded_by)
+ VALUES ('q','a','s','photo','q.jpg',10,'image/jpeg','u');
+ UPDATE media SET is_cover=1,upload_key='key' WHERE id='p';
+ INSERT INTO spaces(id,name,slug,created_by_account_id) VALUES ('other','Other','other','u');
+ INSERT INTO albums(id,space_id,title,created_by) VALUES ('c','other','Other','u');
+ UPDATE memberships SET role='viewer';`)
+	if w := submit("delete", "", "p"); w.Code != 403 {
+		t.Fatal(w.Code)
+	}
+	exec("UPDATE memberships SET role='editor'")
+	checkRejected := func(w *httptest.ResponseRecorder) {
+		t.Helper()
+		if !strings.Contains(w.Header().Get("Location"), "error=") {
+			t.Fatal(w.Code, w.Header())
+		}
+		if items, err := s.library.Media.ListMedia(t.Context(), "a"); err != nil || len(items) != 2 {
+			t.Fatal(items, err)
+		}
+	}
+	checkRejected(submit("move", "c", "p"))
+	checkRejected(submit("delete", "", "p", "missing"))
+	checkRejected(submit("move", "", "p"))
+	checkRejected(submit("delete", "", "q", "q"))
+	exec("UPDATE albums SET max_items=1 WHERE id='b'")
+	checkRejected(submit("move", "b", "p", "q"))
+	exec("UPDATE albums SET max_items=NULL,max_bytes=50 WHERE id='b'")
+	checkRejected(submit("move", "b", "p", "q"))
+	exec("UPDATE albums SET max_bytes=NULL,archive_state='glacier' WHERE id='b'")
+	checkRejected(submit("move", "b", "p", "q"))
+	exec("UPDATE albums SET archive_state='hot'")
+	if w := submit("move", "b", "p", "q"); !strings.Contains(w.Header().Get("Location"), "flash=") {
+		t.Fatal(w.Header())
+	}
+	items, err := s.library.Media.ListMedia(t.Context(), "b")
+	if err != nil || len(items) != 2 || items[0].IsCover || items[1].IsCover {
+		t.Fatal(items, err)
+	}
+	var origin string
+	if err := s.db.QueryRow("SELECT upload_album_id FROM media WHERE id='p'").Scan(&origin); err != nil || origin != "a" {
+		t.Fatal(origin, err)
+	}
+	albumForm(t, s, "/albums/b/selection", url.Values{"action": {"delete"}, "media": {"p", "q"}})
+	if items, err := s.library.Media.ListMedia(t.Context(), "b"); err != nil || len(items) != 0 {
+		t.Fatal(items, err)
+	}
+}

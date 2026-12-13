@@ -72,6 +72,7 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 	r.Post("/spaces/{spaceID}/albums", s.handleSpaceCreateAlbumForm)
 
 	r.Get("/albums/{albumID}", s.handleAlbumPage)
+	r.Post("/albums/{albumID}/selection", s.handleSelection)
 	r.Post("/albums/{albumID}/edit", s.handleAlbumEditForm)
 	r.Post("/albums/{albumID}/cover", s.handleCoverForm)
 	root.With(uploadTimeout).Post("/albums/{albumID}/upload", s.handleAlbumUploadForm)

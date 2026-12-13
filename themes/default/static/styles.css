@@ -869,3 +869,39 @@ html:has(.viewer[open]) { overflow: hidden; }
 .upload-panel [data-results] { margin-top: 0.8rem; }
 .upload-panel [data-retry] { margin-right: 1rem; }
 .upload-panel button:disabled { opacity: 0.55; cursor: default; }
+
+/* Album selection */
+#selection {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-soft);
+}
+#selection fieldset { min-width: 0; border: 0; padding: 0.65rem; }
+#selection legend { position: absolute; clip-path: inset(50%); }
+#selection summary { color: #953528; cursor: pointer; padding: 0.5rem; }
+#selection button:disabled { opacity: 0.55; cursor: default; }
+#selection input, .pick input {
+  width: 1.2rem;
+  height: 1.2rem;
+  accent-color: var(--accent);
+  vertical-align: middle;
+  cursor: pointer;
+}
+.media-item { position: relative; }
+.pick {
+  position: absolute;
+  z-index: 1;
+  top: 0.3rem;
+  left: 0.3rem;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--surface);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.media-item:has(.pick input:checked) a { outline: 3px solid var(--accent); }
