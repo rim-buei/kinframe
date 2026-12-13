@@ -94,31 +94,28 @@ func (s *Store) CreateSpace(ctx context.Context, name, createdBy string) (SpaceW
 
 	spaceID := uuid.NewString()
 	memberID := uuid.NewString()
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return SpaceWithRole{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	_, err = tx.ExecContext(ctx, `
+	err = database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `
 INSERT INTO spaces (id, name, slug, created_by_account_id) VALUES (?, ?, ?, ?)
 `, spaceID, name, slug, createdBy)
-	if err != nil {
-		return SpaceWithRole{}, fmt.Errorf("insert space: %w", err)
-	}
-	_, err = tx.ExecContext(ctx, `
+		if err != nil {
+			return fmt.Errorf("insert space: %w", err)
+		}
+		_, err = tx.ExecContext(ctx, `
 INSERT INTO memberships (id, space_id, account_id, role) VALUES (?, ?, ?, ?)
 `, memberID, spaceID, createdBy, string(RoleOwner))
-	if err != nil {
-		return SpaceWithRole{}, fmt.Errorf("insert owner membership: %w", err)
-	}
-	_, err = tx.ExecContext(ctx, `
+		if err != nil {
+			return fmt.Errorf("insert owner membership: %w", err)
+		}
+		_, err = tx.ExecContext(ctx, `
 INSERT INTO space_settings (space_id, theme_id) VALUES (?, 'default')
 `, spaceID)
+		if err != nil {
+			return fmt.Errorf("insert space_settings: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return SpaceWithRole{}, fmt.Errorf("insert space_settings: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
 		return SpaceWithRole{}, err
 	}
 	sp, err := s.GetSpace(ctx, spaceID)
@@ -189,7 +186,10 @@ UPDATE spaces SET name = ? WHERE id = ? AND deleted_at IS NULL
 	if err != nil {
 		return Space{}, err
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return Space{}, err
+	}
 	if n == 0 {
 		return Space{}, ErrNotFound
 	}
@@ -204,7 +204,10 @@ UPDATE spaces SET deleted_at = datetime('now') WHERE id = ? AND deleted_at IS NU
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
 	if n == 0 {
 		return ErrNotFound
 	}
@@ -386,7 +389,10 @@ WHERE id = ? AND space_id = ? AND revoked_at IS NULL
 	if err != nil {
 		return err
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
 	if n == 0 {
 		return ErrNotFound
 	}
@@ -399,73 +405,70 @@ func (s *Store) AcceptInvite(ctx context.Context, token, accountID string) (Spac
 	if err != nil {
 		return Space{}, Membership{}, err
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Space{}, Membership{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	// Claim a use in the same transaction as the membership change.
-	// The link may have been revoked or exhausted since lookup.
-	res, err := tx.ExecContext(ctx, `
+	var mem Membership
+	err = database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
+		// Claim a use in the same transaction as the membership change.
+		// The link may have been revoked or exhausted since lookup.
+		res, err := tx.ExecContext(ctx, `
 UPDATE invite_links SET use_count = use_count + 1
 WHERE id = ? AND revoked_at IS NULL
   AND (expires_at IS NULL OR expires_at > datetime('now'))
   AND (max_uses IS NULL OR use_count < max_uses)
   AND EXISTS (SELECT 1 FROM spaces WHERE id = invite_links.space_id AND deleted_at IS NULL)
 `, inv.ID)
-	if err != nil {
-		return Space{}, Membership{}, err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return Space{}, Membership{}, err
-	}
-	if n == 0 {
-		return Space{}, Membership{}, ErrInviteGone
-	}
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrInviteGone
+		}
 
-	var existingRole sql.NullString
-	var existingID sql.NullString
-	err = tx.QueryRowContext(ctx, `
+		var existingRole sql.NullString
+		var existingID sql.NullString
+		err = tx.QueryRowContext(ctx, `
 SELECT id, role FROM memberships WHERE space_id = ? AND account_id = ?
 `, inv.SpaceID, accountID).Scan(&existingID, &existingRole)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return Space{}, Membership{}, err
-	}
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
 
-	var mem Membership
-	if existingID.Valid {
-		cur := Role(existingRole.String)
-		mem.ID = existingID.String
-		mem.SpaceID = inv.SpaceID
-		mem.AccountID = accountID
-		mem.Role = cur
-		if inv.DefaultRole.HigherThan(cur) {
-			_, err = tx.ExecContext(ctx, `
+		if existingID.Valid {
+			cur := Role(existingRole.String)
+			mem.ID = existingID.String
+			mem.SpaceID = inv.SpaceID
+			mem.AccountID = accountID
+			mem.Role = cur
+			if inv.DefaultRole.HigherThan(cur) {
+				_, err = tx.ExecContext(ctx, `
 UPDATE memberships SET role = ? WHERE id = ?
 `, string(inv.DefaultRole), mem.ID)
-			if err != nil {
-				return Space{}, Membership{}, err
+				if err != nil {
+					return err
+				}
+				mem.Role = inv.DefaultRole
 			}
-			mem.Role = inv.DefaultRole
-		}
-	} else {
-		mem = Membership{
-			ID:        uuid.NewString(),
-			SpaceID:   inv.SpaceID,
-			AccountID: accountID,
-			Role:      inv.DefaultRole,
-		}
-		_, err = tx.ExecContext(ctx, `
+		} else {
+			mem = Membership{
+				ID:        uuid.NewString(),
+				SpaceID:   inv.SpaceID,
+				AccountID: accountID,
+				Role:      inv.DefaultRole,
+			}
+			_, err = tx.ExecContext(ctx, `
 INSERT INTO memberships (id, space_id, account_id, role) VALUES (?, ?, ?, ?)
 `, mem.ID, mem.SpaceID, mem.AccountID, string(mem.Role))
-		if err != nil {
-			return Space{}, Membership{}, err
+			if err != nil {
+				return err
+			}
 		}
-	}
 
-	if err := tx.Commit(); err != nil {
+		return nil
+	})
+	if err != nil {
 		return Space{}, Membership{}, err
 	}
 	return sp, mem, nil
