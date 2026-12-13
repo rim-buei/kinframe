@@ -819,6 +819,15 @@ html:has(.viewer[open]) { overflow: hidden; }
   font-size: 0.9rem;
   overflow-wrap: anywhere;
 }
+.upload-panel li img {
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  border-radius: 0.5rem;
+  object-fit: cover;
+}
+.upload-panel li small { display: block; color: var(--muted); }
+.upload-panel li span:first-of-type { flex: 1; }
 .upload-panel li span:last-child { text-align: right; max-width: 60%; }
 .upload-panel [data-state="saved"] { color: var(--accent); }
 .upload-panel [data-state="failed"],

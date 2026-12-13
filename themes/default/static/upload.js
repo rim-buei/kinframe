@@ -22,7 +22,21 @@
     entry.label.textContent = message;
   }
 
+  function addPreview(entry) {
+    const image = document.createElement("img");
+    image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.onerror = () => image.remove();
+    entry.preview = URL.createObjectURL(entry.file);
+    image.src = entry.preview;
+    entry.row.prepend(image);
+  }
+
   input.addEventListener("change", () => {
+    for (const entry of entries) {
+      if (entry.preview) URL.revokeObjectURL(entry.preview);
+    }
     list.replaceChildren();
     submit.textContent = "Upload";
     progress.hidden = results.hidden = true;
@@ -30,12 +44,19 @@
       const row = document.createElement("li");
       const name = document.createElement("span");
       const label = document.createElement("span");
-      name.textContent = file.name;
+      const size = document.createElement("small");
+      size.textContent = file.size < 1048576
+        ? Math.ceil(file.size / 1024) + " KiB"
+        : (file.size / 1048576).toFixed(1) + " MiB";
+      name.append(file.name, size);
       row.append(name, label);
       list.append(row);
       const entry = { file, row, label };
       if (file.size > limit) status(entry, "blocked", "Too large");
-      else status(entry, "ready", "Ready");
+      else {
+        status(entry, "ready", "Ready");
+        if (file.type.startsWith("image/")) addPreview(entry);
+      }
       return entry;
     });
     list.hidden = !entries.length;
