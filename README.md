@@ -107,7 +107,10 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
 2. Owners, admins and editors can select multiple photos or videos in an
    active album. The form shows the per-file limit (100 MiB by default).
    A lower album limit takes precedence.
-3. With JavaScript, uploads run one at a time. Follow the progress bar and
+3. With JavaScript, review file sizes and local photo previews before
+   uploading. On supported browsers, use **Remove** to exclude a file
+   from the selection. This leaves the original on your device.
+   Uploads run one at a time. Follow the progress bar and
    file statuses, pause between files, resume, or retry failed files. Keep
    the page open to retain the queue. If the connection drops, check the
    album before retrying in case the server already saved the file.
