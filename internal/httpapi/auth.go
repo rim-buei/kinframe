@@ -24,24 +24,22 @@ var loginPageTmpl = template.Must(template.New("login").Parse(`<!DOCTYPE html>
   <main class="login">
     <h1 class="login-brand">kinframe</h1>
     <p class="login-headline">Family albums, quietly shared</p>
-    <p class="login-lead">Sign in with Google or Apple. No passwords.</p>
+    <p class="login-lead">Sign in with Google. No passwords.</p>
     {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
     <div class="login-actions">
       {{if .Google}}<a href="/auth/login/google{{.ReturnQuery}}">Continue with Google</a>{{end}}
-      {{if .Apple}}<a href="/auth/login/apple{{.ReturnQuery}}">Continue with Apple</a>{{end}}
       {{if .Dev}}
         <a href="/auth/login/dev{{.ReturnQuery}}">Dev login (local only)</a>
         <a href="/auth/login/dev?as=guest{{if .ReturnTo}}&amp;return_to={{.ReturnTo}}{{end}}">Dev login as guest</a>
       {{end}}
     </div>
-    {{if not .Any}}<p class="login-note">No SSO providers configured. Set Google/Apple client credentials, or DEV_FAKE_OIDC=1 for local smoke tests.</p>{{end}}
+    {{if not .Any}}<p class="login-note">No SSO providers configured. Set Google client credentials, or DEV_FAKE_OIDC=1 for local smoke tests.</p>{{end}}
   </main>
 </body>
 </html>`))
 
 type loginPageData struct {
 	Google      bool
-	Apple       bool
 	Dev         bool
 	Any         bool
 	Error       string
@@ -61,7 +59,6 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 	}
 	d := loginPageData{
 		Google:   s.oidc != nil && s.oidc.Configured(auth.ProviderGoogle),
-		Apple:    s.oidc != nil && s.oidc.Configured(auth.ProviderApple),
 		Dev:      s.oidc != nil && s.oidc.Configured(auth.ProviderDev),
 		Error:    r.URL.Query().Get("error"),
 		ReturnTo: url.QueryEscape(returnTo),
@@ -69,7 +66,7 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 	if returnTo != "" {
 		d.ReturnQuery = "?return_to=" + url.QueryEscape(returnTo)
 	}
-	d.Any = d.Google || d.Apple || d.Dev
+	d.Any = d.Google || d.Dev
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_ = loginPageTmpl.Execute(w, d)
 }
@@ -213,7 +210,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 
 func sanitizeReturnTo(v string) string {
 	v = strings.TrimSpace(v)
-	if v == "" || !strings.HasPrefix(v, "/") || strings.HasPrefix(v, "//") {
+	if v == "" || !strings.HasPrefix(v, "/") || strings.HasPrefix(v, "//") || strings.ContainsAny(v, "\\\r\n\t") {
 		return ""
 	}
 	return v

@@ -86,7 +86,6 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 	r.Get("/login", s.handleLoginPage)
 	r.Get("/auth/login/{provider}", s.handleAuthStart)
 	r.Get("/auth/callback/{provider}", s.handleAuthCallback)
-	r.Post("/auth/callback/{provider}", s.handleAuthCallback)
 	r.Get("/auth/logout", s.handleLogout)
 	r.Post("/auth/logout", s.handleLogout)
 
@@ -172,7 +171,6 @@ func (s *Server) handleAPIRoot(w http.ResponseWriter, _ *http.Request) {
 		"version": "0.4.0-glacier",
 		"auth": map[string]bool{
 			"google": s.oidc != nil && s.oidc.Configured(auth.ProviderGoogle),
-			"apple":  s.oidc != nil && s.oidc.Configured(auth.ProviderApple),
 			"dev":    s.oidc != nil && s.oidc.Configured(auth.ProviderDev),
 		},
 	})
@@ -217,7 +215,7 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 // BuildOIDC constructs the OIDC client (real and/or fake) for the app process.
 func BuildOIDC(ctx context.Context, cfg config.Config, logger *slog.Logger) (auth.OIDCClient, error) {
 	var real auth.OIDCClient
-	needDiscovery := cfg.GoogleClientID != "" || cfg.AppleClientID != ""
+	needDiscovery := cfg.GoogleClientID != ""
 	if needDiscovery {
 		c, err := auth.NewOIDC(ctx, cfg)
 		if err != nil {

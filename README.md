@@ -1,8 +1,8 @@
 # kinframe
 
-Self-hosted family photo sharing. Spaces, albums, and media with optional album-level Glacier archive/restore, SSO (Google / Apple), and community theme packs.
+Self-hosted family photo sharing. Spaces, albums, and media with optional album-level Glacier archive/restore, SSO (Google), and community theme packs.
 
-This repository is early MVP: SQLite, Docker Compose (Caddy + app + worker), Google / Apple OIDC + encrypted cookie sessions, Spaces / memberships / invite links, albums + media upload, and album-level Glacier archive/restore (filesystem simulates archive for local smoke; S3 uses Flexible Retrieval).
+This repository is early MVP: SQLite, Docker Compose (Caddy + app + worker), Google OIDC + encrypted cookie sessions, Spaces / memberships / invite links, albums + media upload, and album-level Glacier archive/restore (filesystem simulates archive for local smoke; S3 uses Flexible Retrieval).
 
 ## Tech Stack
 
@@ -14,7 +14,7 @@ This repository is early MVP: SQLite, Docker Compose (Caddy + app + worker), Goo
 | Proxy | Caddy |
 | Storage | `ObjectStore` — local filesystem (archive simulated) or S3 (Glacier Flexible Retrieval) |
 | Jobs | SQLite `jobs` + worker (`album_archive` / `album_restore`) |
-| Auth | OIDC (Google / Apple) + encrypted HTTP-only cookie sessions |
+| Auth | OIDC (Google) + encrypted HTTP-only cookie sessions |
 | Themes | Packs under `themes/` (Liquid / css-only) |
 
 ## Quickstart (Docker Compose)
@@ -22,8 +22,8 @@ This repository is early MVP: SQLite, Docker Compose (Caddy + app + worker), Goo
 ```bash
 cp .env.example .env
 # Set SESSION_SECRET to a long random string.
-# Optionally set DEV_FAKE_OIDC=1 for local login without Google/Apple.
-# Or set GOOGLE_* / APPLE_* client credentials.
+# Optionally set DEV_FAKE_OIDC=1 for local login without Google.
+# Or set GOOGLE_* client credentials.
 
 docker compose up --build -d
 curl -fsS http://localhost:8080/healthz
@@ -44,22 +44,18 @@ Services:
 | `SESSION_SECRET` | **Required.** AES key material for sealed cookies |
 | `SESSION_TTL_HOURS` | Session lifetime (default 720) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth web client |
-| `APPLE_CLIENT_ID` | Apple Services ID |
-| `APPLE_CLIENT_SECRET` | Pre-built Apple client_secret JWT **or** |
-| `APPLE_TEAM_ID` / `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY` | Material to mint the Apple client_secret |
 | `DEV_FAKE_OIDC` | `1` enables a local-only "Dev login" button |
 | `STORAGE_BACKEND` | `fs` (default local), `stub`, or `s3` (not implemented yet) |
 | `STORAGE_PATH` | Filesystem root for originals/thumbs/previews (default `./data/objects`) |
 | `MAX_UPLOAD_BYTES` | Per-file limit (default 104857600 = 100MiB) |
 
-Register these redirect URIs with the IdP:
+Register this redirect URI with Google:
 
 - `{PUBLIC_BASE_URL}/auth/callback/google`
-- `{PUBLIC_BASE_URL}/auth/callback/apple`
 
 Routes: `/login`, auth callbacks, `/`, `/spaces/{slug}`, `/albums/{id}`, `/invite/{token}`, `/api/me`, `/api/spaces…`, `/api/albums…`, `/api/media…`.
 
-### Smoke test without Google/Apple
+### Smoke test without Google
 
 ```bash
 export SESSION_SECRET=dev-only-secret

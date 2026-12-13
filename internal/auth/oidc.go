@@ -1,9 +1,8 @@
-// Package auth implements OIDC (Google / Apple) and encrypted cookie sessions.
+// Package auth implements OIDC (Google) and encrypted cookie sessions.
 package auth
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -25,7 +24,6 @@ type Provider string
 
 const (
 	ProviderGoogle Provider = "google"
-	ProviderApple  Provider = "apple"
 	ProviderDev    Provider = "dev" // local fake IdP only
 )
 
@@ -42,17 +40,15 @@ type Identity struct {
 type OIDCClient interface {
 	Configured(provider Provider) bool
 	AuthCodeURL(provider Provider, state string) (string, error)
-	Exchange(ctx context.Context, provider Provider, code string, form url.Values) (Identity, error)
+	Exchange(ctx context.Context, provider Provider, code string, _ url.Values) (Identity, error)
 }
 
 type providerBundle struct {
 	oauth2   *oauth2.Config
 	verifier *oidc.IDTokenVerifier
-	// appleClientSecret is called before each token exchange when Apple JWT must be refreshed.
-	appleClientSecret func() (string, error)
 }
 
-// RealOIDC talks to Google and/or Apple using authorization-code + ID token verification.
+// RealOIDC talks to Google using authorization-code + ID token verification.
 type RealOIDC struct {
 	mu        sync.Mutex
 	providers map[Provider]*providerBundle
@@ -87,37 +83,6 @@ func NewOIDC(ctx context.Context, cfg config.Config) (*RealOIDC, error) {
 		}
 	}
 
-	if cfg.AppleClientID != "" {
-		secretFn, err := appleSecretFunc(cfg)
-		if err != nil {
-			return nil, err
-		}
-		if secretFn == nil {
-			// Apple ID set but no secret/key material — skip.
-		} else {
-			provider, err := oidc.NewProvider(ctx, "https://appleid.apple.com")
-			if err != nil {
-				return nil, fmt.Errorf("apple oidc discovery: %w", err)
-			}
-			sec, err := secretFn()
-			if err != nil {
-				return nil, fmt.Errorf("apple client secret: %w", err)
-			}
-			oauth2Cfg := &oauth2.Config{
-				ClientID:     cfg.AppleClientID,
-				ClientSecret: sec,
-				RedirectURL:  redirect(ProviderApple),
-				Endpoint:     provider.Endpoint(),
-				Scopes:       []string{oidc.ScopeOpenID, "email", "name"},
-			}
-			c.providers[ProviderApple] = &providerBundle{
-				oauth2:            oauth2Cfg,
-				verifier:          provider.Verifier(&oidc.Config{ClientID: cfg.AppleClientID}),
-				appleClientSecret: secretFn,
-			}
-		}
-	}
-
 	return c, nil
 }
 
@@ -138,16 +103,11 @@ func (c *RealOIDC) AuthCodeURL(provider Provider, state string) (string, error) 
 		return "", ErrNotConfigured
 	}
 	opts := []oauth2.AuthCodeOption{oauth2.AccessTypeOnline}
-	if provider == ProviderApple {
-		// Apple commonly returns the code via form_post for web apps.
-		opts = append(opts, oauth2.SetAuthURLParam("response_mode", "form_post"))
-	}
 	return b.oauth2.AuthCodeURL(state, opts...), nil
 }
 
 // Exchange redeems the authorization code and verifies the ID token.
-// form may carry Apple's first-login "user" JSON (display name).
-func (c *RealOIDC) Exchange(ctx context.Context, provider Provider, code string, form url.Values) (Identity, error) {
+func (c *RealOIDC) Exchange(ctx context.Context, provider Provider, code string, _ url.Values) (Identity, error) {
 	c.mu.Lock()
 	b, ok := c.providers[provider]
 	c.mu.Unlock()
@@ -156,16 +116,6 @@ func (c *RealOIDC) Exchange(ctx context.Context, provider Provider, code string,
 	}
 	if code == "" {
 		return Identity{}, fmt.Errorf("missing authorization code")
-	}
-
-	if b.appleClientSecret != nil {
-		sec, err := b.appleClientSecret()
-		if err != nil {
-			return Identity{}, err
-		}
-		c.mu.Lock()
-		b.oauth2.ClientSecret = sec
-		c.mu.Unlock()
 	}
 
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, c.http)
@@ -193,23 +143,6 @@ func (c *RealOIDC) Exchange(ctx context.Context, provider Provider, code string,
 	}
 
 	display := claims.Name
-	if provider == ProviderApple && form != nil {
-		if u := form.Get("user"); u != "" {
-			var appleUser struct {
-				Name struct {
-					FirstName string `json:"firstName"`
-					LastName  string `json:"lastName"`
-				} `json:"name"`
-			}
-			if json.Unmarshal([]byte(u), &appleUser) == nil {
-				n := strings.TrimSpace(appleUser.Name.FirstName + " " + appleUser.Name.LastName)
-				if n != "" {
-					display = n
-				}
-			}
-		}
-	}
-
 	return Identity{
 		Provider:        provider,
 		ProviderSubject: idToken.Subject,
@@ -224,8 +157,6 @@ func ParseProvider(s string) (Provider, error) {
 	switch Provider(strings.ToLower(s)) {
 	case ProviderGoogle:
 		return ProviderGoogle, nil
-	case ProviderApple:
-		return ProviderApple, nil
 	case ProviderDev:
 		return ProviderDev, nil
 	default:

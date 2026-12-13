@@ -15,7 +15,7 @@ const fakeAuthCode = "kinframe-dev-fake-code"
 // AuthCodeURL points at the app callback with a fixed code; Exchange returns a fixed identity.
 type FakeOIDC struct {
 	baseURL string
-	inner   OIDCClient // optional real client for google/apple when also configured
+	inner   OIDCClient // optional real client for Google when also configured
 }
 
 // NewFakeOIDC wraps an optional real client and adds the "dev" provider.

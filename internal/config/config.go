@@ -36,11 +36,6 @@ type Config struct {
 	// OIDC — each self-host operator supplies their own client credentials.
 	GoogleClientID     string
 	GoogleClientSecret string
-	AppleClientID      string
-	AppleClientSecret  string // pre-built JWT client secret (optional if key fields set)
-	AppleTeamID        string
-	AppleKeyID         string
-	ApplePrivateKey    string // PEM; "\n" sequences are expanded
 
 	// DevFakeOIDC enables a local-only fake IdP for smoke tests (never in production).
 	DevFakeOIDC bool
@@ -71,11 +66,6 @@ func Load() (Config, error) {
 		GlacierStorageClass: getenv("GLACIER_STORAGE_CLASS", "GLACIER"), // Glacier Flexible Retrieval
 		GoogleClientID:      os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret:  os.Getenv("GOOGLE_CLIENT_SECRET"),
-		AppleClientID:       os.Getenv("APPLE_CLIENT_ID"),
-		AppleClientSecret:   os.Getenv("APPLE_CLIENT_SECRET"),
-		AppleTeamID:         os.Getenv("APPLE_TEAM_ID"),
-		AppleKeyID:          os.Getenv("APPLE_KEY_ID"),
-		ApplePrivateKey:     expandPEM(os.Getenv("APPLE_PRIVATE_KEY")),
 		DevFakeOIDC:         getenvBool("DEV_FAKE_OIDC", false),
 	}
 	return cfg, nil
@@ -119,8 +109,4 @@ func getenvBool(key string, fallback bool) bool {
 	default:
 		return fallback
 	}
-}
-
-func expandPEM(s string) string {
-	return strings.ReplaceAll(s, `\n`, "\n")
 }
