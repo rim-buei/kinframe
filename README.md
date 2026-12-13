@@ -110,14 +110,19 @@ rolling back to such a build.
 cmd/kinframe/          # entrypoint: app | worker | version
 internal/
   config/              # env-based config
-  db/                  # SQLite open + goose
-  httpapi/             # chi routes (health, auth, API placeholders)
+  db/                  # SQLite transactions, timestamps and goose migrations
+  httpapi/             # chi handlers, error responses and embedded pages
+  library/             # membership checks and cross-store operations
+  space/               # spaces, members and invites
+  media/               # albums, uploads and derivatives
   auth/                # OIDC, sessions, cookie sealing
-  storage/             # S3 / Glacier interface stubs
-  jobs/                # worker loop + job lease sketch
+  storage/             # filesystem and S3 object stores
+  jobs/                # SQLite job queue and archive/restore worker
+  testutil/            # shared database and image fixtures
+  validation/          # client-safe input errors
   theme/               # theme pack helpers
 migrations/            # goose SQL (core tables)
-themes/default/        # css-only default pack stub
+themes/default/        # default styles and gallery script
 deploy/caddy/          # Caddyfile
 docker-compose.yml
 ```

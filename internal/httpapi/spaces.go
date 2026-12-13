@@ -35,7 +35,7 @@ func (s *Server) handleListSpaces(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, err := s.spaces.ListSpacesForAccount(r.Context(), a.ID)
+	list, err := s.library.Spaces.ListSpacesForAccount(r.Context(), a.ID)
 	if err != nil {
 		s.apiError(w, r, err)
 		return
@@ -59,7 +59,7 @@ func (s *Server) handleCreateSpace(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
-	sw, err := s.spaces.CreateSpace(r.Context(), body.Name, a.ID)
+	sw, err := s.library.Spaces.CreateSpace(r.Context(), body.Name, a.ID)
 	if err != nil {
 		s.apiError(w, r, err)
 		return
@@ -87,7 +87,7 @@ func (s *Server) handleUpdateSpace(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
-	updated, err := s.spaces.UpdateSpaceName(r.Context(), access.Space.ID, body.Name)
+	updated, err := s.library.Spaces.UpdateSpaceName(r.Context(), access.Space.ID, body.Name)
 	if err != nil {
 		s.apiError(w, r, err)
 		return
@@ -101,7 +101,7 @@ func (s *Server) handleDeleteSpace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := s.spaces.SoftDeleteSpace(r.Context(), access.Space.ID); err != nil {
+	if err := s.library.Spaces.SoftDeleteSpace(r.Context(), access.Space.ID); err != nil {
 		s.apiError(w, r, err)
 		return
 	}
@@ -113,7 +113,7 @@ func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	members, err := s.spaces.ListMembers(r.Context(), access.Space.ID)
+	members, err := s.library.Spaces.ListMembers(r.Context(), access.Space.ID)
 	if err != nil {
 		s.apiError(w, r, err)
 		return
@@ -143,7 +143,7 @@ func (s *Server) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
-	if err := s.spaces.UpdateMemberRole(r.Context(), access.Space.ID, chi.URLParam(r, "accountID"), space.Role(body.Role), access.Member.Role); err != nil {
+	if err := s.library.Spaces.UpdateMemberRole(r.Context(), access.Space.ID, chi.URLParam(r, "accountID"), space.Role(body.Role), access.Member.Role); err != nil {
 		s.apiError(w, r, err)
 		return
 	}
@@ -155,7 +155,7 @@ func (s *Server) handleRemoveMember(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := s.spaces.RemoveMember(r.Context(), access.Space.ID, chi.URLParam(r, "accountID"), access.Member.Role); err != nil {
+	if err := s.library.Spaces.RemoveMember(r.Context(), access.Space.ID, chi.URLParam(r, "accountID"), access.Member.Role); err != nil {
 		s.apiError(w, r, err)
 		return
 	}
@@ -194,7 +194,7 @@ func (s *Server) handleListInvites(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, err := s.spaces.ListInvites(r.Context(), access.Space.ID)
+	list, err := s.library.Spaces.ListInvites(r.Context(), access.Space.ID)
 	if err != nil {
 		s.apiError(w, r, err)
 		return
@@ -219,7 +219,7 @@ func (s *Server) handleRevokeInvite(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := s.spaces.RevokeInvite(r.Context(), access.Space.ID, chi.URLParam(r, "inviteID")); err != nil {
+	if err := s.library.Spaces.RevokeInvite(r.Context(), access.Space.ID, chi.URLParam(r, "inviteID")); err != nil {
 		s.apiError(w, r, err)
 		return
 	}
@@ -238,7 +238,7 @@ func (s *Server) handleAcceptInviteAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
-	sp, m, err := s.spaces.AcceptInvite(r.Context(), body.Token, a.ID)
+	sp, m, err := s.library.Spaces.AcceptInvite(r.Context(), body.Token, a.ID)
 	if err != nil {
 		s.apiError(w, r, err)
 		return

@@ -82,7 +82,7 @@ func TestAlbumJobRoutes(t *testing.T) {
 					if allowed && prefix != "" && (w.Code != 202 || !strings.Contains(w.Body.String(), next)) {
 						t.Fatal(w.Code, w.Body.String())
 					}
-					al, err := s.media.GetAlbum(t.Context(), "a")
+					al, err := s.library.Media.GetAlbum(t.Context(), "a")
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -122,7 +122,7 @@ func TestAlbumDeletionScope(t *testing.T) {
 	if w := post("a"); !strings.Contains(w.Header().Get("Location"), "error=") {
 		t.Errorf("archived: %v", w.Header())
 	}
-	item, err := s.media.GetMedia(t.Context(), "p")
+	item, err := s.library.Media.GetMedia(t.Context(), "p")
 	if err != nil || item.DeletedAt != nil {
 		t.Fatal("photo was not preserved", err)
 	}
@@ -185,7 +185,7 @@ func TestAlbumJPEGUpload(t *testing.T) {
 			} else if w.Header().Get("Location") != "/albums/b?flash=Uploaded" {
 				t.Fatal(w.Header())
 			}
-			items, err := s.media.ListMedia(ctx, "b")
+			items, err := s.library.Media.ListMedia(ctx, "b")
 			if err != nil || len(items) != 1 || items[0].UploadedBy != "u" {
 				t.Fatal(items, err)
 			}

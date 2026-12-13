@@ -17,7 +17,7 @@ func (s *Server) handleSpacesHome(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodPost {
 		name := strings.TrimSpace(r.FormValue("name"))
-		sw, err := s.spaces.CreateSpace(r.Context(), name, a.ID)
+		sw, err := s.library.Spaces.CreateSpace(r.Context(), name, a.ID)
 		if err != nil {
 			s.renderSpacesHome(w, a, nil, s.errorMessage(r, err))
 			return
@@ -25,7 +25,7 @@ func (s *Server) handleSpacesHome(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/spaces/"+sw.Space.Slug, http.StatusFound)
 		return
 	}
-	list, err := s.spaces.ListSpacesForAccount(r.Context(), a.ID)
+	list, err := s.library.Spaces.ListSpacesForAccount(r.Context(), a.ID)
 	if err != nil {
 		s.pageError(w, r, err)
 		return
@@ -46,12 +46,12 @@ func (s *Server) handleSpacePage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	members, err := s.spaces.ListMembers(r.Context(), access.Space.ID)
+	members, err := s.library.Spaces.ListMembers(r.Context(), access.Space.ID)
 	if err != nil {
 		http.Error(w, "Could not load members.", 500)
 		return
 	}
-	albums, err := s.media.ListAlbumCards(r.Context(), access.Space.ID)
+	albums, err := s.library.Media.ListAlbumCards(r.Context(), access.Space.ID)
 	if err != nil {
 		http.Error(w, "Could not load albums.", 500)
 		return
@@ -59,7 +59,7 @@ func (s *Server) handleSpacePage(w http.ResponseWriter, r *http.Request) {
 	var invites []space.InviteLink
 	canInvite := access.Member.Role.CanCreateInvite()
 	if canInvite {
-		invites, err = s.spaces.ListInvites(r.Context(), access.Space.ID)
+		invites, err = s.library.Spaces.ListInvites(r.Context(), access.Space.ID)
 		if err != nil {
 			http.Error(w, "Could not load invites.", 500)
 			return
@@ -87,7 +87,7 @@ func (s *Server) handleSpaceCreateAlbumForm(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	al, err := s.media.CreateAlbum(r.Context(), access.Space.ID, r.FormValue("title"), r.FormValue("description"), access.Account.ID)
+	al, err := s.library.Media.CreateAlbum(r.Context(), access.Space.ID, r.FormValue("title"), r.FormValue("description"), access.Account.ID)
 	if err != nil {
 		http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?error="+url.QueryEscape(s.errorMessage(r, err)), http.StatusFound)
 		return
@@ -114,7 +114,7 @@ func (s *Server) handleSpaceRevokeInviteForm(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	if err := s.spaces.RevokeInvite(r.Context(), access.Space.ID, chi.URLParam(r, "inviteID")); err != nil {
+	if err := s.library.Spaces.RevokeInvite(r.Context(), access.Space.ID, chi.URLParam(r, "inviteID")); err != nil {
 		http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?error="+url.QueryEscape(s.errorMessage(r, err)), http.StatusFound)
 		return
 	}
@@ -123,7 +123,7 @@ func (s *Server) handleSpaceRevokeInviteForm(w http.ResponseWriter, r *http.Requ
 
 func (s *Server) handleInvitePage(w http.ResponseWriter, r *http.Request) {
 	token := chi.URLParam(r, "token")
-	inv, sp, err := s.spaces.LookupInviteByToken(r.Context(), token)
+	inv, sp, err := s.library.Spaces.LookupInviteByToken(r.Context(), token)
 	if err != nil {
 		s.pageError(w, r, err)
 		return
@@ -147,7 +147,7 @@ func (s *Server) handleInviteAcceptForm(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	token := chi.URLParam(r, "token")
-	sp, _, err := s.spaces.AcceptInvite(r.Context(), token, a.ID)
+	sp, _, err := s.library.Spaces.AcceptInvite(r.Context(), token, a.ID)
 	if err != nil {
 		http.Redirect(w, r, "/invite/"+token+"?error="+url.QueryEscape(s.errorMessage(r, err)), http.StatusFound)
 		return

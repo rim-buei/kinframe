@@ -17,7 +17,7 @@ type spaceAccess struct {
 }
 
 func (s *Server) loadSpace(r *http.Request, a auth.Account, min space.Role) (spaceAccess, error) {
-	sp, m, err := s.spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, min)
+	sp, m, err := s.library.Spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, min)
 	if err != nil {
 		return spaceAccess{}, err
 	}
@@ -74,7 +74,7 @@ func (s *Server) createInvite(r *http.Request, access spaceAccess, body inviteOp
 		t := time.Now().UTC().Add(time.Duration(*body.ExpiresInH) * time.Hour)
 		exp = &t
 	}
-	return s.spaces.CreateInvite(r.Context(), access.Space.ID, access.Account.ID, role, exp, body.MaxUses)
+	return s.library.Spaces.CreateInvite(r.Context(), access.Space.ID, access.Account.ID, role, exp, body.MaxUses)
 }
 
 func (s *Server) inviteURL(token string) string {

@@ -61,7 +61,7 @@ func TestSpaceAccessAndInvites(t *testing.T) {
 	if w := request("POST", "/spaces/family/invites/missing/revoke", ""); !strings.Contains(w.Header().Get("Location"), "error=") {
 		t.Fatal(w.Header())
 	}
-	invites, err := s.spaces.ListInvites(t.Context(), "s")
+	invites, err := s.library.Spaces.ListInvites(t.Context(), "s")
 	if err != nil || len(invites) != 4 {
 		t.Fatal(len(invites), err)
 	}
@@ -83,7 +83,7 @@ func TestGuestLoginReturnsToInvite(t *testing.T) {
 		t.Fatal(err)
 	}
 	one := 1
-	inv, err := s.spaces.CreateInvite(t.Context(), "s", "u", space.RoleEditor, nil, &one)
+	inv, err := s.library.Spaces.CreateInvite(t.Context(), "s", "u", space.RoleEditor, nil, &one)
 	if err != nil {
 		t.Fatal(err)
 	}

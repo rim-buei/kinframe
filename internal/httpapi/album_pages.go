@@ -17,7 +17,7 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	al, sp, m := access.Album, access.Space, access.Member
-	items, err := s.media.ListMedia(r.Context(), al.ID)
+	items, err := s.library.Media.ListMedia(r.Context(), al.ID)
 	if err != nil {
 		s.pageError(w, r, err)
 		return
@@ -68,7 +68,7 @@ func (s *Server) handleAlbumDeleteMediaForm(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	err := s.media.SoftDeleteMedia(r.Context(), access.Album.ID, chi.URLParam(r, "mediaID"))
+	err := s.library.Media.SoftDeleteMedia(r.Context(), access.Album.ID, chi.URLParam(r, "mediaID"))
 	if errors.Is(err, media.ErrNotFound) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
@@ -82,7 +82,7 @@ func (s *Server) handleAlbumDeleteForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := s.media.DeleteAlbum(r.Context(), access.Album.ID); err != nil {
+	if err := s.library.Media.DeleteAlbum(r.Context(), access.Album.ID); err != nil {
 		s.redirectAlbum(w, r, access.Album.ID, "", err)
 		return
 	}

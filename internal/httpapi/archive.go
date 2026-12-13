@@ -50,7 +50,7 @@ func (s *Server) albumJobAPI(enqueue enqueueAlbumJob) http.HandlerFunc {
 			s.apiError(w, r, err)
 			return
 		}
-		album, err := s.media.GetAlbum(r.Context(), access.Album.ID)
+		album, err := s.library.Media.GetAlbum(r.Context(), access.Album.ID)
 		if err != nil {
 			s.logger.Error("reload album after enqueue", "job", job.ID, "err", err)
 			// The job was accepted even if its album can no longer be read.
@@ -82,7 +82,7 @@ func (s *Server) handleGetJob(w http.ResponseWriter, r *http.Request) {
 		s.apiError(w, r, err)
 		return
 	}
-	if _, _, err := s.spaces.RequireMembership(r.Context(), job.SpaceID, a.ID, space.RoleViewer); err != nil {
+	if _, _, err := s.library.Spaces.RequireMembership(r.Context(), job.SpaceID, a.ID, space.RoleViewer); err != nil {
 		s.apiError(w, r, err)
 		return
 	}

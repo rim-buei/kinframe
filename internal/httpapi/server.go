@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-
 	"strings"
 	"time"
 
@@ -18,6 +17,7 @@ import (
 	"github.com/rim-buei/kinframe/internal/auth"
 	"github.com/rim-buei/kinframe/internal/config"
 	"github.com/rim-buei/kinframe/internal/jobs"
+	"github.com/rim-buei/kinframe/internal/library"
 	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/space"
 	"github.com/rim-buei/kinframe/internal/storage"
@@ -33,22 +33,20 @@ type Server struct {
 	sealer   *auth.Sealer
 	sessions *auth.SessionManager
 	oidc     auth.OIDCClient
-	spaces   *space.Store
-	media    *media.Store
+	library  library.Service
 	jobs     *jobs.Queue
 }
 
 // NewServer builds a chi router with health, auth, spaces, albums, and media routes.
 func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OIDCClient, sealer *auth.Sealer, objects storage.ObjectStore) (*Server, error) {
 	s := &Server{
-		cfg:    cfg,
-		db:     db,
-		logger: logger,
-		oidc:   oidc,
-		sealer: sealer,
-		spaces: space.NewStore(db),
-		media:  media.NewStore(db, objects, cfg.MaxUploadBytes),
-		jobs:   jobs.NewQueue(db),
+		cfg:     cfg,
+		db:      db,
+		logger:  logger,
+		oidc:    oidc,
+		sealer:  sealer,
+		library: library.Service{Spaces: space.NewStore(db), Media: media.NewStore(db, objects, cfg.MaxUploadBytes)},
+		jobs:    jobs.NewQueue(db),
 	}
 	if sealer != nil {
 		s.sessions = auth.NewSessionManager(db, sealer, cfg.SessionTTL, cfg.CookieSecure())
