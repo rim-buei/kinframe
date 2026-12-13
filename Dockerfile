@@ -1,6 +1,5 @@
-# Build — GOTOOLCHAIN=auto downloads the toolchain required by go.mod if needed.
-FROM golang:1.25-bookworm AS build
-ENV GOTOOLCHAIN=auto
+FROM golang:1.27-bookworm AS build
+ENV GOTOOLCHAIN=local
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
