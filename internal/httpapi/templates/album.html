@@ -27,12 +27,20 @@
 
   {{$editable := and .CanEdit (eq .Album.ArchiveState "hot")}}
   {{if $editable}}
+  <script defer src="/themes/default/static/upload.js"></script>
   <form class="upload-panel" data-endpoint="/api/albums/{{.Album.ID}}/media" data-limit="{{.UploadLimit}}" method="post" action="/albums/{{.Album.ID}}/upload" enctype="multipart/form-data">
     <div class="stack">
       <input type="file" name="file" accept="image/*,video/*" multiple required aria-label="Choose photos or videos" aria-describedby="upload-help">
       <button type="submit">Upload</button>
     </div>
     <p id="upload-help">Choose one or more photos or videos. Up to {{fileSize .UploadLimit}} each.</p>
+    <p role="status" data-summary></p>
+    <progress hidden aria-label="Upload progress" max="100" value="0"></progress>
+    <ol hidden aria-label="Selected files"></ol>
+    <div hidden data-results>
+      <button type="button" data-retry>Retry failed files</button>
+      <a href="/albums/{{.Album.ID}}">View album</a>
+    </div>
   </form>
   {{end}}
 

@@ -795,3 +795,34 @@ html:has(.viewer[open]) { overflow: hidden; }
 }
 .upload-panel p:empty { display: none; }
 .upload-panel #upload-help { color: var(--muted); }
+.upload-panel [data-summary] { font-weight: 600; }
+.upload-panel progress {
+  width: 100%;
+  height: 0.65rem;
+  margin-top: 0.7rem;
+  accent-color: var(--accent);
+}
+.upload-panel ol {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  max-height: 14rem;
+  overflow: auto;
+  list-style: none;
+}
+.upload-panel li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.48rem 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.upload-panel li span:last-child { text-align: right; max-width: 60%; }
+.upload-panel [data-state="saved"] { color: var(--accent); }
+.upload-panel [data-state="failed"],
+.upload-panel [data-state="blocked"] { color: #953528; }
+.upload-panel [data-results] { margin-top: 0.8rem; }
+.upload-panel [data-retry] { margin-right: 1rem; }
+.upload-panel button:disabled { opacity: 0.55; cursor: default; }

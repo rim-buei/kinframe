@@ -1,0 +1,111 @@
+(() => {
+  const form = document.querySelector(".upload-panel");
+  if (!form || !window.XMLHttpRequest || !window.FormData) return;
+
+  const input = form.querySelector("input");
+  const submit = form.querySelector("[type=submit]");
+  const summary = form.querySelector("[data-summary]");
+  const progress = form.querySelector("progress");
+  const list = form.querySelector("ol");
+  const results = form.querySelector("[data-results]");
+  const retry = form.querySelector("[data-retry]");
+  const limit = Number(form.dataset.limit);
+  let entries = [];
+  let busy = false;
+
+  function status(entry, state, message) {
+    entry.state = state;
+    entry.row.dataset.state = state;
+    entry.label.textContent = message;
+  }
+
+  input.addEventListener("change", () => {
+    list.replaceChildren();
+    progress.hidden = results.hidden = true;
+    entries = Array.from(input.files, file => {
+      const row = document.createElement("li");
+      const name = document.createElement("span");
+      const label = document.createElement("span");
+      name.textContent = file.name;
+      row.append(name, label);
+      list.append(row);
+      const entry = { file, row, label };
+      if (file.size > limit) status(entry, "blocked", "Too large");
+      else status(entry, "ready", "Ready");
+      return entry;
+    });
+    list.hidden = !entries.length;
+    const ready = entries.filter(e => e.state === "ready").length;
+    submit.disabled = !ready;
+    summary.textContent = entries.length ? `${ready} of ${entries.length} ready to upload` : "";
+  });
+
+  function send(entry, update) {
+    return new Promise(resolve => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", form.dataset.endpoint);
+      xhr.responseType = "json";
+      xhr.timeout = 150000;
+      xhr.upload.onprogress = event => {
+        if (!event.lengthComputable) return;
+        const fraction = event.loaded / event.total;
+        status(entry, "sending", fraction === 1 ? "Saving…" : `${Math.floor(fraction * 100)}%`);
+        update(fraction);
+      };
+      xhr.onloadend = () => {
+        if (xhr.status === 201) status(entry, "saved", "Saved");
+        else status(entry, "failed", xhr.response?.error ||
+          (xhr.status ? "Upload failed" : "Connection lost. Check the album before retrying."));
+        resolve();
+      };
+      const body = new FormData();
+      body.append("file", entry.file);
+      status(entry, "sending", "Uploading…");
+      try {
+        xhr.send(body);
+      } catch {
+        status(entry, "failed", "Could not send this file.");
+        resolve();
+      }
+    });
+  }
+
+  async function upload(state) {
+    if (busy) return;
+    const batch = entries.filter(e => e.state === state);
+    if (!batch.length) return;
+    busy = input.disabled = submit.disabled = true;
+    results.hidden = true;
+    progress.hidden = false;
+    progress.value = 0;
+    const bytes = batch.reduce((total, e) => total + Math.max(e.file.size, 1), 0);
+    let done = 0;
+    for (const [i, entry] of batch.entries()) {
+      summary.textContent = `Uploading ${i + 1} of ${batch.length} · ${entry.file.name}`;
+      const size = Math.max(entry.file.size, 1);
+      await send(entry, fraction => {
+        progress.value = Math.min(99, 100 * (done + size * fraction) / bytes);
+      });
+      done += size;
+    }
+    busy = input.disabled = false;
+    const saved = entries.filter(e => e.state === "saved").length;
+    if (saved === entries.length) {
+      progress.value = 100;
+      const url = new URL(results.querySelector("a").href);
+      url.searchParams.set("flash", `Uploaded ${saved} ${saved === 1 ? "file" : "files"}`);
+      location.replace(url);
+      return;
+    }
+    progress.hidden = true;
+    summary.textContent = `${saved} of ${entries.length} saved. ${entries.length - saved} not saved.`;
+    retry.hidden = !entries.some(e => e.state === "failed");
+    results.hidden = false;
+  }
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    upload("ready");
+  });
+  retry.addEventListener("click", () => upload("failed"));
+})();
