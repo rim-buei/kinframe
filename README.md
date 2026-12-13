@@ -108,7 +108,9 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
    active album. The form shows the per-file limit (100 MiB by default).
    A lower album limit takes precedence.
 3. With JavaScript, review file sizes and local photo previews before
-   uploading. On supported browsers, use **Remove** to exclude a file
+   uploading. On supported browsers, drop files onto the upload panel
+   or choose more files to add to the list before starting or while
+   paused. Use **Remove** to exclude a newly selected file
    from the selection. This leaves the original on your device.
    Uploads run one at a time. Follow the progress bar and
    file statuses, pause between files, resume, or retry failed files. Keep
@@ -118,7 +120,10 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
    reports the result and keeps successful uploads even if another file
    fails. API clients should send one multipart `file` per request to
    `POST /api/albums/{id}/media`.
-5. As an owner or admin, select **Archive originals**. All members can
+5. Open a photo to browse previews. Swipe or use the arrow keys to move
+   between photos. **Home** and **End** jump to the first and last photos.
+   Use **Download** to save the current original while the album is active.
+6. As an owner or admin, select **Archive originals**. All members can
    follow job progress or refresh manually. Check that photo previews
    still open, then **Restore originals** to enable downloads and uploads.
 
