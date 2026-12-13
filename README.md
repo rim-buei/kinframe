@@ -134,6 +134,35 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
 
 Run the test suite without Google or AWS credentials with `go test ./...`.
 
+## Photo dates and ordering
+
+**Newest** and **Oldest** sort by capture time. The album cover is the
+newest visible photo. **Recently uploaded** sorts by upload time instead.
+The media list API accepts `?sort=newest` (default), `?sort=oldest` and
+`?sort=uploaded`. The nullable `captured_at` field is separate from `created_at`.
+
+New JPEG, PNG and WebP uploads use EXIF `DateTimeOriginal` when available.
+The gallery displays the camera date and uses `OffsetTimeOriginal` to
+compare instants. Missing or invalid offsets default to UTC. Videos and
+photos without a valid capture date use their upload date, labeled **Uploaded**.
+Original files are unchanged.
+
+### Import dates from existing photos
+
+After backing up the database and upgrading the app, run the following
+command with the same database and filesystem storage as the app.
+
+```bash
+docker compose run --rm --no-deps app backfill-exif
+```
+
+For production, include both Compose files as in the HTTPS instructions.
+Outside Compose, use `go run ./cmd/kinframe backfill-exif` with the app's
+environment. This optional command reads one photo at a time and only fills
+missing dates. It skips deleted items and albums outside the active state.
+Run it again after restoring an album. Originals that cannot be read or
+exceed the current upload limit count as failures. Missing EXIF is normal.
+
 ## Upload timeouts and retries
 
 The app allows 30 minutes per upload request. With JavaScript this applies
@@ -158,7 +187,7 @@ rolling back to such a build.
 ## Project layout
 
 ```
-cmd/kinframe/          # entrypoint: app | worker | version
+cmd/kinframe/          # entrypoint: app | worker | backfill-exif | version
 internal/
   config/              # env-based config
   db/                  # SQLite transactions, timestamps and goose migrations
