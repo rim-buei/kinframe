@@ -50,12 +50,18 @@
     <ol hidden aria-label="Selected files"></ol>
     <div hidden data-results>
       <button type="button" data-retry>Retry failed files</button>
-      <a href="/albums/{{.Album.ID}}">View album</a>
+      <a href="/albums/{{.Album.ID}}?sort={{.Sort}}">View album</a>
     </div>
   </form>
   {{end}}
 
   {{if .Media}}
+  <nav id="photos" class="media-sort" aria-label="Sort media">
+    <span>Sort by</span>
+    <a href="?sort=newest#photos" {{if eq .Sort "newest"}}aria-current="page"{{end}}>Newest</a>
+    <a href="?sort=oldest#photos" {{if eq .Sort "oldest"}}aria-current="page"{{end}}>Oldest</a>
+    <a href="?sort=uploaded#photos" {{if eq .Sort "uploaded"}}aria-current="page"{{end}}>Recently uploaded</a>
+  </nav>
   <div class="media-grid">
     {{range $i, $item := .Media}}
     <figure class="media-item">
@@ -67,7 +73,11 @@
       <span class="video-tile">Video unavailable until restored</span>
       {{end}}
       <figcaption>
-        <span>{{.CreatedAt.Format "Jan 2, 2006"}}</span>
+        {{with .CapturedAt}}
+        <time datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}" title="Taken {{.Format "Jan 2, 2006 15:04:05 -07:00"}}">{{.Format "Jan 2, 2006"}}</time>
+        {{else}}
+        <time datetime="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}">Uploaded {{.CreatedAt.Format "Jan 2, 2006"}}</time>
+        {{end}}
         {{if $editable}}
         <form class="inline" onsubmit="return confirm('Delete this {{.Kind}} from the album?')" method="post" action="/albums/{{$.Album.ID}}/media/{{.ID}}/delete">
           <button class="danger" type="submit">Delete</button>

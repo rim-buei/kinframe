@@ -19,7 +19,11 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	al, sp, m := access.Album, access.Space, access.Member
-	items, err := s.library.Media.ListMedia(r.Context(), al.ID)
+	mode := r.URL.Query().Get("sort")
+	if mode != "uploaded" && mode != "oldest" {
+		mode = "newest"
+	}
+	items, err := s.library.Media.ListMediaSorted(r.Context(), al.ID, mode)
 	if err != nil {
 		s.pageError(w, r, err)
 		return
@@ -29,6 +33,7 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 		"Album":       al,
 		"UploadLimit": s.library.Media.UploadLimit(al),
 		"Media":       items,
+		"Sort":        mode,
 		"SpaceSlug":   sp.Slug,
 		"SpaceName":   sp.Name,
 		"CanEdit":     m.Role.CanEditContent(),

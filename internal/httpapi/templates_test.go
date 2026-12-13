@@ -71,3 +71,20 @@ func TestAlbumCovers(t *testing.T) {
 		}
 	}
 }
+
+func TestAlbumCaptureDate(t *testing.T) {
+	s := albumServer(t)
+	if _, err := s.db.Exec("UPDATE media SET captured_at='2021-01-02T00:15:00+09:00' WHERE id='p'"); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ path, want string }{
+		{"/albums/a?sort=oldest", `?sort=oldest#photos" aria-current="page"`},
+		{"/albums/a", "Jan 2, 2021"},
+		{"/api/albums/a/media", `"captured_at":"2021-01-02T00:15:00+09:00"`},
+	} {
+		w := albumRequest(s, "GET", tc.path, "u")
+		if w.Code != 200 || !strings.Contains(w.Body.String(), tc.want) {
+			t.Errorf("%s: missing %q (status %d)", tc.path, tc.want, w.Code)
+		}
+	}
+}
