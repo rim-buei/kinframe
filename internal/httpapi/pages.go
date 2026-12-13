@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"encoding/base64"
 	"net/http"
 	"net/url"
 	"strings"
@@ -53,6 +54,10 @@ func (s *Server) handleSpacePage(w http.ResponseWriter, r *http.Request) {
 	}
 	flash := r.URL.Query().Get("flash")
 	newURL := r.URL.Query().Get("invite_url")
+	token, local := strings.CutPrefix(newURL, s.inviteURL(""))
+	if raw, err := base64.RawURLEncoding.DecodeString(token); !local || err != nil || len(raw) != 32 {
+		newURL = ""
+	}
 	s.renderPage(w, "space", map[string]any{
 		"DisplayName":  access.Account.DisplayName,
 		"Space":        access.Space,

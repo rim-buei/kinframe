@@ -20,6 +20,15 @@
   <p class="meta">slug <code>{{.Space.Slug}}</code> · your role <strong>{{.Role}}</strong></p>
   {{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
   {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
+  {{if and .CanInvite .NewInviteURL}}
+  <div data-invite>
+    <p class="meta">Save this link before leaving the page.</p>
+    <p class="token"><a href="{{.NewInviteURL}}">{{.NewInviteURL}}</a></p>
+    <div class="stack"></div>
+    <p role="status"></p>
+  </div>
+  <script defer src="/themes/default/static/invite.js"></script>
+  {{end}}
 
   <h2 class="section-title">Albums</h2>
   {{if .CanEdit}}
@@ -71,11 +80,6 @@
     </label>
     <button type="submit">Create invite</button>
   </form>
-  {{if .NewInviteURL}}
-  <p class="meta">Share this link (shown once):</p>
-  <p class="token"><a href="{{.NewInviteURL}}">{{.NewInviteURL}}</a></p>
-  {{end}}
-
   {{if .Invites}}
   <h2 class="section-title">Invites</h2>
   <table class="table">
