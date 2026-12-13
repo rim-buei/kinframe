@@ -1,8 +1,12 @@
 # kinframe
 
-Self-hosted family photo sharing. Spaces, albums, and media with optional album-level Glacier archive/restore, SSO (Google), and community theme packs.
+Self-hosted family photo and video sharing with Google sign-in. Create a
+Space, invite family members by link, and organize media into albums.
 
-This repository is early MVP: SQLite, Docker Compose (Caddy + app + worker), Google OIDC + encrypted cookie sessions, Spaces / memberships / invite links, albums + media upload, and album-level Glacier archive/restore (filesystem simulates archive for local smoke; S3 uses Flexible Retrieval).
+Use filesystem storage for now. It simulates archive and restore locally while
+keeping thumbnails and photo previews available. The experimental S3 adapter
+targets Glacier Flexible Retrieval. The worker does not wait for asynchronous
+AWS restores to finish, and the AWS workflow has not been validated in production.
 
 ## Tech Stack
 
@@ -15,14 +19,14 @@ This repository is early MVP: SQLite, Docker Compose (Caddy + app + worker), Goo
 | Storage | `ObjectStore` — local filesystem (archive simulated) or S3 (Glacier Flexible Retrieval) |
 | Jobs | SQLite `jobs` + worker (`album_archive` / `album_restore`) |
 | Auth | OIDC (Google) + encrypted HTTP-only cookie sessions |
-| Themes | Packs under `themes/` (Liquid / css-only) |
+| Themes | Embedded Go HTML templates with CSS and JavaScript under `themes/default/` |
 
 ## Quickstart (Docker Compose)
 
 ```bash
-cp .env.example .env
+[ -e .env ] || cp .env.example .env
 # Set SESSION_SECRET in .env to the output of openssl rand -hex 32.
-# Optionally set DEV_FAKE_OIDC=1 for local login without Google.
+# Set DEV_FAKE_OIDC=1 for local login without Google.
 # Or set GOOGLE_* client credentials.
 
 docker compose up --build -d
@@ -59,7 +63,7 @@ local port binding. Caddy manages HTTPS and persists certificates in
 `caddy_data`. This configuration sends a one-year HSTS policy for this hostname.
 The base Compose file is for loopback development only.
 
-## Auth configuration
+## Configuration
 
 | Variable | Purpose |
 |----------|---------|
@@ -68,8 +72,8 @@ The base Compose file is for loopback development only.
 | `SESSION_TTL_HOURS` | Session lifetime (default 720) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth web client |
 | `DEV_FAKE_OIDC` | `1` enables a local-only "Dev login" button |
-| `STORAGE_BACKEND` | `fs` (default local), `stub`, or `s3` (not implemented yet) |
-| `STORAGE_PATH` | Filesystem root for originals/thumbs/previews (default `./data/objects`) |
+| `STORAGE_BACKEND` | `fs` (default local), `stub`, or `s3` (experimental) |
+| `STORAGE_PATH` | Filesystem root for originals/thumbs/previews (default `./data/objects` outside Compose) |
 | `MAX_UPLOAD_BYTES` | Per-file limit (default 104857600 = 100MiB) |
 
 Register this redirect URI with Google:
@@ -78,46 +82,44 @@ Register this redirect URI with Google:
 
 Routes: `/login`, auth callbacks, `/`, `/spaces/{slug}`, `/albums/{id}`, `/invite/{token}`, `/api/me`, `/api/spaces…`, `/api/albums…`, `/api/media…`.
 
-### Smoke test without Google
-
-```bash
-export SESSION_SECRET=dev-only-secret
-export DEV_FAKE_OIDC=1
-export STORAGE_BACKEND=fs
-export STORAGE_PATH=./data/objects
-export DATABASE_PATH=./data/app.db
-export THEMES_DIR=./themes
-export PUBLIC_BASE_URL=http://localhost:8080
-go run ./cmd/kinframe app
-# Terminal A: app    Terminal B: worker (same env + DATABASE_PATH/STORAGE_PATH)
-go run ./cmd/kinframe worker
-# Dev login → space → album → upload JPEG → Archive to Glacier → thumbs still work
-# → Restore from Glacier → original readable again
-```
-
-Unit tests (no IdP / AWS credentials):
-
-```bash
-go test ./internal/auth/... ./internal/space/... ./internal/media/... ./internal/storage/... ./internal/jobs/...
-```
-
 ## Run locally without Compose
 
-```bash
-export SESSION_SECRET=dev-only-secret
-export STORAGE_BACKEND=fs
-export STORAGE_PATH=./data/objects
-export DATABASE_PATH=./data/app.db
-export THEMES_DIR=./themes
-export PUBLIC_BASE_URL=http://localhost:8080
-go run ./cmd/kinframe app
-```
-
-Worker:
+From the repository root, run this block in **both terminals**. The app and
+worker must use the same database and object directory.
 
 ```bash
-DATABASE_PATH=./data/app.db go run ./cmd/kinframe worker
+mkdir -p data
+export HTTP_ADDR=127.0.0.1:8080
+export PUBLIC_BASE_URL=http://127.0.0.1:8080
+export SESSION_SECRET=dev-only-secret DEV_FAKE_OIDC=1
+export STORAGE_BACKEND=fs STORAGE_PATH=./data/objects
+export DATABASE_PATH=./data/app.db THEMES_DIR=./themes
 ```
+
+Start `go run ./cmd/kinframe app` in the first terminal, then
+`go run ./cmd/kinframe worker` in the second. Open
+[the local login page](http://127.0.0.1:8080/login) and choose **Dev login**.
+
+## Try the album workflow
+
+1. Create a Space and an album. Copy the invite link when it appears or use
+   **Share** on supported devices. Keep the link private.
+2. Owners, admins and editors can select multiple photos or videos in an
+   active album. The form shows the per-file limit (100 MiB by default).
+   A lower album limit takes precedence.
+3. With JavaScript, uploads run one at a time. Follow the progress bar and
+   file statuses, pause between files, resume, or retry failed files. Keep
+   the page open to retain the queue. If the connection drops, check the
+   album before retrying in case the server already saved the file.
+4. Without JavaScript, submit the same selection in one form. The page
+   reports the result and keeps successful uploads even if another file
+   fails. API clients should send one multipart `file` per request to
+   `POST /api/albums/{id}/media`.
+5. As an owner or admin, select **Archive originals**. All members can
+   follow job progress or refresh manually. Check that photo previews
+   still open, then **Restore originals** to enable downloads and uploads.
+
+Run the test suite without Google or AWS credentials with `go test ./...`.
 
 ## Database upgrades
 
@@ -145,7 +147,7 @@ internal/
   validation/          # client-safe input errors
   theme/               # theme pack helpers
 migrations/            # goose SQL (core tables)
-themes/default/        # default styles and gallery script
+themes/default/        # default styles and browser scripts
 deploy/caddy/          # Caddyfile
 docker-compose.yml
 ```

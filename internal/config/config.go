@@ -21,11 +21,11 @@ type Config struct {
 	SessionSecret string
 	SessionTTL    time.Duration
 
-	// Object storage: fs (local) or s3 (not wired yet). See STORAGE_BACKEND.
+	// Object storage: fs (local) or experimental s3. See STORAGE_BACKEND.
 	StorageBackend string
 	StoragePath    string // filesystem root when backend=fs
 
-	// S3 / Glacier (stubbed; values accepted for Compose wiring).
+	// S3 / Glacier settings.
 	S3Endpoint          string
 	S3Region            string
 	S3Bucket            string
