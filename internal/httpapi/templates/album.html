@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Album.Title}} · kinframe</title>
+  <link rel="stylesheet" href="/themes/default/static/styles.css">
+  <script defer src="/themes/default/static/gallery.js"></script>
+</head>
+<body>
+<main class="shell shell-wide">
+  <header class="topbar">
+    <a class="brand-lockup" href="/">kinframe</a>
+    <div class="topbar-meta">
+      <a class="crumb" href="/spaces/{{.SpaceSlug}}">{{.SpaceName}}</a>
+      <span>{{.DisplayName}}</span>
+      <a href="/auth/logout">Log out</a>
+    </div>
+  </header>
+  <h1 class="page-title">{{.Album.Title}}</h1>
+  <p class="meta">
+    <span class="state state-{{.Album.ArchiveState}}">{{.StateLabel}}</span>
+    {{if .Album.Description}} · {{.Album.Description}}{{end}}
+  </p>
+  {{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
+  {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
+
+  {{if and .CanEdit (eq .Album.ArchiveState "hot")}}
+  <form class="stack upload-panel" method="post" action="/albums/{{.Album.ID}}/upload" enctype="multipart/form-data">
+    <input type="file" name="file" accept="image/*,video/*" required aria-label="Choose photo or video">
+    <button type="submit">Upload</button>
+  </form>
+  {{end}}
+
+  {{if .Media}}
+  <div class="media-grid">
+    {{range $i, $item := .Media}}
+    <figure class="media-item">
+      {{if eq .Kind "photo"}}
+      <a data-photo href="/api/media/{{.ID}}/file?kind=preview"><img loading="lazy" src="/api/media/{{.ID}}/file?kind=thumb" alt="View photo {{itemNumber $i}}"></a>
+      {{else if eq $.Album.ArchiveState "hot"}}
+      <a href="/api/media/{{.ID}}/file?kind=original"><span class="video-tile">▶ Open video</span></a>
+      {{else}}
+      <span class="video-tile">Video unavailable until restored</span>
+      {{end}}
+      <figcaption>
+        <span>{{.CreatedAt.Format "Jan 2, 2006"}}</span>
+        {{if $.CanEdit}}
+        <form class="inline" onsubmit="return confirm('Delete this {{.Kind}} from the album?')" method="post" action="/albums/{{$.Album.ID}}/media/{{.ID}}/delete">
+          <button class="danger" type="submit">Delete</button>
+        </form>
+        {{end}}
+      </figcaption>
+    </figure>
+    {{end}}
+  </div>
+  {{else}}
+  <p class="empty">No media yet.</p>
+  {{end}}
+
+  <dialog class="viewer" aria-label="Photo viewer">
+    <div class="viewer-bar">
+      <span aria-live="polite"></span>
+      <button type="button" data-close autofocus>Close</button>
+    </div>
+    <img alt="">
+    <p role="alert" hidden>Could not load this preview.</p>
+    <div class="viewer-bar">
+      <button type="button" data-step="-1">← Previous</button>
+      <button type="button" data-step="1">Next →</button>
+    </div>
+  </dialog>
+
+  {{if .CanArchive}}
+  <div class="archive-bar">
+    {{if eq .Album.ArchiveState "hot"}}
+    <p class="archive-hint">Archiving keeps photo previews available. Restore originals before downloading them or uploading more.</p>
+    <form method="post" action="/albums/{{.Album.ID}}/archive" onsubmit="return confirm('Archive originals? You will need to restore this album before adding more photos.')"><button type="submit">Archive originals</button></form>
+    {{end}}
+    {{if eq .Album.ArchiveState "glacier"}}
+    <form method="post" action="/albums/{{.Album.ID}}/restore"><button type="submit">Restore originals</button></form>
+    {{end}}
+    {{if or (eq .Album.ArchiveState "archiving") (eq .Album.ArchiveState "restoring")}}
+    <p class="archive-hint">Job in progress… refresh for updates. Thumbnails stay available.</p>
+    {{end}}
+  </div>
+  {{end}}
+
+  {{if .CanEdit}}
+  <div class="danger-zone">
+    <form method="post" action="/albums/{{.Album.ID}}/delete" onsubmit="return confirm('Delete this album?')">
+      <button class="danger" type="submit">Delete album</button>
+    </form>
+  </div>
+  {{end}}
+</main>
+</body>
+</html>

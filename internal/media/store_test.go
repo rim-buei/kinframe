@@ -97,9 +97,33 @@ func TestAlbumUploadDelete(t *testing.T) {
 		t.Fatalf("ct %s", ct)
 	}
 
+	checkCard := func(count int, cover string) {
+		t.Helper()
+		cards, err := st.ListAlbumCards(ctx, spaceID)
+		if err != nil || len(cards) != 1 || cards[0].ID != al.ID || cards[0].Count != count || cards[0].CoverID != cover || cards[0].CreatedAt.IsZero() {
+			t.Fatalf("cards: %+v, err: %v", cards, err)
+		}
+	}
+	if list[0].CreatedAt.IsZero() {
+		t.Fatal("missing upload date")
+	}
+	checkCard(1, item.ID)
+	newer, err := st.UploadMedia(ctx, UploadOptions{
+		AlbumID: al.ID, UploadedBy: accountID, Filename: "newer.jpg", ContentType: "image/jpeg",
+		Size: int64(len(raw)), Body: bytes.NewReader(raw),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkCard(2, newer.ID)
+	if err := st.SoftDeleteMedia(ctx, newer.ID); err != nil {
+		t.Fatal(err)
+	}
+	checkCard(1, item.ID)
 	if err := st.SoftDeleteMedia(ctx, item.ID); err != nil {
 		t.Fatal(err)
 	}
+	checkCard(0, "")
 	list, err = st.ListMedia(ctx, al.ID)
 	if err != nil || len(list) != 0 {
 		t.Fatalf("after delete: %v %d", err, len(list))

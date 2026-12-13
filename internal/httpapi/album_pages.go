@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"html/template"
 	"io"
 	"net/http"
 	"net/url"
@@ -23,84 +22,6 @@ func uploadOpts(albumID, accountID, filename, contentType string, size int64, bo
 	}
 }
 
-var albumPageTmpl = template.Must(template.New("album").Parse(`<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{.Album.Title}} · kinframe</title>
-  <link rel="stylesheet" href="/themes/default/static/styles.css">
-</head>
-<body>
-<main class="shell shell-wide">
-  <header class="topbar">
-    <a class="brand-lockup" href="/">kinframe</a>
-    <div class="topbar-meta">
-      <a class="crumb" href="/spaces/{{.SpaceSlug}}">{{.SpaceName}}</a>
-      <span>{{.DisplayName}}</span>
-      <a href="/auth/logout">Log out</a>
-    </div>
-  </header>
-  <h1 class="page-title">{{.Album.Title}}</h1>
-  <p class="meta">
-    <span class="state state-{{.Album.ArchiveState}}">{{.StateLabel}}</span>
-    {{if .Album.Description}} · {{.Album.Description}}{{end}}
-  </p>
-  {{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
-  {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
-
-  {{if .CanArchive}}
-  <div class="archive-bar">
-    {{if eq .Album.ArchiveState "hot"}}
-    <form method="post" action="/albums/{{.Album.ID}}/archive"><button type="submit">Archive to Glacier</button></form>
-    {{end}}
-    {{if eq .Album.ArchiveState "glacier"}}
-    <form method="post" action="/albums/{{.Album.ID}}/restore"><button type="submit">Restore from Glacier</button></form>
-    {{end}}
-    {{if or (eq .Album.ArchiveState "archiving") (eq .Album.ArchiveState "restoring")}}
-    <p class="archive-hint">Job in progress… refresh for updates. Thumbnails stay available.</p>
-    {{end}}
-  </div>
-  {{end}}
-
-  {{if and .CanEdit (eq .Album.ArchiveState "hot")}}
-  <form class="stack upload-panel" method="post" action="/albums/{{.Album.ID}}/upload" enctype="multipart/form-data">
-    <input type="file" name="file" accept="image/*,video/*" required aria-label="Choose photo or video">
-    <button type="submit">Upload</button>
-  </form>
-  {{end}}
-
-  {{if .Media}}
-  <div class="media-grid">
-    {{range .Media}}
-    <figure class="media-item">
-      <a href="/api/media/{{.ID}}/file?kind=preview"><img src="/api/media/{{.ID}}/file?kind=thumb" alt=""></a>
-      <figcaption>
-        <span>{{.Kind}} · {{.ByteSize}} B</span>
-        {{if $.CanEdit}}
-        <form class="inline" method="post" action="/albums/{{$.Album.ID}}/media/{{.ID}}/delete">
-          <button class="danger" type="submit">Delete</button>
-        </form>
-        {{end}}
-      </figcaption>
-    </figure>
-    {{end}}
-  </div>
-  {{else}}
-  <p class="empty">No media yet.</p>
-  {{end}}
-
-  {{if .CanEdit}}
-  <div class="danger-zone">
-    <form method="post" action="/albums/{{.Album.ID}}/delete" onsubmit="return confirm('Delete this album?')">
-      <button class="danger" type="submit">Delete album</button>
-    </form>
-  </div>
-  {{end}}
-</main>
-</body>
-</html>`))
-
 func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 	a, ok := auth.AccountFromContext(r.Context())
 	if !ok {
@@ -117,9 +38,12 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	items, _ := s.media.ListMedia(r.Context(), al.ID)
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = albumPageTmpl.Execute(w, map[string]any{
+	items, err := s.media.ListMedia(r.Context(), al.ID)
+	if err != nil {
+		http.Error(w, "Could not load photos.", 500)
+		return
+	}
+	s.renderPage(w, "album", map[string]any{
 		"DisplayName": a.DisplayName,
 		"Album":       al,
 		"Media":       items,
@@ -136,7 +60,7 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 func archiveStateLabel(st media.ArchiveState) string {
 	switch st {
 	case media.ArchiveHot:
-		return "warm"
+		return "Available"
 	case media.ArchiveArchiving:
 		return "archiving"
 	case media.ArchiveGlacier:

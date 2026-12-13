@@ -1,0 +1,64 @@
+package httpapi
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/rim-buei/kinframe/internal/media"
+	"github.com/rim-buei/kinframe/internal/space"
+)
+
+func TestAlbumControls(t *testing.T) {
+	for _, tc := range []struct {
+		role                   space.Role
+		state                  media.ArchiveState
+		edit, archive, restore bool
+	}{
+		{space.RoleViewer, media.ArchiveHot, false, false, false},
+		{space.RoleEditor, media.ArchiveHot, true, false, false},
+		{space.RoleAdmin, media.ArchiveHot, true, true, false},
+		{space.RoleOwner, media.ArchiveGlacier, true, false, true},
+	} {
+		var out strings.Builder
+		err := pages.ExecuteTemplate(&out, "album.html", map[string]any{
+			"Album":   media.Album{ID: "a", ArchiveState: tc.state},
+			"Media":   []media.MediaItem{{ID: "p", Kind: media.KindPhoto}, {ID: "v", Kind: media.KindVideo}},
+			"CanEdit": tc.role.CanEditContent(), "CanArchive": tc.role.CanArchive(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for fragment, want := range map[string]bool{
+			"/api/media/p/file?kind=preview":  true,
+			"/api/media/v/file?kind=original": tc.state == media.ArchiveHot,
+			"/a/media/p/delete":               tc.edit,
+			"/a/upload":                       tc.edit && tc.state == media.ArchiveHot,
+			"/a/archive":                      tc.archive,
+			"/a/restore":                      tc.restore,
+		} {
+			if strings.Contains(out.String(), fragment) != want {
+				t.Errorf("%s %s: want %q present = %t", tc.role, tc.state, fragment, want)
+			}
+		}
+	}
+}
+
+func TestAlbumCovers(t *testing.T) {
+	var out strings.Builder
+	err := pages.ExecuteTemplate(&out, "space.html", map[string]any{
+		"Space": space.Space{Name: "Family"},
+		"Albums": []media.AlbumCard{
+			{Title: "Summer", CoverID: "p", Count: 1, ArchiveState: media.ArchiveGlacier},
+			{Title: "Winter", Count: 2, ArchiveState: media.ArchiveHot},
+			{Title: "Spring", ArchiveState: media.ArchiveHot},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, fragment := range []string{"1 item ·", "2 items ·", "Videos only", "Empty album", "/api/media/p/file?kind=thumb", "archived"} {
+		if !strings.Contains(out.String(), fragment) {
+			t.Errorf("missing %q", fragment)
+		}
+	}
+}

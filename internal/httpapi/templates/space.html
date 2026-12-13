@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Space.Name}} · kinframe</title>
+  <link rel="stylesheet" href="/themes/default/static/styles.css">
+</head>
+<body>
+<main class="shell">
+  <header class="topbar">
+    <a class="brand-lockup" href="/">kinframe</a>
+    <div class="topbar-meta">
+      <a class="crumb" href="/">Spaces</a>
+      <span>{{.DisplayName}}</span>
+      <a href="/auth/logout">Log out</a>
+    </div>
+  </header>
+  <h1 class="page-title">{{.Space.Name}}</h1>
+  <p class="meta">slug <code>{{.Space.Slug}}</code> · your role <strong>{{.Role}}</strong></p>
+  {{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
+  {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
+
+  <h2 class="section-title">Albums</h2>
+  {{if .CanEdit}}
+  <form class="stack" method="post" action="/spaces/{{.Space.Slug}}/albums">
+    <input type="text" name="title" placeholder="New album title" required aria-label="New album title">
+    <button type="submit">Create album</button>
+  </form>
+  {{end}}
+  {{if .Albums}}
+  <ul class="album-grid">
+    {{range .Albums}}
+    <li>
+      <a class="album-card" href="/albums/{{.ID}}">
+        {{if .CoverID}}
+        <img loading="lazy" src="/api/media/{{.CoverID}}/file?kind=thumb" alt="">
+        {{else}}
+        <span class="cover-placeholder">{{if .Count}}Videos only{{else}}Empty album{{end}}</span>
+        {{end}}
+        <strong>{{.Title}}</strong>
+        <span class="album-info">{{.Count}} {{if eq .Count 1}}item{{else}}items{{end}} · Created {{.CreatedAt.Format "Jan 2, 2006"}}</span>
+        {{if ne .ArchiveState "hot"}}<span class="state state-{{.ArchiveState}}">{{archiveLabel .ArchiveState}}</span>{{end}}
+      </a>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="empty">No albums yet.</p>
+  {{end}}
+
+  <h2 class="section-title">Members</h2>
+  <table class="table">
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+    <tbody>
+    {{range .Members}}
+    <tr><td>{{.DisplayName}}</td><td>{{.Email}}</td><td>{{.Role}}</td></tr>
+    {{end}}
+    </tbody>
+  </table>
+
+  {{if .CanInvite}}
+  <h2 class="section-title">Invite link</h2>
+  <form class="stack" method="post" action="/spaces/{{.Space.Slug}}/invites">
+    <label class="field">Role
+      <select name="role">
+        <option value="viewer">viewer</option>
+        <option value="editor">editor</option>
+        <option value="admin">admin</option>
+      </select>
+    </label>
+    <button type="submit">Create invite</button>
+  </form>
+  {{if .NewInviteURL}}
+  <p class="meta">Share this link (shown once):</p>
+  <p class="token"><a href="{{.NewInviteURL}}">{{.NewInviteURL}}</a></p>
+  {{end}}
+
+  {{if .Invites}}
+  <h2 class="section-title">Invites</h2>
+  <table class="table">
+    <thead><tr><th>Role</th><th>Uses</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {{range .Invites}}
+    <tr>
+      <td>{{.DefaultRole}}</td>
+      <td>{{.UseCount}}{{if .MaxUses}} / {{.MaxUses}}{{end}}</td>
+      <td>{{if .RevokedAt}}revoked{{else}}active{{end}}</td>
+      <td>
+        {{if not .RevokedAt}}
+        <form method="post" action="/spaces/{{$.Space.Slug}}/invites/{{.ID}}/revoke">
+          <button class="ghost" type="submit">Revoke</button>
+        </form>
+        {{end}}
+      </td>
+    </tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{end}}
+  {{end}}
+</main>
+</body>
+</html>

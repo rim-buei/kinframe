@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spaces · kinframe</title>
+  <link rel="stylesheet" href="/themes/default/static/styles.css">
+</head>
+<body>
+<main class="shell">
+  <header class="topbar">
+    <a class="brand-lockup" href="/">kinframe</a>
+    <div class="topbar-meta">
+      <span>{{.DisplayName}}</span>
+      <a href="/auth/logout">Log out</a>
+    </div>
+  </header>
+  <h1 class="page-title">Your spaces</h1>
+  <p class="page-lead">Shared places for family albums.</p>
+  {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
+  <form class="stack" method="post" action="/spaces">
+    <input type="text" name="name" placeholder="New space name" required aria-label="New space name">
+    <button type="submit">Create space</button>
+  </form>
+  {{if .Spaces}}
+  <ul class="list">
+    {{range .Spaces}}
+    <li class="list-item">
+      <a href="/spaces/{{.Space.Slug}}">{{.Space.Name}}</a>
+      <span class="role-tag">{{.Role}}</span>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="empty">No spaces yet. Create one to invite family.</p>
+  {{end}}
+</main>
+</body>
+</html>

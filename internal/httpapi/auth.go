@@ -3,7 +3,6 @@ package httpapi
 import (
 	"crypto/subtle"
 	"errors"
-	"html/template"
 	"net/http"
 	"net/url"
 	"strings"
@@ -11,32 +10,6 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/rim-buei/kinframe/internal/auth"
 )
-
-var loginPageTmpl = template.Must(template.New("login").Parse(`<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in · kinframe</title>
-  <link rel="stylesheet" href="/themes/default/static/styles.css">
-</head>
-<body class="page-login">
-  <main class="login">
-    <h1 class="login-brand">kinframe</h1>
-    <p class="login-headline">Family albums, quietly shared</p>
-    <p class="login-lead">Sign in with Google. No passwords.</p>
-    {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
-    <div class="login-actions">
-      {{if .Google}}<a href="/auth/login/google{{.ReturnQuery}}">Continue with Google</a>{{end}}
-      {{if .Dev}}
-        <a href="/auth/login/dev{{.ReturnQuery}}">Dev login (local only)</a>
-        <a href="/auth/login/dev?as=guest{{if .ReturnTo}}&amp;return_to={{.ReturnTo}}{{end}}">Dev login as guest</a>
-      {{end}}
-    </div>
-    {{if not .Any}}<p class="login-note">No SSO providers configured. Set Google client credentials, or DEV_FAKE_OIDC=1 for local smoke tests.</p>{{end}}
-  </main>
-</body>
-</html>`))
 
 type loginPageData struct {
 	Google      bool
@@ -67,8 +40,7 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		d.ReturnQuery = "?return_to=" + url.QueryEscape(returnTo)
 	}
 	d.Any = d.Google || d.Dev
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_ = loginPageTmpl.Execute(w, d)
+	s.renderPage(w, "login", d)
 }
 
 func (s *Server) handleAuthStart(w http.ResponseWriter, r *http.Request) {
