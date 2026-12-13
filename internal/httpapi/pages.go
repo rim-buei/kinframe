@@ -46,24 +46,10 @@ func (s *Server) handleSpacePage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	members, err := s.library.Spaces.ListMembers(r.Context(), access.Space.ID)
+	view, err := s.library.Overview(r.Context(), access)
 	if err != nil {
-		http.Error(w, "Could not load members.", 500)
+		s.pageError(w, r, err)
 		return
-	}
-	albums, err := s.library.Media.ListAlbumCards(r.Context(), access.Space.ID)
-	if err != nil {
-		http.Error(w, "Could not load albums.", 500)
-		return
-	}
-	var invites []space.InviteLink
-	canInvite := access.Member.Role.CanCreateInvite()
-	if canInvite {
-		invites, err = s.library.Spaces.ListInvites(r.Context(), access.Space.ID)
-		if err != nil {
-			http.Error(w, "Could not load invites.", 500)
-			return
-		}
 	}
 	flash := r.URL.Query().Get("flash")
 	newURL := r.URL.Query().Get("invite_url")
@@ -71,11 +57,11 @@ func (s *Server) handleSpacePage(w http.ResponseWriter, r *http.Request) {
 		"DisplayName":  access.Account.DisplayName,
 		"Space":        access.Space,
 		"Role":         access.Member.Role,
-		"Members":      members,
-		"Albums":       albums,
+		"Members":      view.Members,
+		"Albums":       view.Albums,
 		"CanEdit":      access.Member.Role.CanEditContent(),
-		"CanInvite":    canInvite,
-		"Invites":      invites,
+		"CanInvite":    access.Member.Role.CanCreateInvite(),
+		"Invites":      view.Invites,
 		"NewInviteURL": newURL,
 		"Flash":        flash,
 		"Error":        r.URL.Query().Get("error"),
@@ -100,7 +86,7 @@ func (s *Server) handleSpaceCreateInviteForm(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	created, err := s.createInvite(r, access, inviteOptions{Role: r.FormValue("role")})
+	created, err := s.library.CreateInvite(r.Context(), access, space.Role(r.FormValue("role")), nil, nil)
 	if err != nil {
 		http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?error="+url.QueryEscape(s.errorMessage(r, err)), http.StatusFound)
 		return

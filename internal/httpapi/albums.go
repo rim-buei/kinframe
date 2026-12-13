@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"encoding/json"
-
 	"io"
 	"net/http"
 	"strconv"
@@ -164,12 +163,8 @@ func (s *Server) handleDeleteMedia(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	item, err := s.library.Media.GetMedia(r.Context(), chi.URLParam(r, "mediaID"))
+	item, err := s.library.MediaItem(r.Context(), chi.URLParam(r, "mediaID"), a.ID, space.RoleEditor)
 	if err != nil {
-		s.apiError(w, r, err)
-		return
-	}
-	if _, _, err := s.library.Spaces.RequireMembership(r.Context(), item.SpaceID, a.ID, space.RoleEditor); err != nil {
 		s.apiError(w, r, err)
 		return
 	}
@@ -185,13 +180,13 @@ func (s *Server) handleMediaFile(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	item, err := s.library.Media.GetMedia(r.Context(), chi.URLParam(r, "mediaID"))
-	if err != nil || item.DeletedAt != nil {
-		s.apiError(w, r, media.ErrNotFound)
+	item, err := s.library.MediaItem(r.Context(), chi.URLParam(r, "mediaID"), a.ID, space.RoleViewer)
+	if err != nil {
+		s.apiError(w, r, err)
 		return
 	}
-	if _, _, err := s.library.Spaces.RequireMembership(r.Context(), item.SpaceID, a.ID, space.RoleViewer); err != nil {
-		s.apiError(w, r, err)
+	if item.DeletedAt != nil {
+		s.apiError(w, r, media.ErrNotFound)
 		return
 	}
 	kind := r.URL.Query().Get("kind")

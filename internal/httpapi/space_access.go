@@ -3,36 +3,22 @@ package httpapi
 import (
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/rim-buei/kinframe/internal/auth"
+	"github.com/rim-buei/kinframe/internal/library"
 	"github.com/rim-buei/kinframe/internal/space"
 )
 
-type spaceAccess struct {
-	Space   space.Space
-	Member  space.Membership
-	Account auth.Account
-}
-
-func (s *Server) loadSpace(r *http.Request, a auth.Account, min space.Role) (spaceAccess, error) {
-	sp, m, err := s.library.Spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, min)
-	if err != nil {
-		return spaceAccess{}, err
-	}
-	return spaceAccess{Space: sp, Member: m, Account: a}, nil
-}
-
-func (s *Server) apiSpace(w http.ResponseWriter, r *http.Request, min space.Role) (spaceAccess, bool) {
+func (s *Server) apiSpace(w http.ResponseWriter, r *http.Request, min space.Role) (library.SpaceAccess, bool) {
 	a, ok := s.requireAccount(w, r)
 	if !ok {
-		return spaceAccess{}, false
+		return library.SpaceAccess{}, false
 	}
-	access, err := s.loadSpace(r, a, min)
+	access, err := s.library.Space(r.Context(), chi.URLParam(r, "spaceID"), a, min)
 	if err != nil {
 		s.apiError(w, r, err)
-		return spaceAccess{}, false
+		return library.SpaceAccess{}, false
 	}
 	return access, true
 }
@@ -45,15 +31,15 @@ func pageAccount(w http.ResponseWriter, r *http.Request) (auth.Account, bool) {
 	return a, ok
 }
 
-func (s *Server) pageSpace(w http.ResponseWriter, r *http.Request, min space.Role) (spaceAccess, bool) {
+func (s *Server) pageSpace(w http.ResponseWriter, r *http.Request, min space.Role) (library.SpaceAccess, bool) {
 	a, ok := pageAccount(w, r)
 	if !ok {
-		return spaceAccess{}, false
+		return library.SpaceAccess{}, false
 	}
-	access, err := s.loadSpace(r, a, min)
+	access, err := s.library.Space(r.Context(), chi.URLParam(r, "spaceID"), a, min)
 	if err != nil {
 		s.accessError(w, r, err, min)
-		return spaceAccess{}, false
+		return library.SpaceAccess{}, false
 	}
 	return access, true
 }
@@ -62,19 +48,6 @@ type inviteOptions struct {
 	Role       string `json:"role"`
 	ExpiresInH *int   `json:"expires_in_hours"`
 	MaxUses    *int   `json:"max_uses"`
-}
-
-func (s *Server) createInvite(r *http.Request, access spaceAccess, body inviteOptions) (space.CreatedInvite, error) {
-	role := space.Role(body.Role)
-	if role == "" {
-		role = space.RoleViewer
-	}
-	var exp *time.Time
-	if body.ExpiresInH != nil && *body.ExpiresInH > 0 {
-		t := time.Now().UTC().Add(time.Duration(*body.ExpiresInH) * time.Hour)
-		exp = &t
-	}
-	return s.library.Spaces.CreateInvite(r.Context(), access.Space.ID, access.Account.ID, role, exp, body.MaxUses)
 }
 
 func (s *Server) inviteURL(token string) string {

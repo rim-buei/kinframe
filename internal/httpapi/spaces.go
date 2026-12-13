@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"encoding/json"
-
 	"net/http"
 	"time"
 
@@ -172,7 +171,7 @@ func (s *Server) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
-	created, err := s.createInvite(r, access, body)
+	created, err := s.library.CreateInvite(r.Context(), access, space.Role(body.Role), body.ExpiresInH, body.MaxUses)
 	if err != nil {
 		s.apiError(w, r, err)
 		return
