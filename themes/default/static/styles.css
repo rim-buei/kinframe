@@ -363,6 +363,7 @@ code {
   margin: 0 0 1.25rem;
 }
 
+.stack textarea,
 .stack input[type="text"],
 .stack input[type="file"],
 .stack select,
@@ -646,7 +647,13 @@ label.field {
   color: var(--muted);
 }
 
-.media-item .danger {
+.album-edit { margin: 1rem 0; }
+.album-edit summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.album-edit .stack { display: grid; max-width: 35rem; margin-top: 0.8rem; }
+.album-edit label { display: grid; gap: 0.3rem; }
+.album-edit button { justify-self: start; }
+.album-edit textarea { resize: vertical; }
+.media-item figcaption button {
   padding: 0.25rem 0.45rem;
   font-size: 0.78rem;
 }

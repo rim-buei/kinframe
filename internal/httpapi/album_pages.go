@@ -130,3 +130,29 @@ func (s *Server) handleAlbumDeleteForm(w http.ResponseWriter, r *http.Request) {
 	}
 	http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?flash="+url.QueryEscape("Album deleted"), http.StatusFound)
 }
+
+func (s *Server) handleAlbumEditForm(w http.ResponseWriter, r *http.Request) {
+	access, ok := s.pageAlbum(w, r, space.RoleEditor)
+	if !ok {
+		return
+	}
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "invalid form", 400)
+		return
+	}
+	_, err := s.library.Media.UpdateAlbum(r.Context(), access.Album.ID, r.PostForm.Get("title"), r.PostForm.Get("description"))
+	s.redirectAlbum(w, r, access.Album.ID, "Album updated", err)
+}
+
+func (s *Server) handleCoverForm(w http.ResponseWriter, r *http.Request) {
+	access, ok := s.pageAlbum(w, r, space.RoleEditor)
+	if !ok {
+		return
+	}
+	if err := r.ParseForm(); err != nil || !r.PostForm.Has("cover") {
+		http.Error(w, "invalid cover", 400)
+		return
+	}
+	err := s.library.Media.SetCover(r.Context(), access.Album.ID, r.PostForm.Get("cover"))
+	s.redirectAlbum(w, r, access.Album.ID, "Album cover updated", err)
+}

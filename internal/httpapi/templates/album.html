@@ -37,6 +37,14 @@
 
   {{$editable := and .CanEdit (eq .Album.ArchiveState "hot")}}
   {{if $editable}}
+  <details class="album-edit">
+    <summary>Edit album</summary>
+    <form class="stack" method="post" action="/albums/{{.Album.ID}}/edit">
+      <label>Title<input type="text" name="title" value="{{.Album.Title}}" required></label>
+      <label>Description<textarea rows="3" name="description">{{.Album.Description}}</textarea></label>
+      <button type="submit">Save changes</button>
+    </form>
+  </details>
   <script defer src="/themes/default/static/upload.js"></script>
   <form class="upload-panel" data-endpoint="/api/albums/{{.Album.ID}}/media" data-limit="{{.UploadLimit}}" method="post" action="/albums/{{.Album.ID}}/upload" enctype="multipart/form-data">
     <div class="stack">
@@ -73,12 +81,19 @@
       <span class="video-tile">Video unavailable until restored</span>
       {{end}}
       <figcaption>
+        {{if .IsCover}}<strong>Cover</strong>{{end}}
         {{with .CapturedAt}}
         <time datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}" title="Taken {{.Format "Jan 2, 2006 15:04:05 -07:00"}}">{{.Format "Jan 2, 2006"}}</time>
         {{else}}
         <time datetime="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}">Uploaded {{.CreatedAt.Format "Jan 2, 2006"}}</time>
         {{end}}
         {{if $editable}}
+        {{if eq .Kind "photo"}}
+        <form class="inline" method="post" action="/albums/{{$.Album.ID}}/cover">
+          {{if .IsCover}}<button class="ghost" name="cover" value="">Use automatic cover</button>
+          {{else}}<button class="ghost" name="cover" value="{{.ID}}">Set cover</button>{{end}}
+        </form>
+        {{end}}
         <form class="inline" onsubmit="return confirm('Delete this {{.Kind}} from the album?')" method="post" action="/albums/{{$.Album.ID}}/media/{{.ID}}/delete">
           <button class="danger" type="submit">Delete</button>
         </form>

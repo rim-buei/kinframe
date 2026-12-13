@@ -76,6 +76,7 @@ type MediaItem struct {
 	Checksum    string
 	UploadedBy  string
 	CreatedAt   time.Time
+	IsCover     bool
 	CapturedAt  *time.Time
 	DeletedAt   *time.Time
 	ThumbKey    string
@@ -157,7 +158,7 @@ func (s *Store) UpdateAlbum(ctx context.Context, albumID, title, description str
 		return Album{}, validation.Error("title required")
 	}
 	res, err := s.db.ExecContext(ctx, `
-UPDATE albums SET title = ?, description = ?, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NULL
+UPDATE albums SET title = ?, description = ?, updated_at = datetime('now') WHERE id = ? AND archive_state='hot' AND deleted_at IS NULL
 `, title, strings.TrimSpace(description), albumID)
 	if err != nil {
 		return Album{}, err
@@ -167,7 +168,10 @@ UPDATE albums SET title = ?, description = ?, updated_at = datetime('now') WHERE
 		return Album{}, err
 	}
 	if n == 0 {
-		return Album{}, ErrNotFound
+		if _, err := s.GetAlbum(ctx, albumID); err != nil {
+			return Album{}, err
+		}
+		return Album{}, ErrForbiddenEdit
 	}
 	return s.GetAlbum(ctx, albumID)
 }
@@ -220,7 +224,7 @@ func (s *Store) ListMediaSorted(ctx context.Context, albumID, mode string) ([]Me
 	}
 	rows, err := s.db.QueryContext(ctx, `
 SELECT m.id, m.album_id, m.space_id, m.kind, m.original_key, m.byte_size, m.content_type,
-       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.captured_at, m.deleted_at,
+       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.is_cover, m.captured_at, m.deleted_at,
        COALESCE(t.object_key, ''), COALESCE(p.object_key, '')
 FROM media m
 LEFT JOIN media_derivatives t ON t.media_id = m.id AND t.kind = 'thumb'
@@ -246,7 +250,7 @@ ORDER BY `+order, albumID)
 func (s *Store) GetMedia(ctx context.Context, mediaID string) (MediaItem, error) {
 	row := s.db.QueryRowContext(ctx, `
 SELECT m.id, m.album_id, m.space_id, m.kind, m.original_key, m.byte_size, m.content_type,
-       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.captured_at, m.deleted_at,
+       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.is_cover, m.captured_at, m.deleted_at,
        COALESCE(t.object_key, ''), COALESCE(p.object_key, '')
 FROM media m
 LEFT JOIN media_derivatives t ON t.media_id = m.id AND t.kind = 'thumb'
@@ -574,7 +578,7 @@ func scanMedia(row scannable) (MediaItem, error) {
 
 	err := row.Scan(
 		&m.ID, &m.AlbumID, &m.SpaceID, &kind, &m.OriginalKey, &m.ByteSize, &m.ContentType,
-		&w, &h, &dur, &checksum, &m.UploadedBy, database.Time(&m.CreatedAt), database.OptionalTime(&m.CapturedAt), database.OptionalTime(&m.DeletedAt), &m.ThumbKey, &m.PreviewKey,
+		&w, &h, &dur, &checksum, &m.UploadedBy, database.Time(&m.CreatedAt), &m.IsCover, database.OptionalTime(&m.CapturedAt), database.OptionalTime(&m.DeletedAt), &m.ThumbKey, &m.PreviewKey,
 	)
 	if err != nil {
 		return MediaItem{}, err
