@@ -84,6 +84,9 @@ Routes: `/login`, auth callbacks, `/`, `/spaces/{slug}`, `/albums/{id}`, `/invit
 
 ## Run locally without Compose
 
+Use Go 1.27.x for development. The module supports Go 1.26.0 and later.
+The Docker builder uses Go 1.27.x with automatic toolchain switching disabled.
+
 From the repository root, run this block in **both terminals**. The app and
 worker must use the same database and object directory.
 
@@ -159,6 +162,15 @@ themes/default/        # default styles and browser scripts
 deploy/caddy/          # Caddyfile
 docker-compose.yml
 ```
+
+## Continuous integration
+
+[CI](.github/workflows/ci.yml) runs on pull requests, pushes to `main` and
+manual dispatch. It checks module integrity, runs `go vet ./...` and runs
+`go test -race ./...` on Go 1.26.x and 1.27.x with `GOTOOLCHAIN=local`.
+Go 1.27.x also checks formatting and `go mod tidy -diff`. A separate job
+builds the Docker image and runs its `version` command without network access.
+CI does not publish images or deploy the application.
 
 ## Contributing
 
