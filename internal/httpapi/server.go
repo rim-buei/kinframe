@@ -9,7 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"path/filepath"
+
 	"strings"
 	"time"
 
@@ -21,6 +21,7 @@ import (
 	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/space"
 	"github.com/rim-buei/kinframe/internal/storage"
+	"github.com/rim-buei/kinframe/internal/theme"
 )
 
 // Server is the HTTP app.
@@ -35,21 +36,19 @@ type Server struct {
 	spaces   *space.Store
 	media    *media.Store
 	jobs     *jobs.Queue
-	objects  storage.ObjectStore
 }
 
 // NewServer builds a chi router with health, auth, spaces, albums, and media routes.
 func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OIDCClient, sealer *auth.Sealer, objects storage.ObjectStore) (*Server, error) {
 	s := &Server{
-		cfg:     cfg,
-		db:      db,
-		logger:  logger,
-		oidc:    oidc,
-		sealer:  sealer,
-		spaces:  space.NewStore(db),
-		media:   media.NewStore(db, objects, cfg.MaxUploadBytes),
-		jobs:    jobs.NewQueue(db),
-		objects: objects,
+		cfg:    cfg,
+		db:     db,
+		logger: logger,
+		oidc:   oidc,
+		sealer: sealer,
+		spaces: space.NewStore(db),
+		media:  media.NewStore(db, objects, cfg.MaxUploadBytes),
+		jobs:   jobs.NewQueue(db),
 	}
 	if sealer != nil {
 		s.sessions = auth.NewSessionManager(db, sealer, cfg.SessionTTL, cfg.CookieSecure())
@@ -144,8 +143,7 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_ = s.http.Shutdown(shutdownCtx)
-		return nil
+		return s.http.Shutdown(shutdownCtx)
 	case err := <-errCh:
 		if err == http.ErrServerClosed {
 			return nil
@@ -182,11 +180,8 @@ func (s *Server) handleThemeStatic(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	star := chi.URLParam(r, "*")
-	base := filepath.Join(s.cfg.ThemesDir, themeID, "static")
-	full := filepath.Join(base, filepath.Clean("/"+star))
-	rel, err := filepath.Rel(base, full)
-	if err != nil || strings.HasPrefix(rel, "..") {
+	full, err := theme.StaticPath(s.cfg.ThemesDir, themeID, chi.URLParam(r, "*"))
+	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
@@ -195,15 +190,6 @@ func (s *Server) handleThemeStatic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.ServeFile(w, r, full)
-}
-
-func (s *Server) notImplemented(op string) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusNotImplemented, map[string]string{
-			"error": "not implemented",
-			"op":    op,
-		})
-	}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

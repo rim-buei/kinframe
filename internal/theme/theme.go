@@ -28,12 +28,11 @@ type Meta struct {
 // TODO: parse full TOML and validate templates/ sandbox rules.
 func LoadMeta(themesDir, id string) (Meta, error) {
 	path := filepath.Join(themesDir, id, "theme.toml")
-	b, err := os.ReadFile(path)
+	_, err := os.Stat(path)
 	if err != nil {
 		return Meta{}, err
 	}
 	// Scaffold: do not fully parse; confirm file exists for operators.
-	_ = b
 	return Meta{
 		ID:      id,
 		Name:    id,
