@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 
@@ -39,23 +41,48 @@ func (s *Server) pageAlbum(w http.ResponseWriter, r *http.Request, minRole space
 
 const errInvalidMultipart = validation.Error("invalid multipart form")
 
-func (s *Server) uploadAlbumMedia(r *http.Request, access library.AlbumAccess) (media.MediaItem, error) {
-	if err := r.ParseMultipartForm(s.cfg.MaxUploadBytes + (1 << 20)); err != nil {
-		return media.MediaItem{}, errInvalidMultipart
+// Stream the form one part at a time. The media store limits each original
+// independently, without buffering the whole selection in memory or on disk.
+func nextFile(reader *multipart.Reader) (*multipart.Part, error) {
+	for {
+		part, err := reader.NextPart()
+		if err == io.EOF {
+			return nil, io.EOF
+		}
+		if err != nil {
+			return nil, errInvalidMultipart
+		}
+		if part.FormName() == "file" && part.FileName() != "" {
+			return part, nil
+		}
 	}
-	file, hdr, err := r.FormFile("file")
-	if err != nil {
-		return media.MediaItem{}, validation.Error("file required")
-	}
-	defer file.Close()
-	ct := hdr.Header.Get("Content-Type")
+}
+
+func (s *Server) uploadPart(r *http.Request, access library.AlbumAccess, part *multipart.Part) (media.MediaItem, error) {
+	ct := part.Header.Get("Content-Type")
 	if ct == "" {
 		ct = "application/octet-stream"
 	}
 	return s.library.Media.UploadMedia(r.Context(), media.UploadOptions{
-		AlbumID: access.Album.ID, UploadedBy: access.Account.ID, Filename: hdr.Filename,
-		ContentType: ct, Size: hdr.Size, Body: file,
+		AlbumID: access.Album.ID, UploadedBy: access.Account.ID, Filename: part.FileName(),
+		ContentType: ct, Body: part,
 	})
+}
+
+// The JSON API accepts one file per request.
+func (s *Server) uploadAlbumMedia(r *http.Request, access library.AlbumAccess) (media.MediaItem, error) {
+	reader, err := r.MultipartReader()
+	if err != nil {
+		return media.MediaItem{}, errInvalidMultipart
+	}
+	part, err := nextFile(reader)
+	if err == io.EOF {
+		return media.MediaItem{}, validation.Error("file required")
+	}
+	if err != nil {
+		return media.MediaItem{}, err
+	}
+	return s.uploadPart(r, access, part)
 }
 
 func (s *Server) redirectAlbum(w http.ResponseWriter, r *http.Request, id, flash string, err error) {
