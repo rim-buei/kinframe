@@ -134,7 +134,7 @@ func (s *Server) handleListMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	al := access.Album
-	list, err := s.library.Media.ListMedia(r.Context(), al.ID)
+	list, err := s.library.Media.ListMediaSorted(r.Context(), al.ID, r.URL.Query().Get("sort"))
 	if err != nil {
 		s.apiError(w, r, err)
 		return

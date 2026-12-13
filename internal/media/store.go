@@ -200,8 +200,24 @@ WHERE id=? AND archive_state='hot' AND deleted_at IS NULL`, albumID)
 	})
 }
 
-// ListMedia returns non-deleted media for an album (newest first).
+// Normalize offsets for ordering while retaining the local date for display.
+const mediaDate = "COALESCE(datetime(m.captured_at), m.created_at)"
+const newestMedia = mediaDate + " DESC, m.created_at DESC, m.rowid DESC"
+
+// ListMedia returns visible media by capture time, newest first.
 func (s *Store) ListMedia(ctx context.Context, albumID string) ([]MediaItem, error) {
+	return s.ListMediaSorted(ctx, albumID, "newest")
+}
+
+// ListMediaSorted accepts only known sort modes. Unknown modes use the default.
+func (s *Store) ListMediaSorted(ctx context.Context, albumID, mode string) ([]MediaItem, error) {
+	order := newestMedia
+	switch mode {
+	case "oldest":
+		order = mediaDate + " ASC, m.created_at ASC, m.rowid ASC"
+	case "uploaded":
+		order = "m.created_at DESC, m.rowid DESC"
+	}
 	rows, err := s.db.QueryContext(ctx, `
 SELECT m.id, m.album_id, m.space_id, m.kind, m.original_key, m.byte_size, m.content_type,
        m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.captured_at, m.deleted_at,
@@ -210,8 +226,7 @@ FROM media m
 LEFT JOIN media_derivatives t ON t.media_id = m.id AND t.kind = 'thumb'
 LEFT JOIN media_derivatives p ON p.media_id = m.id AND p.kind = 'preview'
 WHERE m.album_id = ? AND m.deleted_at IS NULL
-ORDER BY m.created_at DESC, m.rowid DESC
-`, albumID)
+ORDER BY `+order, albumID)
 	if err != nil {
 		return nil, err
 	}
