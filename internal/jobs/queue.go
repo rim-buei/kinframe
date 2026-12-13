@@ -133,19 +133,36 @@ func (q *Queue) Get(ctx context.Context, id string) (Job, error) {
 	return scanJob(q.db.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM jobs WHERE id=?", id))
 }
 
-// LeaseOne atomically claims a due job and returns the exact row claimed.
+const leaseTimeout = 5 * time.Minute
+
+// LeaseOne replays abandoned jobs from the start. The attempt number fences
+// progress and completion writes from the previous worker.
 func (q *Queue) LeaseOne(ctx context.Context) (Job, error) {
 	return scanJob(q.db.QueryRowContext(ctx, `
-UPDATE jobs SET status='running', attempts=attempts+1, updated_at=datetime('now')
-WHERE id=(SELECT id FROM jobs WHERE status='queued' AND run_after<=datetime('now')
+UPDATE jobs SET status='running', attempts=attempts+1, progress_pct=0, updated_at=datetime('now')
+WHERE id=(SELECT id FROM jobs WHERE
+ (status='queued' AND run_after<=datetime('now'))
+ OR (status='running' AND updated_at<=datetime('now',?))
  ORDER BY created_at,rowid LIMIT 1)
-RETURNING `+jobColumns))
+RETURNING `+jobColumns, fmt.Sprintf("-%d seconds", int(leaseTimeout.Seconds()))))
 }
 
-func (q *Queue) SetProgress(ctx context.Context, id string, pct int) error {
+func (q *Queue) checkLease(ctx context.Context, job Job) error {
+	var owned bool
+	err := q.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM jobs
+ WHERE id=? AND status='running' AND attempts=?)`, job.ID, job.Attempts).Scan(&owned)
+	if err == nil && !owned {
+		return ErrJobConflict
+	}
+	return err
+}
+
+// A nil progress value renews the lease during slow object operations.
+func (q *Queue) renew(ctx context.Context, job Job, progress *int) error {
 	result, err := q.db.ExecContext(ctx, `
-UPDATE jobs SET progress_pct=?, updated_at=datetime('now') WHERE id=? AND status='running'
-`, max(0, min(pct, 99)), id)
+UPDATE jobs SET progress_pct=COALESCE(?,progress_pct), updated_at=datetime('now')
+WHERE id=? AND status='running' AND attempts=?
+`, progress, job.ID, job.Attempts)
 	if err != nil {
 		return err
 	}

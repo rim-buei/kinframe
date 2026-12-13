@@ -64,7 +64,31 @@ func (w *Worker) tick(ctx context.Context) error {
 		return err
 	}
 	w.logger.Info("leased job", "id", job.ID, "type", job.Type, "album_id", job.AlbumID)
-	runErr := w.runJob(ctx, job)
+	runCtx, stop := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(leaseTimeout / 5)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-runCtx.Done():
+				return
+			case <-ticker.C:
+				if err := w.queue.renew(runCtx, job, nil); err != nil {
+					if runCtx.Err() == nil {
+						w.logger.Warn("renew job lease", "id", job.ID, "err", err)
+					}
+					stop()
+					return
+				}
+				w.writeHeartbeat()
+			}
+		}
+	}()
+	runErr := w.runJob(runCtx, job)
+	stop()
+	<-done
 	if runErr != nil && job.Type == TypeAlbumArchive && !errors.Is(runErr, ErrJobConflict) {
 		if rollbackErr := w.rollbackArchive(ctx, job); rollbackErr != nil {
 			runErr = errors.Join(runErr, errIncompleteRollback, rollbackErr)
@@ -96,6 +120,9 @@ func (w *Worker) runJob(ctx context.Context, job Job) error {
 	}
 
 	for i, key := range keys {
+		if err := w.queue.checkLease(ctx, job); err != nil {
+			return err
+		}
 		switch job.Type {
 		case TypeAlbumArchive:
 			if err := w.store.TransitionStorageClass(ctx, key, glacierClass); err != nil {
@@ -105,6 +132,9 @@ func (w *Worker) runJob(ctx context.Context, job Job) error {
 			if err := w.store.RestoreObject(ctx, key, 7, "Standard"); err != nil {
 				return fmt.Errorf("restore %s: %w", key, err)
 			}
+			if err := w.queue.checkLease(ctx, job); err != nil {
+				return err
+			}
 			if err := w.store.TransitionStorageClass(ctx, key, storage.ClassStandard); err != nil {
 				return fmt.Errorf("reheat %s: %w", key, err)
 			}
@@ -113,7 +143,7 @@ func (w *Worker) runJob(ctx context.Context, job Job) error {
 		}
 		pct := ((i + 1) * 100) / total
 		if pct > lastProgress && pct < 100 {
-			if err := w.queue.SetProgress(ctx, job.ID, pct); err != nil {
+			if err := w.queue.renew(ctx, job, &pct); err != nil {
 				return fmt.Errorf("update progress: %w", err)
 			}
 			lastProgress = pct
@@ -141,6 +171,9 @@ func (w *Worker) rollbackArchive(parent context.Context, job Job) error {
 	var first error
 	for _, key := range keys {
 		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := w.queue.checkLease(ctx, job); err != nil {
 			return err
 		}
 		if err := w.store.TransitionStorageClass(ctx, key, storage.ClassStandard); err != nil && first == nil {
