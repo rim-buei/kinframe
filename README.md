@@ -117,8 +117,10 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
    from the selection. This leaves the original on your device.
    Uploads run one at a time. Follow the progress bar and
    file statuses, pause between files, resume, or retry failed files. Keep
-   the page open to retain the queue. If the connection drops, check the
-   album before retrying in case the server already saved the file.
+   the page open to retain the queue. If the connection drops, use
+   **Retry failed files** in the same queue. The server recognizes the
+   retry even if it saved the original before the response was lost.
+   Selecting the file again starts a separate upload.
 4. Without JavaScript, submit the same selection in one form. The page
    reports the result and keeps successful uploads even if another file
    fails. API clients should send one multipart `file` per request to
@@ -131,6 +133,19 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
    still open, then **Restore originals** to enable downloads and uploads.
 
 Run the test suite without Google or AWS credentials with `go test ./...`.
+
+## Upload timeouts and retries
+
+The app allows 30 minutes per upload request. With JavaScript this applies
+to each file. Without JavaScript it applies to the whole form. A reverse
+proxy may impose a shorter timeout. Retries send the whole file again.
+
+API clients can send an optional UUID in the `Idempotency-Key` header.
+Reuse it for retries of the same bytes by the same account in the same
+album. A successful replay returns the existing media with HTTP 201.
+Reusing a key for different bytes or deleted media returns HTTP 409.
+Use a fresh key for each intentional copy. The HTML form without JavaScript
+does not send keys, so check the album before resubmitting it.
 
 ## Database upgrades
 
