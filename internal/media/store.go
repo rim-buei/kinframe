@@ -116,7 +116,7 @@ func (s *Store) ListAlbums(ctx context.Context, spaceID string) ([]Album, error)
 	rows, err := s.db.QueryContext(ctx, `
 SELECT id, space_id, title, description, archive_state, archive_job_id, max_bytes, max_items,
        created_by, created_at, updated_at
-FROM albums WHERE space_id = ? ORDER BY created_at DESC
+FROM albums WHERE space_id = ? AND deleted_at IS NULL ORDER BY created_at DESC
 `, spaceID)
 	if err != nil {
 		return nil, err
@@ -138,7 +138,7 @@ func (s *Store) GetAlbum(ctx context.Context, albumID string) (Album, error) {
 	row := s.db.QueryRowContext(ctx, `
 SELECT id, space_id, title, description, archive_state, archive_job_id, max_bytes, max_items,
        created_by, created_at, updated_at
-FROM albums WHERE id = ?
+FROM albums WHERE id = ? AND deleted_at IS NULL
 `, albumID)
 	a, err := scanAlbum(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -154,41 +154,47 @@ func (s *Store) UpdateAlbum(ctx context.Context, albumID, title, description str
 		return Album{}, fmt.Errorf("title required")
 	}
 	res, err := s.db.ExecContext(ctx, `
-UPDATE albums SET title = ?, description = ?, updated_at = datetime('now') WHERE id = ?
+UPDATE albums SET title = ?, description = ?, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NULL
 `, title, strings.TrimSpace(description), albumID)
 	if err != nil {
 		return Album{}, err
 	}
-	n, _ := res.RowsAffected()
+	n, err := res.RowsAffected()
+	if err != nil {
+		return Album{}, err
+	}
 	if n == 0 {
 		return Album{}, ErrNotFound
 	}
 	return s.GetAlbum(ctx, albumID)
 }
 
-// DeleteAlbum removes album rows after soft-deleting media (objects left for later GC).
+// DeleteAlbum hides an editable album and its media without orphaning history.
 func (s *Store) DeleteAlbum(ctx context.Context, albumID string) error {
-	a, err := s.GetAlbum(ctx, albumID)
-	if err != nil {
+	return database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx, `
+UPDATE albums SET deleted_at=datetime('now'), updated_at=datetime('now')
+WHERE id=? AND archive_state='hot' AND deleted_at IS NULL`, albumID)
+		if err != nil {
+			return err
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			var exists bool
+			if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM albums WHERE id=? AND deleted_at IS NULL)", albumID).Scan(&exists); err != nil {
+				return err
+			}
+			if !exists {
+				return ErrNotFound
+			}
+			return ErrForbiddenEdit
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE media SET deleted_at=datetime('now') WHERE album_id=? AND deleted_at IS NULL`, albumID)
 		return err
-	}
-	if a.ArchiveState != ArchiveHot {
-		return ErrForbiddenEdit
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-	_, err = tx.ExecContext(ctx, `UPDATE media SET deleted_at = datetime('now') WHERE album_id = ? AND deleted_at IS NULL`, albumID)
-	if err != nil {
-		return err
-	}
-	_, err = tx.ExecContext(ctx, `DELETE FROM albums WHERE id = ?`, albumID)
-	if err != nil {
-		return err
-	}
-	return tx.Commit()
+	})
 }
 
 // ListMedia returns non-deleted media for an album (newest first).

@@ -96,6 +96,14 @@ Worker:
 DATABASE_PATH=./data/app.db go run ./cmd/kinframe worker
 ```
 
+## Database upgrades
+
+Back up the SQLite database before upgrading. Stop both processes, start the new
+app to run migrations, then start the matching worker. Album deletion now marks
+the album and its media as deleted together. Files and job history are retained.
+Older builds do not filter deleted albums. Restore the pre-upgrade backup if
+rolling back to such a build.
+
 ## Project layout
 
 ```

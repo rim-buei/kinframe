@@ -2,8 +2,9 @@ package media
 
 import (
 	"context"
-	database "github.com/rim-buei/kinframe/internal/db"
 	"time"
+
+	database "github.com/rim-buei/kinframe/internal/db"
 )
 
 // AlbumCard contains only the fields used by the space gallery.
@@ -21,7 +22,7 @@ func (s *Store) ListAlbumCards(ctx context.Context, spaceID string) ([]AlbumCard
  (SELECT count(*) FROM media m WHERE m.album_id=a.id AND m.deleted_at IS NULL),
  COALESCE((SELECT m.id FROM media m WHERE m.album_id=a.id AND m.deleted_at IS NULL
  AND m.kind='photo' ORDER BY m.created_at DESC,m.rowid DESC LIMIT 1),'')
- FROM albums a WHERE a.space_id=? ORDER BY a.created_at DESC,a.rowid DESC`, spaceID)
+ FROM albums a WHERE a.space_id=? AND a.deleted_at IS NULL ORDER BY a.created_at DESC,a.rowid DESC`, spaceID)
 	if err != nil {
 		return nil, err
 	}
