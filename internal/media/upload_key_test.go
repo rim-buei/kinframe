@@ -2,9 +2,13 @@ package media
 
 import (
 	"bytes"
+	"context"
 	"errors"
-	"github.com/rim-buei/kinframe/internal/testutil"
+	"io"
 	"testing"
+
+	"github.com/rim-buei/kinframe/internal/storage"
+	"github.com/rim-buei/kinframe/internal/testutil"
 )
 
 func TestUploadRetry(t *testing.T) {
@@ -42,5 +46,49 @@ func TestUploadRetry(t *testing.T) {
 	}
 	if next, err := upload("two", photo); err != nil || next.ID == first.ID {
 		t.Fatal(next, err)
+	}
+}
+
+// Interleave requests deterministically after the first lookup and before commit.
+type afterWriteStore struct {
+	storage.ObjectStore
+	after func() error
+}
+
+func (s *afterWriteStore) Put(ctx context.Context, key string, r io.Reader, ct string) error {
+	if err := s.ObjectStore.Put(ctx, key, r, ct); err != nil {
+		return err
+	}
+	if s.after != nil {
+		f := s.after
+		s.after = nil
+		return f()
+	}
+	return nil
+}
+
+func TestOverlappingUploadRetry(t *testing.T) {
+	ctx := t.Context()
+	st, sp, user := setupMedia(t)
+	album, err := st.CreateAlbum(ctx, sp, "Trip", "", user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	photo := testutil.JPEG(t)
+	upload := func() (MediaItem, error) {
+		return st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedBy: user, UploadKey: "same", Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(photo)})
+	}
+	var winner MediaItem
+	st.objects = &afterWriteStore{st.objects, func() error {
+		var err error
+		winner, err = upload()
+		return err
+	}}
+	item, err := upload()
+	if err != nil || item.ID == "" || item.ID != winner.ID {
+		t.Fatal(item, err)
+	}
+	if items, err := st.ListMedia(ctx, album.ID); err != nil || len(items) != 1 {
+		t.Fatal(items, err)
 	}
 }
