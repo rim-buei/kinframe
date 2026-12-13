@@ -79,7 +79,10 @@
       name.append(file.name, size);
       row.append(name, label);
       list.append(row);
-      const entry = { file, row, label };
+      // Keep one key for all attempts, including after a lost response.
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      const key = Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");
+      const entry = { file, row, label, key };
       if (file.size > limit) status(entry, "blocked", "Too large");
       else {
         status(entry, "ready", "Ready");
@@ -123,6 +126,7 @@
     return new Promise(resolve => {
       const xhr = new XMLHttpRequest();
       xhr.open("POST", form.dataset.endpoint);
+      xhr.setRequestHeader("Idempotency-Key", entry.key);
       xhr.responseType = "json";
       // Leave time for the server to report an upload deadline.
       xhr.timeout = 31 * 60 * 1000;
@@ -135,7 +139,7 @@
       xhr.onloadend = () => {
         if (xhr.status === 201) status(entry, "saved", "Saved");
         else status(entry, "failed", xhr.response?.error ||
-          (xhr.status ? "Upload failed" : "Connection lost. Check the album before retrying."));
+          (xhr.status ? "Upload failed" : "Connection lost or timed out. Retry here."));
         resolve();
       };
       const body = new FormData();
