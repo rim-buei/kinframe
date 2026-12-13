@@ -828,7 +828,8 @@ html:has(.viewer[open]) { overflow: hidden; }
 }
 .upload-panel li small { display: block; color: var(--muted); }
 .upload-panel li span:first-of-type { flex: 1; }
-.upload-panel li span:last-child { text-align: right; max-width: 60%; }
+.upload-panel li button { padding: 0.5rem; min-height: 44px; font-size: inherit; }
+.upload-panel li span:last-of-type { text-align: right; max-width: 60%; }
 .upload-panel [data-state="saved"] { color: var(--accent); }
 .upload-panel [data-state="failed"],
 .upload-panel [data-state="blocked"] { color: #953528; }

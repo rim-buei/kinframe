@@ -33,6 +33,28 @@
     entry.row.prepend(image);
   }
 
+  function addRemoveButton(entry) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "ghost";
+    button.textContent = "Remove";
+    button.setAttribute("aria-label", "Remove " + entry.file.name);
+    button.addEventListener("click", () => {
+      const remaining = new DataTransfer();
+      for (const other of entries) {
+        if (other !== entry) remaining.items.add(other.file);
+      }
+      input.files = remaining.files;
+      const sibling = entry.row.nextElementSibling || entry.row.previousElementSibling;
+      if (entry.preview) URL.revokeObjectURL(entry.preview);
+      entry.row.remove();
+      entries = entries.filter(other => other !== entry);
+      updateSelection();
+      (sibling?.querySelector("button") || input).focus();
+    });
+    entry.row.append(button);
+  }
+
   input.addEventListener("change", () => {
     for (const entry of entries) {
       if (entry.preview) URL.revokeObjectURL(entry.preview);
@@ -57,13 +79,18 @@
         status(entry, "ready", "Ready");
         if (file.type.startsWith("image/")) addPreview(entry);
       }
+      if (window.DataTransfer) addRemoveButton(entry);
       return entry;
     });
+    updateSelection();
+  });
+
+  function updateSelection() {
     list.hidden = !entries.length;
     const ready = entries.filter(e => e.state === "ready").length;
     submit.disabled = !ready;
     summary.textContent = entries.length ? `${ready} of ${entries.length} ready to upload` : "";
-  });
+  }
 
   function send(entry, update) {
     return new Promise(resolve => {
@@ -100,6 +127,7 @@
     const batch = entries.filter(e => e.state === state);
     if (!batch.length) return;
     busy = input.disabled = submit.disabled = true;
+    for (const button of list.querySelectorAll("button")) button.remove();
     results.hidden = true;
     paused = false;
     pause.hidden = batch.length < 2;
