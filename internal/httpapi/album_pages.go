@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 
@@ -25,6 +27,7 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 	s.renderPage(w, "album", map[string]any{
 		"DisplayName": access.Account.DisplayName,
 		"Album":       al,
+		"UploadLimit": s.library.Media.UploadLimit(al),
 		"Media":       items,
 		"SpaceSlug":   sp.Slug,
 		"SpaceName":   sp.Name,
@@ -56,11 +59,45 @@ func (s *Server) handleAlbumUploadForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	_, err := s.uploadAlbumMedia(r, access)
-	if errors.Is(err, errInvalidMultipart) {
-		err = validation.Error("invalid upload")
+	reader, err := r.MultipartReader()
+	if err != nil {
+		s.redirectAlbum(w, r, access.Album.ID, "", validation.Error("invalid upload"))
+		return
 	}
-	s.redirectAlbum(w, r, access.Album.ID, "Uploaded", err)
+	saved, failed := 0, 0
+	var first error
+	for {
+		part, err := nextFile(reader)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			failed++
+			if first == nil {
+				first = err
+			}
+			break
+		}
+		if _, err = s.uploadPart(r, access, part); err != nil {
+			failed++
+			if first == nil {
+				first = err
+			}
+		} else {
+			saved++
+		}
+	}
+	switch {
+	case saved+failed == 0:
+		s.redirectAlbum(w, r, access.Album.ID, "", validation.Error("file required"))
+	case saved+failed == 1:
+		s.redirectAlbum(w, r, access.Album.ID, "Uploaded", first)
+	case failed > 0:
+		message := fmt.Sprintf("%d uploaded, %d failed. First error: %s", saved, failed, s.errorMessage(r, first))
+		s.redirectAlbum(w, r, access.Album.ID, "", validation.Error(message))
+	default:
+		s.redirectAlbum(w, r, access.Album.ID, fmt.Sprintf("Uploaded %d files", saved), nil)
+	}
 }
 
 func (s *Server) handleAlbumDeleteMediaForm(w http.ResponseWriter, r *http.Request) {

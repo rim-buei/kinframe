@@ -28,7 +28,7 @@
   {{$editable := and .CanEdit (eq .Album.ArchiveState "hot")}}
   {{if $editable}}
   <form class="stack upload-panel" method="post" action="/albums/{{.Album.ID}}/upload" enctype="multipart/form-data">
-    <input type="file" name="file" accept="image/*,video/*" required aria-label="Choose photo or video">
+    <input type="file" name="file" accept="image/*,video/*" multiple required aria-label="Choose photos or videos">
     <button type="submit">Upload</button>
   </form>
   {{end}}

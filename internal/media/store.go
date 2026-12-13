@@ -208,7 +208,7 @@ FROM media m
 LEFT JOIN media_derivatives t ON t.media_id = m.id AND t.kind = 'thumb'
 LEFT JOIN media_derivatives p ON p.media_id = m.id AND p.kind = 'preview'
 WHERE m.album_id = ? AND m.deleted_at IS NULL
-ORDER BY m.created_at DESC
+ORDER BY m.created_at DESC, m.rowid DESC
 `, albumID)
 	if err != nil {
 		return nil, err
@@ -253,6 +253,15 @@ type UploadOptions struct {
 	Body        io.Reader
 }
 
+// UploadLimit returns the effective per-file limit in bytes.
+func (s *Store) UploadLimit(album Album) int64 {
+	limit := s.maxBytes
+	if album.MaxBytes != nil && *album.MaxBytes > 0 && *album.MaxBytes < limit {
+		limit = *album.MaxBytes
+	}
+	return limit
+}
+
 // UploadMedia stores original + derivatives and inserts DB rows.
 func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, error) {
 	album, err := s.GetAlbum(ctx, opt.AlbumID)
@@ -262,10 +271,7 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 	if album.ArchiveState != ArchiveHot {
 		return MediaItem{}, ErrForbiddenEdit
 	}
-	limit := s.maxBytes
-	if album.MaxBytes != nil && *album.MaxBytes > 0 && *album.MaxBytes < limit {
-		limit = *album.MaxBytes
-	}
+	limit := s.UploadLimit(album)
 	if opt.Size > 0 && opt.Size > limit {
 		return MediaItem{}, ErrTooLarge
 	}
