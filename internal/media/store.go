@@ -356,26 +356,37 @@ VALUES (?, ?, 'preview', ?, ?, ?, ?)
 	return s.GetMedia(ctx, mediaID)
 }
 
-// SoftDeleteMedia marks media deleted. Objects retained for Glacier/GC later.
-func (s *Store) SoftDeleteMedia(ctx context.Context, mediaID string) error {
-	item, err := s.GetMedia(ctx, mediaID)
+// SoftDeleteMedia marks a photo or video deleted only within the selected
+// album. Check the archive state in the write itself to avoid a stale read.
+func (s *Store) SoftDeleteMedia(ctx context.Context, albumID, mediaID string) error {
+	result, err := s.db.ExecContext(ctx, `
+UPDATE media SET deleted_at = datetime('now')
+WHERE id = ? AND album_id = ? AND deleted_at IS NULL
+  AND EXISTS (SELECT 1 FROM albums WHERE id = media.album_id AND archive_state = 'hot')
+`, mediaID, albumID)
 	if err != nil {
 		return err
 	}
-	if item.DeletedAt != nil {
-		return nil
+	n, err := result.RowsAffected()
+	if err != nil || n > 0 {
+		return err
 	}
-	album, err := s.GetAlbum(ctx, item.AlbumID)
+
+	// Repeated deletes are idempotent, even after the album is archived.
+	var deleted bool
+	err = s.db.QueryRowContext(ctx, `
+SELECT deleted_at IS NOT NULL FROM media WHERE id = ? AND album_id = ?
+`, mediaID, albumID).Scan(&deleted)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
 	if err != nil {
 		return err
 	}
-	if album.ArchiveState != ArchiveHot {
+	if !deleted {
 		return ErrForbiddenEdit
 	}
-	_, err = s.db.ExecContext(ctx, `
-UPDATE media SET deleted_at = datetime('now') WHERE id = ?
-`, mediaID)
-	return err
+	return nil
 }
 
 // ListOriginalKeys returns object keys for non-deleted originals in an album.

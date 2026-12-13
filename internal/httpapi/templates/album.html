@@ -25,7 +25,8 @@
   {{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
   {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
 
-  {{if and .CanEdit (eq .Album.ArchiveState "hot")}}
+  {{$editable := and .CanEdit (eq .Album.ArchiveState "hot")}}
+  {{if $editable}}
   <form class="stack upload-panel" method="post" action="/albums/{{.Album.ID}}/upload" enctype="multipart/form-data">
     <input type="file" name="file" accept="image/*,video/*" required aria-label="Choose photo or video">
     <button type="submit">Upload</button>
@@ -45,7 +46,7 @@
       {{end}}
       <figcaption>
         <span>{{.CreatedAt.Format "Jan 2, 2006"}}</span>
-        {{if $.CanEdit}}
+        {{if $editable}}
         <form class="inline" onsubmit="return confirm('Delete this {{.Kind}} from the album?')" method="post" action="/albums/{{$.Album.ID}}/media/{{.ID}}/delete">
           <button class="danger" type="submit">Delete</button>
         </form>
@@ -86,7 +87,7 @@
   </div>
   {{end}}
 
-  {{if .CanEdit}}
+  {{if $editable}}
   <div class="danger-zone">
     <form method="post" action="/albums/{{.Album.ID}}/delete" onsubmit="return confirm('Delete this album?')">
       <button class="danger" type="submit">Delete album</button>

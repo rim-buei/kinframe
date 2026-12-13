@@ -116,11 +116,11 @@ func TestAlbumUploadDelete(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkCard(2, newer.ID)
-	if err := st.SoftDeleteMedia(ctx, newer.ID); err != nil {
+	if err := st.SoftDeleteMedia(ctx, al.ID, newer.ID); err != nil {
 		t.Fatal(err)
 	}
 	checkCard(1, item.ID)
-	if err := st.SoftDeleteMedia(ctx, item.ID); err != nil {
+	if err := st.SoftDeleteMedia(ctx, al.ID, item.ID); err != nil {
 		t.Fatal(err)
 	}
 	checkCard(0, "")

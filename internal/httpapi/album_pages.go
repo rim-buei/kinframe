@@ -1,50 +1,28 @@
 package httpapi
 
 import (
-	"io"
+	"errors"
 	"net/http"
 	"net/url"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/rim-buei/kinframe/internal/auth"
 	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/space"
 )
 
-func uploadOpts(albumID, accountID, filename, contentType string, size int64, body io.Reader) media.UploadOptions {
-	return media.UploadOptions{
-		AlbumID:     albumID,
-		UploadedBy:  accountID,
-		Filename:    filename,
-		ContentType: contentType,
-		Size:        size,
-		Body:        body,
-	}
-}
-
 func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
-	a, ok := auth.AccountFromContext(r.Context())
+	access, ok := s.pageAlbum(w, r, space.RoleViewer)
 	if !ok {
-		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	al, err := s.media.GetAlbum(r.Context(), chi.URLParam(r, "albumID"))
-	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
-		return
-	}
-	sp, m, err := s.spaces.RequireMembership(r.Context(), al.SpaceID, a.ID, space.RoleViewer)
-	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
-		return
-	}
+	al, sp, m := access.Album, access.Space, access.Member
 	items, err := s.media.ListMedia(r.Context(), al.ID)
 	if err != nil {
 		http.Error(w, "Could not load photos.", 500)
 		return
 	}
 	s.renderPage(w, "album", map[string]any{
-		"DisplayName": a.DisplayName,
+		"DisplayName": access.Account.DisplayName,
 		"Album":       al,
 		"Media":       items,
 		"SpaceSlug":   sp.Slug,
@@ -73,81 +51,42 @@ func archiveStateLabel(st media.ArchiveState) string {
 }
 
 func (s *Server) handleAlbumUploadForm(w http.ResponseWriter, r *http.Request) {
-	a, ok := auth.AccountFromContext(r.Context())
+	access, ok := s.pageAlbum(w, r, space.RoleEditor)
 	if !ok {
-		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	al, err := s.media.GetAlbum(r.Context(), chi.URLParam(r, "albumID"))
-	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
-		return
+	_, err := s.uploadAlbumMedia(r, access)
+	if errors.Is(err, errInvalidMultipart) {
+		err = errors.New("invalid upload")
 	}
-	if _, _, err := s.spaces.RequireMembership(r.Context(), al.SpaceID, a.ID, space.RoleEditor); err != nil {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-	maxMem := s.cfg.MaxUploadBytes + (1 << 20)
-	if err := r.ParseMultipartForm(maxMem); err != nil {
-		http.Redirect(w, r, "/albums/"+al.ID+"?error="+url.QueryEscape("invalid upload"), http.StatusFound)
-		return
-	}
-	file, hdr, err := r.FormFile("file")
-	if err != nil {
-		http.Redirect(w, r, "/albums/"+al.ID+"?error="+url.QueryEscape("file required"), http.StatusFound)
-		return
-	}
-	defer file.Close()
-	ct := hdr.Header.Get("Content-Type")
-	if ct == "" {
-		ct = "application/octet-stream"
-	}
-	_, err = s.media.UploadMedia(r.Context(), uploadOpts(al.ID, a.ID, hdr.Filename, ct, hdr.Size, file))
-	if err != nil {
-		http.Redirect(w, r, "/albums/"+al.ID+"?error="+url.QueryEscape(err.Error()), http.StatusFound)
-		return
-	}
-	http.Redirect(w, r, "/albums/"+al.ID+"?flash="+url.QueryEscape("Uploaded"), http.StatusFound)
+	redirectAlbum(w, r, access.Album.ID, "Uploaded", err)
 }
 
 func (s *Server) handleAlbumDeleteMediaForm(w http.ResponseWriter, r *http.Request) {
-	a, ok := auth.AccountFromContext(r.Context())
+	access, ok := s.pageAlbum(w, r, space.RoleEditor)
 	if !ok {
-		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	al, err := s.media.GetAlbum(r.Context(), chi.URLParam(r, "albumID"))
-	if err != nil {
+	err := s.media.SoftDeleteMedia(r.Context(), access.Album.ID, chi.URLParam(r, "mediaID"))
+	if errors.Is(err, media.ErrNotFound) {
 		http.Error(w, "not found", http.StatusNotFound)
 		return
 	}
-	if _, _, err := s.spaces.RequireMembership(r.Context(), al.SpaceID, a.ID, space.RoleEditor); err != nil {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
+	if err != nil && !errors.Is(err, media.ErrForbiddenEdit) {
+		s.logger.Error("delete media", "err", err)
+		err = errors.New("Could not delete this item.")
 	}
-	_ = s.media.SoftDeleteMedia(r.Context(), chi.URLParam(r, "mediaID"))
-	http.Redirect(w, r, "/albums/"+al.ID+"?flash="+url.QueryEscape("Deleted"), http.StatusFound)
+	redirectAlbum(w, r, access.Album.ID, "Deleted", err)
 }
 
 func (s *Server) handleAlbumDeleteForm(w http.ResponseWriter, r *http.Request) {
-	a, ok := auth.AccountFromContext(r.Context())
+	access, ok := s.pageAlbum(w, r, space.RoleEditor)
 	if !ok {
-		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	al, err := s.media.GetAlbum(r.Context(), chi.URLParam(r, "albumID"))
-	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+	if err := s.media.DeleteAlbum(r.Context(), access.Album.ID); err != nil {
+		redirectAlbum(w, r, access.Album.ID, "", err)
 		return
 	}
-	sp, _, err := s.spaces.RequireMembership(r.Context(), al.SpaceID, a.ID, space.RoleEditor)
-	if err != nil {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-	if err := s.media.DeleteAlbum(r.Context(), al.ID); err != nil {
-		http.Redirect(w, r, "/albums/"+al.ID+"?error="+url.QueryEscape(err.Error()), http.StatusFound)
-		return
-	}
-	http.Redirect(w, r, "/spaces/"+sp.Slug+"?flash="+url.QueryEscape("Album deleted"), http.StatusFound)
+	http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?flash="+url.QueryEscape("Album deleted"), http.StatusFound)
 }

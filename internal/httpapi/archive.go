@@ -1,14 +1,14 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
-	"net/url"
 	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/rim-buei/kinframe/internal/auth"
 	"github.com/rim-buei/kinframe/internal/jobs"
+	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/space"
 )
 
@@ -34,56 +34,39 @@ func nullIfEmpty(s string) any {
 	return s
 }
 
-func (s *Server) handleArchiveAlbum(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
-	if !ok {
-		return
+type enqueueAlbumJob func(context.Context, media.Album) (jobs.Job, error)
+
+func (s *Server) albumJobAPI(enqueue enqueueAlbumJob) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		access, ok := s.apiAlbum(w, r, space.RoleAdmin)
+		if !ok {
+			return
+		}
+		job, err := enqueue(r.Context(), access.Album)
+		if err != nil {
+			writeArchiveErr(w, err)
+			return
+		}
+		album, err := s.media.GetAlbum(r.Context(), access.Album.ID)
+		if err != nil {
+			s.logger.Error("reload album after enqueue", "job", job.ID, "err", err)
+			// The job was accepted even if its album can no longer be read.
+			writeJSON(w, http.StatusAccepted, map[string]any{"album": nil, "job": jobJSON(job)})
+			return
+		}
+		writeJSON(w, http.StatusAccepted, map[string]any{"album": albumJSON(album), "job": jobJSON(job)})
 	}
-	al, err := s.media.GetAlbum(r.Context(), chi.URLParam(r, "albumID"))
-	if err != nil {
-		writeMediaErr(w, err)
-		return
-	}
-	if _, m, err := s.spaces.RequireMembership(r.Context(), al.SpaceID, a.ID, space.RoleAdmin); err != nil {
-		writeMediaErr(w, err)
-		return
-	} else if !m.Role.CanArchive() {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden"})
-		return
-	}
-	job, err := s.jobs.EnqueueArchive(r.Context(), al)
-	if err != nil {
-		writeArchiveErr(w, err)
-		return
-	}
-	al2, _ := s.media.GetAlbum(r.Context(), al.ID)
-	writeJSON(w, http.StatusAccepted, map[string]any{"album": albumJSON(al2), "job": jobJSON(job)})
 }
 
-func (s *Server) handleRestoreAlbum(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
-	if !ok {
-		return
+func (s *Server) albumJobForm(enqueue enqueueAlbumJob, flash string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		access, ok := s.pageAlbum(w, r, space.RoleAdmin)
+		if !ok {
+			return
+		}
+		_, err := enqueue(r.Context(), access.Album)
+		redirectAlbum(w, r, access.Album.ID, flash, err)
 	}
-	al, err := s.media.GetAlbum(r.Context(), chi.URLParam(r, "albumID"))
-	if err != nil {
-		writeMediaErr(w, err)
-		return
-	}
-	if _, m, err := s.spaces.RequireMembership(r.Context(), al.SpaceID, a.ID, space.RoleAdmin); err != nil {
-		writeMediaErr(w, err)
-		return
-	} else if !m.Role.CanArchive() {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden"})
-		return
-	}
-	job, err := s.jobs.EnqueueRestore(r.Context(), al)
-	if err != nil {
-		writeArchiveErr(w, err)
-		return
-	}
-	al2, _ := s.media.GetAlbum(r.Context(), al.ID)
-	writeJSON(w, http.StatusAccepted, map[string]any{"album": albumJSON(al2), "job": jobJSON(job)})
 }
 
 func (s *Server) handleGetJob(w http.ResponseWriter, r *http.Request) {
@@ -109,48 +92,4 @@ func writeArchiveErr(w http.ResponseWriter, err error) {
 		return
 	}
 	writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
-}
-
-func (s *Server) handleAlbumArchiveForm(w http.ResponseWriter, r *http.Request) {
-	a, ok := auth.AccountFromContext(r.Context())
-	if !ok {
-		http.Redirect(w, r, "/login", http.StatusFound)
-		return
-	}
-	al, err := s.media.GetAlbum(r.Context(), chi.URLParam(r, "albumID"))
-	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
-		return
-	}
-	if _, m, err := s.spaces.RequireMembership(r.Context(), al.SpaceID, a.ID, space.RoleAdmin); err != nil || !m.Role.CanArchive() {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-	if _, err := s.jobs.EnqueueArchive(r.Context(), al); err != nil {
-		http.Redirect(w, r, "/albums/"+al.ID+"?error="+url.QueryEscape(err.Error()), http.StatusFound)
-		return
-	}
-	http.Redirect(w, r, "/albums/"+al.ID+"?flash="+url.QueryEscape("Archive queued"), http.StatusFound)
-}
-
-func (s *Server) handleAlbumRestoreForm(w http.ResponseWriter, r *http.Request) {
-	a, ok := auth.AccountFromContext(r.Context())
-	if !ok {
-		http.Redirect(w, r, "/login", http.StatusFound)
-		return
-	}
-	al, err := s.media.GetAlbum(r.Context(), chi.URLParam(r, "albumID"))
-	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
-		return
-	}
-	if _, m, err := s.spaces.RequireMembership(r.Context(), al.SpaceID, a.ID, space.RoleAdmin); err != nil || !m.Role.CanArchive() {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-	if _, err := s.jobs.EnqueueRestore(r.Context(), al); err != nil {
-		http.Redirect(w, r, "/albums/"+al.ID+"?error="+url.QueryEscape(err.Error()), http.StatusFound)
-		return
-	}
-	http.Redirect(w, r, "/albums/"+al.ID+"?flash="+url.QueryEscape("Restore queued"), http.StatusFound)
 }

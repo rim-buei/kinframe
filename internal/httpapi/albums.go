@@ -115,36 +115,20 @@ func (s *Server) handleCreateAlbum(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetAlbum(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiAlbum(w, r, space.RoleViewer)
 	if !ok {
 		return
 	}
-	al, err := s.media.GetAlbum(r.Context(), chi.URLParam(r, "albumID"))
-	if err != nil {
-		writeMediaErr(w, err)
-		return
-	}
-	if _, _, err := s.spaces.RequireMembership(r.Context(), al.SpaceID, a.ID, space.RoleViewer); err != nil {
-		writeMediaErr(w, err)
-		return
-	}
+	al := access.Album
 	writeJSON(w, http.StatusOK, albumJSON(al))
 }
 
 func (s *Server) handleUpdateAlbum(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiAlbum(w, r, space.RoleEditor)
 	if !ok {
 		return
 	}
-	al, err := s.media.GetAlbum(r.Context(), chi.URLParam(r, "albumID"))
-	if err != nil {
-		writeMediaErr(w, err)
-		return
-	}
-	if _, _, err := s.spaces.RequireMembership(r.Context(), al.SpaceID, a.ID, space.RoleEditor); err != nil {
-		writeMediaErr(w, err)
-		return
-	}
+	al := access.Album
 	var body struct {
 		Title       string `json:"title"`
 		Description string `json:"description"`
@@ -162,19 +146,11 @@ func (s *Server) handleUpdateAlbum(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleDeleteAlbum(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiAlbum(w, r, space.RoleEditor)
 	if !ok {
 		return
 	}
-	al, err := s.media.GetAlbum(r.Context(), chi.URLParam(r, "albumID"))
-	if err != nil {
-		writeMediaErr(w, err)
-		return
-	}
-	if _, _, err := s.spaces.RequireMembership(r.Context(), al.SpaceID, a.ID, space.RoleEditor); err != nil {
-		writeMediaErr(w, err)
-		return
-	}
+	al := access.Album
 	if err := s.media.DeleteAlbum(r.Context(), al.ID); err != nil {
 		writeMediaErr(w, err)
 		return
@@ -183,19 +159,11 @@ func (s *Server) handleDeleteAlbum(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleListMedia(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiAlbum(w, r, space.RoleViewer)
 	if !ok {
 		return
 	}
-	al, err := s.media.GetAlbum(r.Context(), chi.URLParam(r, "albumID"))
-	if err != nil {
-		writeMediaErr(w, err)
-		return
-	}
-	if _, _, err := s.spaces.RequireMembership(r.Context(), al.SpaceID, a.ID, space.RoleViewer); err != nil {
-		writeMediaErr(w, err)
-		return
-	}
+	al := access.Album
 	list, err := s.media.ListMedia(r.Context(), al.ID)
 	if err != nil {
 		s.logger.Error("list media", "err", err)
@@ -210,44 +178,11 @@ func (s *Server) handleListMedia(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUploadMedia(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiAlbum(w, r, space.RoleEditor)
 	if !ok {
 		return
 	}
-	al, err := s.media.GetAlbum(r.Context(), chi.URLParam(r, "albumID"))
-	if err != nil {
-		writeMediaErr(w, err)
-		return
-	}
-	if _, _, err := s.spaces.RequireMembership(r.Context(), al.SpaceID, a.ID, space.RoleEditor); err != nil {
-		writeMediaErr(w, err)
-		return
-	}
-
-	maxMem := s.cfg.MaxUploadBytes + (1 << 20)
-	if err := r.ParseMultipartForm(maxMem); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid multipart form"})
-		return
-	}
-	file, hdr, err := r.FormFile("file")
-	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "file required"})
-		return
-	}
-	defer file.Close()
-
-	ct := hdr.Header.Get("Content-Type")
-	if ct == "" {
-		ct = "application/octet-stream"
-	}
-	item, err := s.media.UploadMedia(r.Context(), media.UploadOptions{
-		AlbumID:     al.ID,
-		UploadedBy:  a.ID,
-		Filename:    hdr.Filename,
-		ContentType: ct,
-		Size:        hdr.Size,
-		Body:        file,
-	})
+	item, err := s.uploadAlbumMedia(r, access)
 	if err != nil {
 		writeMediaErr(w, err)
 		return
@@ -265,15 +200,11 @@ func (s *Server) handleDeleteMedia(w http.ResponseWriter, r *http.Request) {
 		writeMediaErr(w, err)
 		return
 	}
-	if item.DeletedAt != nil {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
 	if _, _, err := s.spaces.RequireMembership(r.Context(), item.SpaceID, a.ID, space.RoleEditor); err != nil {
 		writeMediaErr(w, err)
 		return
 	}
-	if err := s.media.SoftDeleteMedia(r.Context(), item.ID); err != nil {
+	if err := s.media.SoftDeleteMedia(r.Context(), item.AlbumID, item.ID); err != nil {
 		writeMediaErr(w, err)
 		return
 	}
