@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"embed"
+	"fmt"
 	"html/template"
 	"net/http"
 )
@@ -13,6 +14,12 @@ import (
 var pageFiles embed.FS
 
 var pages = template.Must(template.New("pages").Funcs(template.FuncMap{
+	"fileSize": func(n int64) string {
+		if n > 0 && n%(1<<20) == 0 {
+			return fmt.Sprintf("%d MiB", n>>20)
+		}
+		return fmt.Sprintf("%d bytes", n)
+	},
 	"itemNumber":   func(i int) int { return i + 1 },
 	"archiveLabel": archiveStateLabel,
 }).ParseFS(pageFiles, "templates/*.html"))

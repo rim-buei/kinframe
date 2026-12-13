@@ -21,9 +21,10 @@ func TestAlbumControls(t *testing.T) {
 	} {
 		var out strings.Builder
 		err := pages.ExecuteTemplate(&out, "album.html", map[string]any{
-			"Album":   media.Album{ID: "a", ArchiveState: tc.state},
-			"Media":   []media.MediaItem{{ID: "p", Kind: media.KindPhoto}, {ID: "v", Kind: media.KindVideo}},
-			"CanEdit": tc.role.CanEditContent(), "CanArchive": tc.role.CanArchive(),
+			"UploadLimit": int64(100 << 20),
+			"Album":       media.Album{ID: "a", ArchiveState: tc.state},
+			"Media":       []media.MediaItem{{ID: "p", Kind: media.KindPhoto}, {ID: "v", Kind: media.KindVideo}},
+			"CanEdit":     tc.role.CanEditContent(), "CanArchive": tc.role.CanArchive(),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -34,6 +35,8 @@ func TestAlbumControls(t *testing.T) {
 			"/a/media/p/delete":               tc.edit && tc.state == media.ArchiveHot,
 			"/a/delete":                       tc.edit && tc.state == media.ArchiveHot,
 			"/a/upload":                       tc.edit && tc.state == media.ArchiveHot,
+			"multiple required":               tc.edit && tc.state == media.ArchiveHot,
+			"100 MiB each":                    tc.edit && tc.state == media.ArchiveHot,
 			"/a/archive":                      tc.archive,
 			"/a/restore":                      tc.restore,
 		} {
