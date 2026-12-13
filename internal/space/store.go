@@ -294,24 +294,32 @@ ORDER BY m.created_at ASC
 	return out, rows.Err()
 }
 
-// UpdateMemberRole changes a member's role. Cannot change the sole owner via this path.
-func (s *Store) UpdateMemberRole(ctx context.Context, spaceID, targetAccountID string, newRole Role, actor Role) error {
-	if newRole == RoleOwner {
-		return fmt.Errorf("use ownership transfer to assign owner")
+// Only the owner may manage admins. Ownership is never changed here.
+func (s *Store) checkMemberChange(ctx context.Context, spaceID, targetAccountID string, actor Role) error {
+	if !actor.CanManageMembers() {
+		return ErrForbidden
 	}
 	target, err := s.GetMembership(ctx, spaceID, targetAccountID)
 	if err != nil {
 		return err
 	}
-	if target.Role == RoleOwner {
+	if !actor.HigherThan(target.Role) {
 		return ErrForbidden
 	}
-	// Admins cannot modify other admins (only owner can).
-	if actor == RoleAdmin && target.Role.AtLeast(RoleAdmin) {
+	return nil
+}
+
+// UpdateMemberRole changes a non-owner membership.
+func (s *Store) UpdateMemberRole(ctx context.Context, spaceID, targetAccountID string, newRole Role, actor Role) error {
+	newRole, err := ParseInviteRole(string(newRole))
+	if err != nil {
+		return err
+	}
+	if !actor.HigherThan(newRole) {
 		return ErrForbidden
 	}
-	if actor == RoleAdmin && newRole.AtLeast(RoleAdmin) {
-		return ErrForbidden
+	if err := s.checkMemberChange(ctx, spaceID, targetAccountID, actor); err != nil {
+		return err
 	}
 	_, err = s.db.ExecContext(ctx, `
 UPDATE memberships SET role = ? WHERE space_id = ? AND account_id = ?
@@ -321,17 +329,10 @@ UPDATE memberships SET role = ? WHERE space_id = ? AND account_id = ?
 
 // RemoveMember deletes a membership. Cannot remove the owner.
 func (s *Store) RemoveMember(ctx context.Context, spaceID, targetAccountID string, actor Role) error {
-	target, err := s.GetMembership(ctx, spaceID, targetAccountID)
-	if err != nil {
+	if err := s.checkMemberChange(ctx, spaceID, targetAccountID, actor); err != nil {
 		return err
 	}
-	if target.Role == RoleOwner {
-		return ErrForbidden
-	}
-	if actor == RoleAdmin && target.Role.AtLeast(RoleAdmin) {
-		return ErrForbidden
-	}
-	_, err = s.db.ExecContext(ctx, `
+	_, err := s.db.ExecContext(ctx, `
 DELETE FROM memberships WHERE space_id = ? AND account_id = ?
 `, spaceID, targetAccountID)
 	return err
@@ -401,40 +402,35 @@ WHERE id = ? AND space_id = ? AND revoked_at IS NULL
 
 // AcceptInvite joins or upgrades membership using a plaintext token.
 func (s *Store) AcceptInvite(ctx context.Context, token, accountID string) (Space, Membership, error) {
-	token = strings.TrimSpace(token)
-	if token == "" {
-		return Space{}, Membership{}, ErrInvalidInvite
-	}
-	inv, err := s.getInviteByHash(ctx, hashToken(token))
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return Space{}, Membership{}, ErrInvalidInvite
-		}
-		return Space{}, Membership{}, err
-	}
-	if inv.RevokedAt != nil {
-		return Space{}, Membership{}, ErrInviteGone
-	}
-	if inv.ExpiresAt != nil && time.Now().UTC().After(*inv.ExpiresAt) {
-		return Space{}, Membership{}, ErrInviteGone
-	}
-	if inv.MaxUses != nil && inv.UseCount >= *inv.MaxUses {
-		return Space{}, Membership{}, ErrInviteGone
-	}
-
-	sp, err := s.GetSpace(ctx, inv.SpaceID)
+	inv, sp, err := s.LookupInviteByToken(ctx, token)
 	if err != nil {
 		return Space{}, Membership{}, err
 	}
-	if sp.DeletedAt != nil {
-		return Space{}, Membership{}, ErrInviteGone
-	}
-
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Space{}, Membership{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	// Claim a use in the same transaction as the membership change.
+	// The link may have been revoked or exhausted since lookup.
+	res, err := tx.ExecContext(ctx, `
+UPDATE invite_links SET use_count = use_count + 1
+WHERE id = ? AND revoked_at IS NULL
+  AND (expires_at IS NULL OR expires_at > datetime('now'))
+  AND (max_uses IS NULL OR use_count < max_uses)
+  AND EXISTS (SELECT 1 FROM spaces WHERE id = invite_links.space_id AND deleted_at IS NULL)
+`, inv.ID)
+	if err != nil {
+		return Space{}, Membership{}, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return Space{}, Membership{}, err
+	}
+	if n == 0 {
+		return Space{}, Membership{}, ErrInviteGone
+	}
 
 	var existingRole sql.NullString
 	var existingID sql.NullString
@@ -476,12 +472,6 @@ INSERT INTO memberships (id, space_id, account_id, role) VALUES (?, ?, ?, ?)
 		}
 	}
 
-	_, err = tx.ExecContext(ctx, `
-UPDATE invite_links SET use_count = use_count + 1 WHERE id = ?
-`, inv.ID)
-	if err != nil {
-		return Space{}, Membership{}, err
-	}
 	if err := tx.Commit(); err != nil {
 		return Space{}, Membership{}, err
 	}
@@ -500,6 +490,11 @@ func (s *Store) LookupInviteByToken(ctx context.Context, token string) (InviteLi
 	sp, err := s.GetSpace(ctx, inv.SpaceID)
 	if err != nil {
 		return InviteLink{}, Space{}, err
+	}
+	if sp.DeletedAt != nil || inv.RevokedAt != nil ||
+		(inv.ExpiresAt != nil && !time.Now().Before(*inv.ExpiresAt)) ||
+		(inv.MaxUses != nil && inv.UseCount >= *inv.MaxUses) {
+		return InviteLink{}, Space{}, ErrInviteGone
 	}
 	return inv, sp, nil
 }

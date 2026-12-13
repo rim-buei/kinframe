@@ -109,3 +109,77 @@ func TestRevokeAndAuthz(t *testing.T) {
 		t.Fatalf("deleted space: %v", err)
 	}
 }
+
+func TestMemberManagement(t *testing.T) {
+	ctx := t.Context()
+	st, owner, guest := setupStore(t)
+	sw, err := st.CreateSpace(ctx, "Family", owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := sw.Space.ID
+	invite, err := st.CreateInvite(ctx, id, owner, RoleViewer, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = st.AcceptInvite(ctx, invite.Token, guest); err != nil {
+		t.Fatal(err)
+	}
+	for _, actor := range []Role{RoleViewer, RoleEditor, RoleAdmin, RoleOwner} {
+		if err := st.RemoveMember(ctx, id, owner, actor); err != ErrForbidden {
+			t.Errorf("%s removed owner: %v", actor, err)
+		}
+		if err := st.UpdateMemberRole(ctx, id, owner, RoleViewer, actor); err != ErrForbidden {
+			t.Errorf("%s changed owner: %v", actor, err)
+		}
+	}
+	for _, actor := range []Role{RoleViewer, RoleEditor} {
+		if err := st.RemoveMember(ctx, id, guest, actor); err != ErrForbidden {
+			t.Fatal(actor, err)
+		}
+		if err := st.UpdateMemberRole(ctx, id, guest, RoleEditor, actor); err != ErrForbidden {
+			t.Fatal(actor, err)
+		}
+	}
+	if err = st.UpdateMemberRole(ctx, id, guest, RoleEditor, RoleAdmin); err != nil {
+		t.Fatal(err)
+	}
+	if err = st.UpdateMemberRole(ctx, id, guest, RoleAdmin, RoleAdmin); err != ErrForbidden {
+		t.Fatal(err)
+	}
+	if err = st.UpdateMemberRole(ctx, id, guest, RoleAdmin, RoleOwner); err != nil {
+		t.Fatal(err)
+	}
+	if err = st.UpdateMemberRole(ctx, id, guest, RoleViewer, RoleAdmin); err != ErrForbidden {
+		t.Fatal(err)
+	}
+	if err = st.RemoveMember(ctx, id, guest, RoleAdmin); err != ErrForbidden {
+		t.Fatal(err)
+	}
+	if err = st.RemoveMember(ctx, id, guest, RoleOwner); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestInviteUseRollsBackWithMembership(t *testing.T) {
+	st, owner, guest := setupStore(t)
+	ctx := t.Context()
+	sw, err := st.CreateSpace(ctx, "Family", owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := 1
+	inv, err := st.CreateInvite(ctx, sw.Space.ID, owner, RoleViewer, nil, &one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = st.AcceptInvite(ctx, inv.Token, "missing-account"); err == nil {
+		t.Fatal("membership should fail")
+	}
+	if _, _, err = st.AcceptInvite(ctx, inv.Token, guest); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err = st.AcceptInvite(ctx, inv.Token, guest); err != ErrInviteGone {
+		t.Fatal(err)
+	}
+}

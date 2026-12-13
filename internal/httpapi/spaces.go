@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -27,8 +26,6 @@ func writeSpaceErr(w http.ResponseWriter, err error) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 	case errors.Is(err, space.ErrForbidden):
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden"})
-	case errors.Is(err, space.ErrInvalidInvite), errors.Is(err, space.ErrInviteGone):
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 	default:
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 	}
@@ -83,26 +80,16 @@ func (s *Server) handleCreateSpace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleGetSpace(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiSpace(w, r, space.RoleViewer)
 	if !ok {
 		return
 	}
-	sp, m, err := s.spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, space.RoleViewer)
-	if err != nil {
-		writeSpaceErr(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, spaceJSON(space.SpaceWithRole{Space: sp, Role: m.Role}))
+	writeJSON(w, http.StatusOK, spaceJSON(space.SpaceWithRole{Space: access.Space, Role: access.Member.Role}))
 }
 
 func (s *Server) handleUpdateSpace(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiSpace(w, r, space.RoleAdmin)
 	if !ok {
-		return
-	}
-	sp, _, err := s.spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, space.RoleAdmin)
-	if err != nil {
-		writeSpaceErr(w, err)
 		return
 	}
 	var body struct {
@@ -112,26 +99,21 @@ func (s *Server) handleUpdateSpace(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
-	updated, err := s.spaces.UpdateSpaceName(r.Context(), sp.ID, body.Name)
+	updated, err := s.spaces.UpdateSpaceName(r.Context(), access.Space.ID, body.Name)
 	if err != nil {
 		writeSpaceErr(w, err)
 		return
 	}
-	m, _ := s.spaces.GetMembership(r.Context(), updated.ID, a.ID)
-	writeJSON(w, http.StatusOK, spaceJSON(space.SpaceWithRole{Space: updated, Role: m.Role}))
+
+	writeJSON(w, http.StatusOK, spaceJSON(space.SpaceWithRole{Space: updated, Role: access.Member.Role}))
 }
 
 func (s *Server) handleDeleteSpace(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiSpace(w, r, space.RoleOwner)
 	if !ok {
 		return
 	}
-	sp, _, err := s.spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, space.RoleOwner)
-	if err != nil {
-		writeSpaceErr(w, err)
-		return
-	}
-	if err := s.spaces.SoftDeleteSpace(r.Context(), sp.ID); err != nil {
+	if err := s.spaces.SoftDeleteSpace(r.Context(), access.Space.ID); err != nil {
 		writeSpaceErr(w, err)
 		return
 	}
@@ -139,16 +121,11 @@ func (s *Server) handleDeleteSpace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiSpace(w, r, space.RoleViewer)
 	if !ok {
 		return
 	}
-	sp, _, err := s.spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, space.RoleViewer)
-	if err != nil {
-		writeSpaceErr(w, err)
-		return
-	}
-	members, err := s.spaces.ListMembers(r.Context(), sp.ID)
+	members, err := s.spaces.ListMembers(r.Context(), access.Space.ID)
 	if err != nil {
 		s.logger.Error("list members", "err", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
@@ -168,13 +145,8 @@ func (s *Server) handleListMembers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiSpace(w, r, space.RoleAdmin)
 	if !ok {
-		return
-	}
-	sp, actor, err := s.spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, space.RoleAdmin)
-	if err != nil {
-		writeSpaceErr(w, err)
 		return
 	}
 	var body struct {
@@ -184,12 +156,7 @@ func (s *Server) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
-	role, err := space.ParseInviteRole(body.Role)
-	if err != nil {
-		writeSpaceErr(w, err)
-		return
-	}
-	if err := s.spaces.UpdateMemberRole(r.Context(), sp.ID, chi.URLParam(r, "accountID"), role, actor.Role); err != nil {
+	if err := s.spaces.UpdateMemberRole(r.Context(), access.Space.ID, chi.URLParam(r, "accountID"), space.Role(body.Role), access.Member.Role); err != nil {
 		writeSpaceErr(w, err)
 		return
 	}
@@ -197,16 +164,11 @@ func (s *Server) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleRemoveMember(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiSpace(w, r, space.RoleAdmin)
 	if !ok {
 		return
 	}
-	sp, actor, err := s.spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, space.RoleAdmin)
-	if err != nil {
-		writeSpaceErr(w, err)
-		return
-	}
-	if err := s.spaces.RemoveMember(r.Context(), sp.ID, chi.URLParam(r, "accountID"), actor.Role); err != nil {
+	if err := s.spaces.RemoveMember(r.Context(), access.Space.ID, chi.URLParam(r, "accountID"), access.Member.Role); err != nil {
 		writeSpaceErr(w, err)
 		return
 	}
@@ -214,38 +176,16 @@ func (s *Server) handleRemoveMember(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiSpace(w, r, space.RoleAdmin)
 	if !ok {
 		return
 	}
-	sp, _, err := s.spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, space.RoleAdmin)
-	if err != nil {
-		writeSpaceErr(w, err)
-		return
-	}
-	var body struct {
-		Role       string `json:"role"`
-		ExpiresInH *int   `json:"expires_in_hours"`
-		MaxUses    *int   `json:"max_uses"`
-	}
+	var body inviteOptions
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
-	role := space.RoleViewer
-	if body.Role != "" {
-		role, err = space.ParseInviteRole(body.Role)
-		if err != nil {
-			writeSpaceErr(w, err)
-			return
-		}
-	}
-	var exp *time.Time
-	if body.ExpiresInH != nil && *body.ExpiresInH > 0 {
-		t := time.Now().UTC().Add(time.Duration(*body.ExpiresInH) * time.Hour)
-		exp = &t
-	}
-	created, err := s.spaces.CreateInvite(r.Context(), sp.ID, a.ID, role, exp, body.MaxUses)
+	created, err := s.createInvite(r, access, body)
 	if err != nil {
 		writeSpaceErr(w, err)
 		return
@@ -255,7 +195,7 @@ func (s *Server) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 		"role":        created.Invite.DefaultRole,
 		"token":       created.Token,
 		"invite_path": "/invite/" + created.Token,
-		"invite_url":  strings.TrimRight(s.cfg.PublicBaseURL, "/") + "/invite/" + created.Token,
+		"invite_url":  s.inviteURL(created.Token),
 		"use_count":   created.Invite.UseCount,
 		"max_uses":    created.Invite.MaxUses,
 		"expires_at":  formatOptTime(created.Invite.ExpiresAt),
@@ -263,16 +203,11 @@ func (s *Server) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleListInvites(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiSpace(w, r, space.RoleAdmin)
 	if !ok {
 		return
 	}
-	sp, _, err := s.spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, space.RoleAdmin)
-	if err != nil {
-		writeSpaceErr(w, err)
-		return
-	}
-	list, err := s.spaces.ListInvites(r.Context(), sp.ID)
+	list, err := s.spaces.ListInvites(r.Context(), access.Space.ID)
 	if err != nil {
 		s.logger.Error("list invites", "err", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
@@ -294,16 +229,11 @@ func (s *Server) handleListInvites(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleRevokeInvite(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiSpace(w, r, space.RoleAdmin)
 	if !ok {
 		return
 	}
-	sp, _, err := s.spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, space.RoleAdmin)
-	if err != nil {
-		writeSpaceErr(w, err)
-		return
-	}
-	if err := s.spaces.RevokeInvite(r.Context(), sp.ID, chi.URLParam(r, "inviteID")); err != nil {
+	if err := s.spaces.RevokeInvite(r.Context(), access.Space.ID, chi.URLParam(r, "inviteID")); err != nil {
 		writeSpaceErr(w, err)
 		return
 	}

@@ -13,9 +13,9 @@
     <p class="login-lead">Sign in with Google. No passwords.</p>
     {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
     <div class="login-actions">
-      {{if .Google}}<a href="/auth/login/google{{.ReturnQuery}}">Continue with Google</a>{{end}}
+      {{if .Google}}<a href="/auth/login/google{{if .ReturnTo}}?return_to={{.ReturnTo}}{{end}}">Continue with Google</a>{{end}}
       {{if .Dev}}
-        <a href="/auth/login/dev{{.ReturnQuery}}">Dev login (local only)</a>
+        <a href="/auth/login/dev{{if .ReturnTo}}?return_to={{.ReturnTo}}{{end}}">Dev login (local only)</a>
         <a href="/auth/login/dev?as=guest{{if .ReturnTo}}&amp;return_to={{.ReturnTo}}{{end}}">Dev login as guest</a>
       {{end}}
     </div>

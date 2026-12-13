@@ -12,12 +12,11 @@ import (
 )
 
 type loginPageData struct {
-	Google      bool
-	Dev         bool
-	Any         bool
-	Error       string
-	ReturnTo    string
-	ReturnQuery string
+	Google   bool
+	Dev      bool
+	Any      bool
+	Error    string
+	ReturnTo string
 }
 
 func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
@@ -34,11 +33,9 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		Google:   s.oidc != nil && s.oidc.Configured(auth.ProviderGoogle),
 		Dev:      s.oidc != nil && s.oidc.Configured(auth.ProviderDev),
 		Error:    r.URL.Query().Get("error"),
-		ReturnTo: url.QueryEscape(returnTo),
+		ReturnTo: returnTo,
 	}
-	if returnTo != "" {
-		d.ReturnQuery = "?return_to=" + url.QueryEscape(returnTo)
-	}
+
 	d.Any = d.Google || d.Dev
 	s.renderPage(w, "login", d)
 }
@@ -117,7 +114,7 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 
 	stateParam := r.Form.Get("state")
 	cookieState, err := auth.ReadStateCookie(r)
-	if err != nil || stateParam == "" || subtleConstantTimeEq(stateParam, cookieState) == false {
+	if err != nil || stateParam == "" || !subtleConstantTimeEq(stateParam, cookieState) {
 		http.Redirect(w, r, "/login?error="+url.QueryEscape("invalid state"), http.StatusFound)
 		return
 	}
@@ -129,14 +126,11 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 	s.sessions.ClearStateCookie(w)
 
 	code := r.Form.Get("code")
-	ident, err := s.oidc.Exchange(r.Context(), provider, code, r.Form)
+	ident, err := s.oidc.Exchange(r.Context(), st, code)
 	if err != nil {
 		s.logger.Error("oidc exchange", "provider", provider, "err", err)
 		http.Redirect(w, r, "/login?error="+url.QueryEscape("sign-in failed"), http.StatusFound)
 		return
-	}
-	if provider == auth.ProviderDev {
-		ident = auth.DevIdentity(st.DevPersona)
 	}
 
 	account, err := auth.UpsertAccount(r.Context(), s.db, ident)

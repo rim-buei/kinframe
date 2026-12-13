@@ -66,16 +66,11 @@ func writeMediaErr(w http.ResponseWriter, err error) {
 }
 
 func (s *Server) handleListAlbums(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiSpace(w, r, space.RoleViewer)
 	if !ok {
 		return
 	}
-	sp, _, err := s.spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, space.RoleViewer)
-	if err != nil {
-		writeMediaErr(w, err)
-		return
-	}
-	list, err := s.media.ListAlbums(r.Context(), sp.ID)
+	list, err := s.media.ListAlbums(r.Context(), access.Space.ID)
 	if err != nil {
 		s.logger.Error("list albums", "err", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal error"})
@@ -89,13 +84,8 @@ func (s *Server) handleListAlbums(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleCreateAlbum(w http.ResponseWriter, r *http.Request) {
-	a, ok := s.requireAccount(w, r)
+	access, ok := s.apiSpace(w, r, space.RoleEditor)
 	if !ok {
-		return
-	}
-	sp, _, err := s.spaces.RequireMembership(r.Context(), chi.URLParam(r, "spaceID"), a.ID, space.RoleEditor)
-	if err != nil {
-		writeMediaErr(w, err)
 		return
 	}
 	var body struct {
@@ -106,7 +96,7 @@ func (s *Server) handleCreateAlbum(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
 		return
 	}
-	al, err := s.media.CreateAlbum(r.Context(), sp.ID, body.Title, body.Description, a.ID)
+	al, err := s.media.CreateAlbum(r.Context(), access.Space.ID, body.Title, body.Description, access.Account.ID)
 	if err != nil {
 		writeMediaErr(w, err)
 		return

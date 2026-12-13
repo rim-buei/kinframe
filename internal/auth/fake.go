@@ -54,15 +54,15 @@ func (f *FakeOIDC) AuthCodeURL(provider Provider, state string) (string, error) 
 }
 
 // Exchange implements OIDCClient.
-func (f *FakeOIDC) Exchange(ctx context.Context, provider Provider, code string, form url.Values) (Identity, error) {
-	if provider == ProviderDev {
+func (f *FakeOIDC) Exchange(ctx context.Context, state OIDCState, code string) (Identity, error) {
+	if state.Provider == ProviderDev {
 		if code != fakeAuthCode {
 			return Identity{}, fmt.Errorf("invalid fake auth code")
 		}
-		return DevIdentity("dev"), nil
+		return DevIdentity(state.DevPersona), nil
 	}
 	if f.inner != nil {
-		return f.inner.Exchange(ctx, provider, code, form)
+		return f.inner.Exchange(ctx, state, code)
 	}
 	return Identity{}, ErrNotConfigured
 }

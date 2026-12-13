@@ -1,0 +1,129 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"html"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/rim-buei/kinframe/internal/auth"
+	"github.com/rim-buei/kinframe/internal/config"
+	"github.com/rim-buei/kinframe/internal/space"
+)
+
+func TestSpaceAccessAndInvites(t *testing.T) {
+	s := albumServer(t)
+	request := func(method, path, body string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r = r.WithContext(auth.ContextWithAccount(t.Context(), auth.Account{ID: "u"}))
+		w := httptest.NewRecorder()
+		s.http.Handler.ServeHTTP(w, r)
+		return w
+	}
+	for _, role := range []string{"viewer", "editor", "admin", "owner"} {
+		if _, err := s.db.Exec("UPDATE memberships SET role=?", role); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{"/spaces/family", "/api/spaces/s", "/api/spaces/family/members"} {
+			if w := request("GET", path, ""); w.Code != 200 {
+				t.Fatalf("%s %s: %d", role, path, w.Code)
+			}
+		}
+		allowed := role == "owner" || role == "admin"
+		for _, path := range []string{"/spaces/family/invites", "/api/spaces/s/invites"} {
+			w := request("POST", path, "{}")
+			if !allowed {
+				if w.Code != 403 {
+					t.Fatalf("%s %s: %d", role, path, w.Code)
+				}
+				continue
+			}
+			if strings.HasPrefix(path, "/api") {
+				var result struct{ Role, Token string }
+				if w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Role != "viewer" || result.Token == "" {
+					t.Fatal(w.Body.String())
+				}
+			} else if !strings.Contains(w.Header().Get("Location"), "invite_url=") {
+				t.Fatal(w.Header())
+			}
+		}
+	}
+	if w := request("POST", "/spaces/family/invites?role=owner", ""); !strings.Contains(w.Header().Get("Location"), "error=") {
+		t.Fatal(w.Header())
+	}
+	if w := request("POST", "/api/spaces/s/invites", `{"role":"owner"}`); w.Code != 400 {
+		t.Fatal(w.Code)
+	}
+	if w := request("POST", "/spaces/family/invites/missing/revoke", ""); !strings.Contains(w.Header().Get("Location"), "error=") {
+		t.Fatal(w.Header())
+	}
+	invites, err := s.spaces.ListInvites(t.Context(), "s")
+	if err != nil || len(invites) != 4 {
+		t.Fatal(len(invites), err)
+	}
+}
+
+func TestGuestLoginReturnsToInvite(t *testing.T) {
+	base := albumServer(t)
+	cfg := config.Config{DevFakeOIDC: true, PublicBaseURL: "http://family.test", SessionTTL: time.Hour}
+	oidc, err := BuildOIDC(t.Context(), cfg, base.logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealer, err := auth.NewSealer("test-sealer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewServer(cfg, base.db, base.logger, oidc, sealer, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	one := 1
+	inv, err := s.spaces.CreateInvite(t.Context(), "s", "u", space.RoleEditor, nil, &one)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := "/invite/" + inv.Token
+	cookies := map[string]*http.Cookie{}
+	visit := func(method, path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, nil)
+		for _, c := range cookies {
+			r.AddCookie(c)
+		}
+		w := httptest.NewRecorder()
+		s.http.Handler.ServeHTTP(w, r)
+		for _, c := range w.Result().Cookies() {
+			cookies[c.Name] = c
+		}
+		return w
+	}
+	link := func(w *httptest.ResponseRecorder, prefix string) string {
+		t.Helper()
+		match := regexp.MustCompile(`href="(` + regexp.QuoteMeta(prefix) + `[^"]*)"`).FindStringSubmatch(w.Body.String())
+		if len(match) != 2 {
+			t.Fatalf("missing link %s: %s", prefix, w.Body.String())
+		}
+		return html.UnescapeString(match[1])
+	}
+	login := link(visit("GET", path), "/login?")
+	guest := link(visit("GET", login), "/auth/login/dev?as=guest")
+	callback := visit("GET", guest).Header().Get("Location")
+	if w := visit("GET", callback); w.Header().Get("Location") != path {
+		t.Fatal(w.Header())
+	}
+	if w := visit("POST", path+"/accept"); w.Header().Get("Location") != "/spaces/family" {
+		t.Fatal(w.Header())
+	}
+	if w := visit("GET", path); w.Code != 400 {
+		t.Fatal("exhausted link still visible")
+	}
+	var role string
+	err = s.db.QueryRow(`SELECT role FROM memberships JOIN accounts ON accounts.id=account_id WHERE provider_subject='dev-fake-guest' AND space_id='s'`).Scan(&role)
+	if err != nil || role != "editor" {
+		t.Fatal(role, err)
+	}
+}

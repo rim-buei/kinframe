@@ -45,9 +45,9 @@ func (s *Server) apiAlbum(w http.ResponseWriter, r *http.Request, minRole space.
 }
 
 func (s *Server) pageAlbum(w http.ResponseWriter, r *http.Request, minRole space.Role) (albumAccess, bool) {
-	a, ok := auth.AccountFromContext(r.Context())
+	a, ok := pageAccount(w, r)
 	if !ok {
-		http.Redirect(w, r, "/login", http.StatusFound)
+
 		return albumAccess{}, false
 	}
 	access, err := s.loadAlbum(r.Context(), chi.URLParam(r, "albumID"), a, minRole)

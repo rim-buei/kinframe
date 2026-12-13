@@ -11,9 +11,8 @@ import (
 )
 
 func (s *Server) handleSpacesHome(w http.ResponseWriter, r *http.Request) {
-	a, ok := auth.AccountFromContext(r.Context())
+	a, ok := pageAccount(w, r)
 	if !ok {
-		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
 	if r.Method == http.MethodPost {
@@ -44,37 +43,38 @@ func (s *Server) renderSpacesHome(w http.ResponseWriter, a auth.Account, list []
 }
 
 func (s *Server) handleSpacePage(w http.ResponseWriter, r *http.Request) {
-	a, ok := auth.AccountFromContext(r.Context())
+	access, ok := s.pageSpace(w, r, space.RoleViewer)
 	if !ok {
-		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	slug := chi.URLParam(r, "spaceID")
-	sp, m, err := s.spaces.RequireMembership(r.Context(), slug, a.ID, space.RoleViewer)
+	members, err := s.spaces.ListMembers(r.Context(), access.Space.ID)
 	if err != nil {
-		http.Error(w, "not found", http.StatusNotFound)
+		http.Error(w, "Could not load members.", 500)
 		return
 	}
-	members, _ := s.spaces.ListMembers(r.Context(), sp.ID)
-	albums, err := s.media.ListAlbumCards(r.Context(), sp.ID)
+	albums, err := s.media.ListAlbumCards(r.Context(), access.Space.ID)
 	if err != nil {
 		http.Error(w, "Could not load albums.", 500)
 		return
 	}
 	var invites []space.InviteLink
-	canInvite := m.Role.CanCreateInvite()
+	canInvite := access.Member.Role.CanCreateInvite()
 	if canInvite {
-		invites, _ = s.spaces.ListInvites(r.Context(), sp.ID)
+		invites, err = s.spaces.ListInvites(r.Context(), access.Space.ID)
+		if err != nil {
+			http.Error(w, "Could not load invites.", 500)
+			return
+		}
 	}
 	flash := r.URL.Query().Get("flash")
 	newURL := r.URL.Query().Get("invite_url")
 	s.renderPage(w, "space", map[string]any{
-		"DisplayName":  a.DisplayName,
-		"Space":        sp,
-		"Role":         m.Role,
+		"DisplayName":  access.Account.DisplayName,
+		"Space":        access.Space,
+		"Role":         access.Member.Role,
 		"Members":      members,
 		"Albums":       albums,
-		"CanEdit":      m.Role.CanEditContent(),
+		"CanEdit":      access.Member.Role.CanEditContent(),
 		"CanInvite":    canInvite,
 		"Invites":      invites,
 		"NewInviteURL": newURL,
@@ -84,64 +84,42 @@ func (s *Server) handleSpacePage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSpaceCreateAlbumForm(w http.ResponseWriter, r *http.Request) {
-	a, ok := auth.AccountFromContext(r.Context())
+	access, ok := s.pageSpace(w, r, space.RoleEditor)
 	if !ok {
-		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	slug := chi.URLParam(r, "spaceID")
-	sp, _, err := s.spaces.RequireMembership(r.Context(), slug, a.ID, space.RoleEditor)
+	al, err := s.media.CreateAlbum(r.Context(), access.Space.ID, r.FormValue("title"), r.FormValue("description"), access.Account.ID)
 	if err != nil {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-	al, err := s.media.CreateAlbum(r.Context(), sp.ID, r.FormValue("title"), r.FormValue("description"), a.ID)
-	if err != nil {
-		http.Redirect(w, r, "/spaces/"+sp.Slug+"?error="+url.QueryEscape(err.Error()), http.StatusFound)
+		http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?error="+url.QueryEscape(err.Error()), http.StatusFound)
 		return
 	}
 	http.Redirect(w, r, "/albums/"+al.ID, http.StatusFound)
 }
 
 func (s *Server) handleSpaceCreateInviteForm(w http.ResponseWriter, r *http.Request) {
-	a, ok := auth.AccountFromContext(r.Context())
+	access, ok := s.pageSpace(w, r, space.RoleAdmin)
 	if !ok {
-		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	slug := chi.URLParam(r, "spaceID")
-	sp, _, err := s.spaces.RequireMembership(r.Context(), slug, a.ID, space.RoleAdmin)
+	created, err := s.createInvite(r, access, inviteOptions{Role: r.FormValue("role")})
 	if err != nil {
-		http.Error(w, "forbidden", http.StatusForbidden)
+		http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?error="+url.QueryEscape(err.Error()), http.StatusFound)
 		return
 	}
-	role, err := space.ParseInviteRole(r.FormValue("role"))
-	if err != nil {
-		role = space.RoleViewer
-	}
-	created, err := s.spaces.CreateInvite(r.Context(), sp.ID, a.ID, role, nil, nil)
-	if err != nil {
-		http.Redirect(w, r, "/spaces/"+sp.Slug+"?error="+url.QueryEscape(err.Error()), http.StatusFound)
-		return
-	}
-	inviteURL := strings.TrimRight(s.cfg.PublicBaseURL, "/") + "/invite/" + created.Token
-	http.Redirect(w, r, "/spaces/"+sp.Slug+"?flash="+url.QueryEscape("Invite created")+"&invite_url="+url.QueryEscape(inviteURL), http.StatusFound)
+	inviteURL := s.inviteURL(created.Token)
+	http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?flash="+url.QueryEscape("Invite created")+"&invite_url="+url.QueryEscape(inviteURL), http.StatusFound)
 }
 
 func (s *Server) handleSpaceRevokeInviteForm(w http.ResponseWriter, r *http.Request) {
-	a, ok := auth.AccountFromContext(r.Context())
+	access, ok := s.pageSpace(w, r, space.RoleAdmin)
 	if !ok {
-		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	slug := chi.URLParam(r, "spaceID")
-	sp, _, err := s.spaces.RequireMembership(r.Context(), slug, a.ID, space.RoleAdmin)
-	if err != nil {
-		http.Error(w, "forbidden", http.StatusForbidden)
+	if err := s.spaces.RevokeInvite(r.Context(), access.Space.ID, chi.URLParam(r, "inviteID")); err != nil {
+		http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?error="+url.QueryEscape("Could not revoke this invite."), http.StatusFound)
 		return
 	}
-	_ = s.spaces.RevokeInvite(r.Context(), sp.ID, chi.URLParam(r, "inviteID"))
-	http.Redirect(w, r, "/spaces/"+sp.Slug+"?flash="+url.QueryEscape("Invite revoked"), http.StatusFound)
+	http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?flash="+url.QueryEscape("Invite revoked"), http.StatusFound)
 }
 
 func (s *Server) handleInvitePage(w http.ResponseWriter, r *http.Request) {
@@ -157,7 +135,7 @@ func (s *Server) handleInvitePage(w http.ResponseWriter, r *http.Request) {
 		"Role":      inv.DefaultRole,
 		"Token":     token,
 		"LoggedIn":  loggedIn,
-		"ReturnTo":  url.QueryEscape("/invite/" + token),
+		"ReturnTo":  "/invite/" + token,
 		"Error":     r.URL.Query().Get("error"),
 	})
 }

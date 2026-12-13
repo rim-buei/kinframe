@@ -214,25 +214,17 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 // BuildOIDC constructs the OIDC client (real and/or fake) for the app process.
 func BuildOIDC(ctx context.Context, cfg config.Config, logger *slog.Logger) (auth.OIDCClient, error) {
-	var real auth.OIDCClient
-	needDiscovery := cfg.GoogleClientID != ""
-	if needDiscovery {
-		c, err := auth.NewOIDC(ctx, cfg)
-		if err != nil {
-			if !cfg.DevFakeOIDC {
-				return nil, err
-			}
-			logger.Warn("OIDC discovery failed; continuing with DEV_FAKE_OIDC only", "err", err)
-		} else {
-			real = c
+	real, err := auth.NewOIDC(ctx, cfg)
+	if err != nil {
+		if !cfg.DevFakeOIDC {
+			return nil, err
 		}
+		logger.Warn("OIDC discovery failed; continuing with DEV_FAKE_OIDC only", "err", err)
+		real = &auth.RealOIDC{}
 	}
 	if cfg.DevFakeOIDC {
 		logger.Warn("DEV_FAKE_OIDC enabled — local smoke IdP only; disable in production")
 		return auth.NewFakeOIDC(cfg, real), nil
-	}
-	if real == nil {
-		return auth.NewOIDCEmpty(), nil
 	}
 	return real, nil
 }
