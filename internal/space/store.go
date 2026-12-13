@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	database "github.com/rim-buei/kinframe/internal/db"
+	"github.com/rim-buei/kinframe/internal/validation"
 )
 
 // Common store errors.
@@ -81,7 +82,7 @@ func NewStore(db *sql.DB) *Store {
 func (s *Store) CreateSpace(ctx context.Context, name, createdBy string) (SpaceWithRole, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return SpaceWithRole{}, fmt.Errorf("name required")
+		return SpaceWithRole{}, validation.Error("name required")
 	}
 	slug, err := UniqueSlug(name, func(candidate string) (bool, error) {
 		var n int
@@ -178,7 +179,7 @@ LIMIT 1
 func (s *Store) UpdateSpaceName(ctx context.Context, spaceID, name string) (Space, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return Space{}, fmt.Errorf("name required")
+		return Space{}, validation.Error("name required")
 	}
 	res, err := s.db.ExecContext(ctx, `
 UPDATE spaces SET name = ? WHERE id = ? AND deleted_at IS NULL

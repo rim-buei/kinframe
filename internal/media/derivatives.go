@@ -2,7 +2,6 @@ package media
 
 import (
 	"bytes"
-	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -12,6 +11,7 @@ import (
 	"io"
 	"strings"
 
+	"github.com/rim-buei/kinframe/internal/validation"
 	xdraw "golang.org/x/image/draw"
 )
 
@@ -32,7 +32,7 @@ type Derivative struct {
 func BuildImageDerivatives(r io.Reader) (origW, origH int, thumb, preview Derivative, err error) {
 	img, _, err := image.Decode(r)
 	if err != nil {
-		return 0, 0, Derivative{}, Derivative{}, fmt.Errorf("decode image: %w", err)
+		return 0, 0, Derivative{}, Derivative{}, validation.Error("invalid image")
 	}
 	b := img.Bounds()
 	origW, origH = b.Dx(), b.Dy()
@@ -107,6 +107,6 @@ func classifyContentType(ct, filename string) (Kind, error) {
 		strings.HasSuffix(name, ".webm"), strings.HasSuffix(name, ".m4v"):
 		return KindVideo, nil
 	default:
-		return "", fmt.Errorf("unsupported content type %q", ct)
+		return "", validation.Error("unsupported content type")
 	}
 }

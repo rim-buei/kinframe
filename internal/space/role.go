@@ -2,8 +2,9 @@
 package space
 
 import (
-	"fmt"
 	"strings"
+
+	"github.com/rim-buei/kinframe/internal/validation"
 )
 
 // Role is a Space membership role.
@@ -27,7 +28,7 @@ var roleRank = map[Role]int{
 func ParseRole(s string) (Role, error) {
 	r := Role(strings.ToLower(strings.TrimSpace(s)))
 	if _, ok := roleRank[r]; !ok {
-		return "", fmt.Errorf("invalid role %q", s)
+		return "", validation.Error("invalid role")
 	}
 	return r, nil
 }
@@ -39,7 +40,7 @@ func ParseInviteRole(s string) (Role, error) {
 		return "", err
 	}
 	if r == RoleOwner {
-		return "", fmt.Errorf("invite cannot grant owner")
+		return "", validation.Error("invite cannot grant owner")
 	}
 	return r, nil
 }

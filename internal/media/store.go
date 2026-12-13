@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	database "github.com/rim-buei/kinframe/internal/db"
 	"github.com/rim-buei/kinframe/internal/storage"
+	"github.com/rim-buei/kinframe/internal/validation"
 )
 
 // Kind is photo or video.
@@ -98,7 +99,7 @@ func NewStore(db *sql.DB, objects storage.ObjectStore, maxBytes int64) *Store {
 func (s *Store) CreateAlbum(ctx context.Context, spaceID, title, description, createdBy string) (Album, error) {
 	title = strings.TrimSpace(title)
 	if title == "" {
-		return Album{}, fmt.Errorf("title required")
+		return Album{}, validation.Error("title required")
 	}
 	id := uuid.NewString()
 	_, err := s.db.ExecContext(ctx, `
@@ -151,7 +152,7 @@ FROM albums WHERE id = ? AND deleted_at IS NULL
 func (s *Store) UpdateAlbum(ctx context.Context, albumID, title, description string) (Album, error) {
 	title = strings.TrimSpace(title)
 	if title == "" {
-		return Album{}, fmt.Errorf("title required")
+		return Album{}, validation.Error("title required")
 	}
 	res, err := s.db.ExecContext(ctx, `
 UPDATE albums SET title = ?, description = ?, updated_at = datetime('now') WHERE id = ? AND deleted_at IS NULL
@@ -464,7 +465,7 @@ func (s *Store) OpenObject(ctx context.Context, item MediaItem, kind string) (io
 		}
 		return open(ctx, s.objects, item.PreviewKey, "image/jpeg")
 	default:
-		return nil, "", fmt.Errorf("unknown kind %q", kind)
+		return nil, "", validation.Error("unknown media kind")
 	}
 }
 
