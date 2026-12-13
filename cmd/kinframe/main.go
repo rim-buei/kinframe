@@ -15,6 +15,7 @@ import (
 	"github.com/rim-buei/kinframe/internal/db"
 	"github.com/rim-buei/kinframe/internal/httpapi"
 	"github.com/rim-buei/kinframe/internal/jobs"
+	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/storage"
 )
 
@@ -92,11 +93,25 @@ func run() error {
 		}
 		logger.Info("starting app", "addr", cfg.HTTPAddr, "public_base_url", cfg.PublicBaseURL, "storage", backendLabel)
 		return srv.ListenAndServe(ctx)
+	case "backfill-exif":
+		if _, ok := objects.(*storage.FSStore); !ok {
+			return fmt.Errorf("backfill-exif requires filesystem storage")
+		}
+		store := media.NewStore(database, objects, cfg.MaxUploadBytes)
+		updated, failed, err := store.BackfillCaptureTimes(ctx)
+		logger.Info("photo capture time backfill", "updated", updated, "failed", failed)
+		if err != nil {
+			return err
+		}
+		if failed > 0 {
+			return fmt.Errorf("could not read %d originals", failed)
+		}
+		return nil
 	case "worker":
 		w := jobs.NewWorker(cfg, database, logger, objects)
 		logger.Info("starting worker", "storage", backendLabel)
 		return w.Run(ctx)
 	default:
-		return fmt.Errorf("unknown command %q (want app|worker|version)", cmd)
+		return fmt.Errorf("unknown command %q (want app|worker|backfill-exif|version)", cmd)
 	}
 }
