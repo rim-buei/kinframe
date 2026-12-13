@@ -4,6 +4,7 @@
   const boxes = [...document.querySelectorAll(".pick input")];
   const target = form.querySelector("select");
   const move = form.querySelector('[value="move"]');
+  const download = form.querySelector('[value="download"]');
   const remove = form.querySelector('[value="delete"]');
   const count = form.querySelector("output");
 
@@ -13,8 +14,11 @@
     all.indeterminate = selected > 0 && !all.checked;
     count.textContent = selected + " selected";
     if (move) move.disabled = !selected || !target.value;
-    remove.disabled = !selected;
-    form.querySelector("details").open = false;
+    download.disabled = !selected;
+    if (remove) {
+      remove.disabled = !selected;
+      form.querySelector("details").open = false;
+    }
   }
 
   all.parentElement.hidden = false;

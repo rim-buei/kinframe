@@ -70,13 +70,15 @@
     <a href="?sort=oldest#photos" {{if eq .Sort "oldest"}}aria-current="page"{{end}}>Oldest</a>
     <a href="?sort=uploaded#photos" {{if eq .Sort "uploaded"}}aria-current="page"{{end}}>Recently uploaded</a>
   </nav>
-  {{if $editable}}
+  {{if eq .Album.ArchiveState "hot"}}
   <script defer src="/themes/default/static/selection.js"></script>
   <form method="post" id="selection" action="/albums/{{.Album.ID}}/selection">
     <fieldset class="stack">
       <legend>Selected items</legend>
       <label hidden><input type="checkbox" data-all> Select all</label>
       <output aria-live="polite"></output>
+      <button class="ghost" name="action" value="download" formaction="/albums/{{.Album.ID}}/download">Download ZIP</button>
+      {{if $editable}}
       {{if .Targets}}
       <select name="target" aria-label="Destination album">
         <option value="">Choose album…</option>
@@ -88,13 +90,14 @@
         <summary>Delete selected</summary>
         <button class="danger" name="action" value="delete">Confirm deletion</button>
       </details>
+      {{end}}
     </fieldset>
   </form>
   {{end}}
   <div class="media-grid">
     {{range $i, $item := .Media}}
     <figure class="media-item">
-      {{if $editable}}
+      {{if eq $.Album.ArchiveState "hot"}}
       <label class="pick"><input type="checkbox" form="selection" name="media" value="{{.ID}}" aria-label="Select {{.Kind}} {{itemNumber $i}}"></label>
       {{end}}
       {{if eq .Kind "photo"}}

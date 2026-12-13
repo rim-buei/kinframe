@@ -134,9 +134,31 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
 
 Run the test suite without Google or AWS credentials with `go test ./...`.
 
+## Manage an active album
+
+Owners, admins and editors can change the title and description under
+**Edit album**. Choose **Set cover** on a photo to pin it. Choose **Use
+automatic cover** on the pinned photo to switch back. Moving or deleting
+the pinned photo also restores automatic selection.
+
+Use the checkboxes on photos and videos to select items. With JavaScript,
+**Select all** toggles the entire album and the toolbar shows the count.
+
+- **Download ZIP** streams originals in gallery order to any album member,
+  including viewers. Entries use a sequence number and date because upload
+  filenames are not stored. Unknown file types use the `.bin` extension.
+- **Move** transfers the selection to another active album in the same
+  Space. Editors, admins and owners can move items. The destination's
+  file size and item count limits apply. Storage keys remain unchanged.
+- **Delete selected** opens a confirmation step for editors, admins and
+  owners. As with individual deletions, files are retained in storage.
+
+Moves and deletions apply to the entire selection or leave it unchanged.
+Restore archived albums before editing them or downloading originals.
+
 ## Photo dates and ordering
 
-**Newest** and **Oldest** sort by capture time. The album cover is the
+**Newest** and **Oldest** sort by capture time. The automatic cover is the
 newest visible photo. **Recently uploaded** sorts by upload time instead.
 The media list API accepts `?sort=newest` (default), `?sort=oldest` and
 `?sort=uploaded`. The nullable `captured_at` field is separate from `created_at`.
@@ -172,7 +194,7 @@ proxy may impose a shorter timeout. Retries send the whole file again.
 API clients can send an optional UUID in the `Idempotency-Key` header.
 Reuse it for retries of the same bytes by the same account in the same
 album. A successful replay returns the existing media with HTTP 201.
-Reusing a key for different bytes or deleted media returns HTTP 409.
+Reusing a key for different bytes, moved media or deleted media returns HTTP 409.
 Use a fresh key for each intentional copy. The HTML form without JavaScript
 does not send keys, so check the album before resubmitting it.
 
