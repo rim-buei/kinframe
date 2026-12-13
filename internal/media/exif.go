@@ -120,3 +120,12 @@ func exifData(raw []byte) []byte {
 	}
 	return nil
 }
+
+// Keep the original offset for the calendar date shown in the gallery.
+func captureTimestamp(raw []byte) *string {
+	if t := captureTime(raw); t != nil {
+		value := t.Format(time.RFC3339)
+		return &value
+	}
+	return nil
+}

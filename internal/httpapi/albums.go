@@ -38,6 +38,7 @@ func mediaJSON(m media.MediaItem) map[string]any {
 		"height":       m.Height,
 		"checksum":     m.Checksum,
 		"uploaded_by":  m.UploadedBy,
+		"captured_at":  m.CapturedAt,
 		"created_at":   m.CreatedAt.UTC().Format(time.RFC3339),
 		"thumb_url":    "/api/media/" + m.ID + "/file?kind=thumb",
 		"preview_url":  "/api/media/" + m.ID + "/file?kind=preview",

@@ -76,6 +76,7 @@ type MediaItem struct {
 	Checksum    string
 	UploadedBy  string
 	CreatedAt   time.Time
+	CapturedAt  *time.Time
 	DeletedAt   *time.Time
 	ThumbKey    string
 	PreviewKey  string
@@ -203,7 +204,7 @@ WHERE id=? AND archive_state='hot' AND deleted_at IS NULL`, albumID)
 func (s *Store) ListMedia(ctx context.Context, albumID string) ([]MediaItem, error) {
 	rows, err := s.db.QueryContext(ctx, `
 SELECT m.id, m.album_id, m.space_id, m.kind, m.original_key, m.byte_size, m.content_type,
-       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.deleted_at,
+       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.captured_at, m.deleted_at,
        COALESCE(t.object_key, ''), COALESCE(p.object_key, '')
 FROM media m
 LEFT JOIN media_derivatives t ON t.media_id = m.id AND t.kind = 'thumb'
@@ -230,7 +231,7 @@ ORDER BY m.created_at DESC, m.rowid DESC
 func (s *Store) GetMedia(ctx context.Context, mediaID string) (MediaItem, error) {
 	row := s.db.QueryRowContext(ctx, `
 SELECT m.id, m.album_id, m.space_id, m.kind, m.original_key, m.byte_size, m.content_type,
-       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.deleted_at,
+       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.captured_at, m.deleted_at,
        COALESCE(t.object_key, ''), COALESCE(p.object_key, '')
 FROM media m
 LEFT JOIN media_derivatives t ON t.media_id = m.id AND t.kind = 'thumb'
@@ -334,6 +335,7 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 	thumbKey := storage.ThumbKey(album.SpaceID, album.ID, mediaID)
 	previewKey := storage.PreviewKey(album.SpaceID, album.ID, mediaID)
 
+	var capturedAt *string
 	var width, height *int
 	var thumb, preview Derivative
 
@@ -343,6 +345,7 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 		if err != nil {
 			return MediaItem{}, err
 		}
+		capturedAt = captureTimestamp(raw)
 		width, height = &ow, &oh
 		thumb, preview = th, pr
 	case KindVideo:
@@ -400,9 +403,9 @@ WHERE id=? AND archive_state='hot' AND deleted_at IS NULL RETURNING max_items`, 
 			}
 		}
 		_, err = tx.ExecContext(ctx, `
-INSERT INTO media (id, album_id, space_id, kind, original_key, byte_size, content_type, width, height, checksum, uploaded_by, upload_key)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''))
-`, mediaID, album.ID, album.SpaceID, string(kind), origKey, len(raw), opt.ContentType, width, height, checksum, opt.UploadedBy, opt.UploadKey)
+INSERT INTO media (id, album_id, space_id, kind, original_key, byte_size, content_type, width, height, checksum, uploaded_by, upload_key, captured_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?)
+`, mediaID, album.ID, album.SpaceID, string(kind), origKey, len(raw), opt.ContentType, width, height, checksum, opt.UploadedBy, opt.UploadKey, capturedAt)
 		if err != nil {
 			return err
 		}
@@ -556,7 +559,7 @@ func scanMedia(row scannable) (MediaItem, error) {
 
 	err := row.Scan(
 		&m.ID, &m.AlbumID, &m.SpaceID, &kind, &m.OriginalKey, &m.ByteSize, &m.ContentType,
-		&w, &h, &dur, &checksum, &m.UploadedBy, database.Time(&m.CreatedAt), database.OptionalTime(&m.DeletedAt), &m.ThumbKey, &m.PreviewKey,
+		&w, &h, &dur, &checksum, &m.UploadedBy, database.Time(&m.CreatedAt), database.OptionalTime(&m.CapturedAt), database.OptionalTime(&m.DeletedAt), &m.ThumbKey, &m.PreviewKey,
 	)
 	if err != nil {
 		return MediaItem{}, err
