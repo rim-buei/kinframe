@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"testing"
 
 	"github.com/rim-buei/kinframe/internal/storage"
@@ -52,10 +53,12 @@ func TestUploadRetry(t *testing.T) {
 // Interleave requests deterministically after the first lookup and before commit.
 type afterWriteStore struct {
 	storage.ObjectStore
-	after func() error
+	lastKey string
+	after   func() error
 }
 
 func (s *afterWriteStore) Put(ctx context.Context, key string, r io.Reader, ct string) error {
+	s.lastKey = key
 	if err := s.ObjectStore.Put(ctx, key, r, ct); err != nil {
 		return err
 	}
@@ -79,7 +82,7 @@ func TestOverlappingUploadRetry(t *testing.T) {
 		return st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedBy: user, UploadKey: "same", Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(photo)})
 	}
 	var winner MediaItem
-	st.objects = &afterWriteStore{st.objects, func() error {
+	st.objects = &afterWriteStore{ObjectStore: st.objects, after: func() error {
 		var err error
 		winner, err = upload()
 		return err
@@ -90,5 +93,28 @@ func TestOverlappingUploadRetry(t *testing.T) {
 	}
 	if items, err := st.ListMedia(ctx, album.ID); err != nil || len(items) != 1 {
 		t.Fatal(items, err)
+	}
+}
+
+func TestCleanupAfterLostWriteResponse(t *testing.T) {
+	ctx := t.Context()
+	st, sp, user := setupMedia(t)
+	album, err := st.CreateAlbum(ctx, sp, "Trip", "", user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	objects := st.objects
+	failure := errors.New("lost write response")
+	st.objects = &afterWriteStore{ObjectStore: objects, after: func() error { return failure }}
+	_, err = st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedBy: user, Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
+	if !errors.Is(err, failure) {
+		t.Fatal(err)
+	}
+	key := st.objects.(*afterWriteStore).lastKey
+	if key == "" {
+		t.Fatal("no write attempted")
+	}
+	if _, err := objects.Get(ctx, key); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatal("orphan original")
 	}
 }

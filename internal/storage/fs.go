@@ -88,6 +88,7 @@ func (s *FSStore) Put(_ context.Context, key string, body io.Reader, _ string) e
 		return closeErr
 	}
 	if err := os.Rename(tmp, full); err != nil {
+		_ = os.Remove(tmp)
 		return err
 	}
 	return s.writeClass(full, ClassStandard)

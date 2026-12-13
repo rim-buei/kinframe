@@ -371,10 +371,11 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 		return cause
 	}
 	for _, file := range files {
+		// A failed Put can still leave an object if the final acknowledgement was lost.
+		stored = append(stored, file.key)
 		if err := s.objects.Put(ctx, file.key, bytes.NewReader(file.data), file.contentType); err != nil {
 			return MediaItem{}, cleanup(fmt.Errorf("store upload: %w", err))
 		}
-		stored = append(stored, file.key)
 	}
 
 	err = database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
