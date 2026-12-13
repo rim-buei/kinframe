@@ -6,6 +6,7 @@
   const image = viewer.querySelector("img");
   const error = viewer.querySelector("[role=alert]");
   const count = viewer.querySelector("[aria-live]");
+  const download = viewer.querySelector("[data-download]");
   const steps = viewer.querySelectorAll("[data-step]");
   let current = 0;
 
@@ -17,6 +18,10 @@
     image.hidden = false;
     image.alt = count.textContent;
     image.src = links[index].href;
+    if (download) {
+      download.href = links[index].dataset.original;
+      download.download = links[index].dataset.filename;
+    }
     for (const button of steps) {
       const target = index + Number(button.dataset.step);
       button.disabled = target < 0 || target >= links.length;
@@ -41,6 +46,10 @@
   }
   viewer.addEventListener("keydown", event => {
     if (event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      show(event.key === "Home" ? 0 : links.length - 1);
+    }
     if (event.key === "ArrowLeft") show(current - 1);
     if (event.key === "ArrowRight") show(current + 1);
   });

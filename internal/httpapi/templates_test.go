@@ -33,6 +33,8 @@ func TestAlbumControls(t *testing.T) {
 		}
 		for fragment, want := range map[string]bool{
 			"/api/media/p/file?kind=preview":  true,
+			"/api/media/p/file?kind=original": tc.state == media.ArchiveHot,
+			"data-download":                   tc.state == media.ArchiveHot,
 			"/api/media/v/file?kind=original": tc.state == media.ArchiveHot,
 			"/a/media/p/delete":               tc.edit && tc.state == media.ArchiveHot,
 			"/a/delete":                       tc.edit && tc.state == media.ArchiveHot,
