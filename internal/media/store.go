@@ -41,6 +41,7 @@ var (
 	ErrNotFound         = errors.New("not found")
 	ErrForbiddenEdit    = errors.New("album not editable in current archive state")
 	ErrTooLarge         = errors.New("file exceeds upload limit")
+	ErrUploadConflict   = errors.New("upload key already used for different or deleted media")
 	ErrAlbumLimit       = errors.New("album capacity exceeded")
 	ErrOriginalArchived = errors.New("original is archived; use thumb or preview")
 )
@@ -245,6 +246,7 @@ WHERE m.id = ?
 
 // UploadOptions configures a single upload.
 type UploadOptions struct {
+	UploadKey   string
 	AlbumID     string
 	UploadedBy  string
 	Filename    string
@@ -262,6 +264,24 @@ func (s *Store) UploadLimit(album Album) int64 {
 	return limit
 }
 
+// An upload key identifies one selection, not every copy of the same photo.
+func (s *Store) previousUpload(ctx context.Context, opt UploadOptions, checksum string) (MediaItem, error) {
+	var id string
+	err := s.db.QueryRowContext(ctx, `SELECT id FROM media
+WHERE album_id=? AND uploaded_by=? AND upload_key=?`, opt.AlbumID, opt.UploadedBy, opt.UploadKey).Scan(&id)
+	if err != nil {
+		return MediaItem{}, err
+	}
+	item, err := s.GetMedia(ctx, id)
+	if err != nil {
+		return MediaItem{}, err
+	}
+	if item.DeletedAt != nil || item.Checksum != checksum {
+		return MediaItem{}, ErrUploadConflict
+	}
+	return item, nil
+}
+
 // UploadMedia stores original + derivatives and inserts DB rows.
 func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, error) {
 	album, err := s.GetAlbum(ctx, opt.AlbumID)
@@ -275,16 +295,6 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 	if opt.Size > 0 && opt.Size > limit {
 		return MediaItem{}, ErrTooLarge
 	}
-	if album.MaxItems != nil {
-		var n int
-		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM media WHERE album_id = ? AND deleted_at IS NULL`, album.ID).Scan(&n); err != nil {
-			return MediaItem{}, err
-		}
-		if n >= *album.MaxItems {
-			return MediaItem{}, ErrAlbumLimit
-		}
-	}
-
 	kind, err := classifyContentType(opt.ContentType, opt.Filename)
 	if err != nil {
 		return MediaItem{}, err
@@ -301,6 +311,24 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 	sum := sha256.Sum256(raw)
 	checksum := hex.EncodeToString(sum[:])
 
+	full := false
+	if album.MaxItems != nil {
+		var n int
+		if err := s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM media WHERE album_id = ? AND deleted_at IS NULL`, album.ID).Scan(&n); err != nil {
+			return MediaItem{}, err
+		}
+		full = n >= *album.MaxItems
+	}
+	if opt.UploadKey != "" {
+		item, err := s.previousUpload(ctx, opt, checksum)
+		if !errors.Is(err, sql.ErrNoRows) {
+			return item, err
+		}
+	}
+
+	if full {
+		return MediaItem{}, ErrAlbumLimit
+	}
 	mediaID := uuid.NewString()
 	origKey := storage.OriginalKey(album.SpaceID, album.ID, mediaID)
 	thumbKey := storage.ThumbKey(album.SpaceID, album.ID, mediaID)
@@ -371,9 +399,9 @@ WHERE id=? AND archive_state='hot' AND deleted_at IS NULL RETURNING max_items`, 
 			}
 		}
 		_, err = tx.ExecContext(ctx, `
-INSERT INTO media (id, album_id, space_id, kind, original_key, byte_size, content_type, width, height, checksum, uploaded_by)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-`, mediaID, album.ID, album.SpaceID, string(kind), origKey, len(raw), opt.ContentType, width, height, checksum, opt.UploadedBy)
+INSERT INTO media (id, album_id, space_id, kind, original_key, byte_size, content_type, width, height, checksum, uploaded_by, upload_key)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''))
+`, mediaID, album.ID, album.SpaceID, string(kind), origKey, len(raw), opt.ContentType, width, height, checksum, opt.UploadedBy, opt.UploadKey)
 		if err != nil {
 			return err
 		}
@@ -385,7 +413,18 @@ VALUES (?, ?, 'thumb', ?, ?, ?, ?), (?, ?, 'preview', ?, ?, ?, ?)
 		return err
 	})
 	if err != nil {
-		return MediaItem{}, cleanup(err)
+		if cleanupErr := cleanup(nil); cleanupErr != nil {
+			return MediaItem{}, errors.Join(err, cleanupErr)
+		}
+		// Another request may have committed the same key while we wrote
+		// our objects. The unique index serializes competing inserts.
+		if opt.UploadKey != "" {
+			item, lookupErr := s.previousUpload(ctx, opt, checksum)
+			if lookupErr == nil || errors.Is(lookupErr, ErrUploadConflict) {
+				return item, lookupErr
+			}
+		}
+		return MediaItem{}, err
 	}
 	return s.GetMedia(ctx, mediaID)
 }
