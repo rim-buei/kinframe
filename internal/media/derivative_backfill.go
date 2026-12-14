@@ -99,11 +99,11 @@ func (s *Store) replaceDerivatives(ctx context.Context, item MediaItem, raw []by
 	}
 	return database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
 		for _, r := range replacements {
-			result, err := tx.ExecContext(ctx, `UPDATE media_derivatives SET object_key=?,byte_size=?,width=?,height=?
+			result, err := tx.ExecContext(ctx, `UPDATE media_derivatives SET object_key=?,byte_size=?,width=?,height=?,checksum=?
  WHERE media_id=? AND object_key=? AND EXISTS (
  SELECT 1 FROM media m JOIN albums a ON a.id=m.album_id
  WHERE m.id=? AND m.deleted_at IS NULL AND a.deleted_at IS NULL AND a.archive_state='hot')`,
-				key(r.key), len(r.image.JPEG), r.image.Width, r.image.Height, item.ID, r.key, item.ID)
+				key(r.key), len(r.image.JPEG), r.image.Width, r.image.Height, fileDigest(r.image.JPEG), item.ID, r.key, item.ID)
 			if err != nil {
 				return err
 			}

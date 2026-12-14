@@ -123,6 +123,27 @@ class RecoveryTest(unittest.TestCase):
             backup("create", self.snapshot, self.data)
         self.assertFalse((self.snapshot / "kinframe.sha256").exists())
 
+    def test_same_size_derivative_damage(self):
+        self.db.execute("UPDATE media_derivatives SET checksum=? WHERE kind='preview'",
+                        (hashlib.sha256(b"preview").hexdigest(),))
+        self.db.commit()
+        (self.data / "objects/preview").write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "damaged derivatives"):
+            backup("create", self.snapshot, self.data)
+        with self.assertRaisesRegex(ValueError, "damaged derivatives"):
+            transfer(self.data, None, False)
+
+    def test_legacy_snapshot(self):
+        self.db.executescript("ALTER TABLE media_derivatives DROP COLUMN checksum;")
+        backup("create", self.snapshot, self.data)
+        backup("restore", self.snapshot, self.restore)
+        self.assertEqual((self.restore / "objects/preview").read_bytes(), b"preview")
+
+    def test_derivatives_must_stay_available(self):
+        (self.data / "objects/thumb.storage_class").write_text("GLACIER")
+        with self.assertRaisesRegex(ValueError, "Unexpected archive marker"):
+            transfer(self.data, None, False)
+
     def test_missing_preview(self):
         (self.data / "objects/preview").unlink()
         with self.assertRaisesRegex(ValueError, "derivatives"):

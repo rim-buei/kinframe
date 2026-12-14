@@ -37,6 +37,9 @@ def check_database(path, objects, markers, audit=False):
         pending = set()
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='object_cleanup'").fetchone():
             pending = {key for key, in db.execute("SELECT object_key FROM object_cleanup")}
+        # Pre-00011 snapshots only have byte counts for derivatives.
+        columns = {row[1] for row in db.execute("PRAGMA table_info(media_derivatives)")}
+        digest_column = "checksum" if "checksum" in columns else "NULL"
         referenced = set()
         findings = []
 
@@ -59,15 +62,18 @@ def check_database(path, objects, markers, audit=False):
             if not deleted and state in ("hot", "glacier"):
                 check((key in markers) == (state == "glacier"),
                         f"Archive state mismatch for {mid}")
-            rows = db.execute("""
-                SELECT kind, object_key, byte_size FROM media_derivatives
+            rows = db.execute(f"""
+                SELECT kind, object_key, byte_size, {digest_column} FROM media_derivatives
                 WHERE media_id=? AND kind IN ('thumb','preview')
             """, (mid,)).fetchall()
-            for _, k, _ in rows:
+            check(len(rows) == 2, f"Missing derivatives for {mid}")
+            for kind, k, size, checksum in rows:
                 check(k not in referenced, f"Duplicate object reference: {k!r}")
                 referenced.add(k)
-            check(len(rows) == 2 and all(objects.get(k, (None,))[0] == n for _, k, n in rows),
-                    f"Missing or damaged derivatives for {mid}")
+                length, actual = objects.get(k, (None, None))
+                check(length == size and (checksum is None or checksum == actual),
+                      f"Missing or damaged derivatives for {mid} ({kind})")
+                check(k not in markers, f"Unexpected archive marker for {mid} ({kind})")
         check(not pending.intersection(referenced),
                 "Cleanup queue contains a referenced object")
         if audit:

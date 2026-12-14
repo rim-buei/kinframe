@@ -72,7 +72,7 @@ python3 scripts/backup.py verify "$SNAP"
 ```
 
 Verification checks the archive digest, SQLite integrity and foreign keys,
-original sizes and available SHA-256 values, both derivative sizes and
+original and derivative sizes, available SHA-256 values and
 stable archive markers for active originals. File checks include Trash and
 deleted spaces. Trashed originals can have a different storage class because
 album archive jobs skip them. Verification does not decode every file.

@@ -348,8 +348,7 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 	if int64(len(raw)) > limit {
 		return MediaItem{}, ErrTooLarge
 	}
-	sum := sha256.Sum256(raw)
-	checksum := hex.EncodeToString(sum[:])
+	checksum := fileDigest(raw)
 
 	full := false
 	if album.MaxItems != nil {
@@ -453,10 +452,10 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?)
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `
-INSERT INTO media_derivatives (id, media_id, kind, object_key, byte_size, width, height)
-VALUES (?, ?, 'thumb', ?, ?, ?, ?), (?, ?, 'preview', ?, ?, ?, ?)
-`, uuid.NewString(), mediaID, thumbKey, len(thumb.JPEG), thumb.Width, thumb.Height,
-			uuid.NewString(), mediaID, previewKey, len(preview.JPEG), preview.Width, preview.Height)
+INSERT INTO media_derivatives (id, media_id, kind, object_key, byte_size, width, height, checksum)
+VALUES (?, ?, 'thumb', ?, ?, ?, ?, ?), (?, ?, 'preview', ?, ?, ?, ?, ?)
+`, uuid.NewString(), mediaID, thumbKey, len(thumb.JPEG), thumb.Width, thumb.Height, fileDigest(thumb.JPEG),
+			uuid.NewString(), mediaID, previewKey, len(preview.JPEG), preview.Width, preview.Height, fileDigest(preview.JPEG))
 		return err
 	})
 	if err != nil {
@@ -623,4 +622,9 @@ func scanMedia(row scannable) (MediaItem, error) {
 	m.Checksum = checksum.String
 
 	return m, nil
+}
+
+func fileDigest(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
