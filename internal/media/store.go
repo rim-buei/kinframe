@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/google/uuid"
@@ -87,10 +89,11 @@ type MediaItem struct {
 
 // Store persists albums/media and writes objects via ObjectStore.
 type Store struct {
-	db         *sql.DB
-	objects    storage.ObjectStore
-	maxBytes   int64
-	decodeSlot chan struct{}
+	db          *sql.DB
+	objects     storage.ObjectStore
+	maxBytes    int64
+	decodeSlot  chan struct{}
+	uploadSlots chan struct{}
 }
 
 // NewStore wires DB + object store. maxBytes is the instance default (100MiB).
@@ -98,7 +101,7 @@ func NewStore(db *sql.DB, objects storage.ObjectStore, maxBytes int64) *Store {
 	if maxBytes <= 0 {
 		maxBytes = 100 * 1024 * 1024
 	}
-	return &Store{db: db, objects: objects, maxBytes: maxBytes, decodeSlot: make(chan struct{}, 1)}
+	return &Store{db: db, objects: objects, maxBytes: maxBytes, uploadSlots: make(chan struct{}, 2), decodeSlot: make(chan struct{}, 1)}
 }
 
 // CreateAlbum inserts an album in hot state.
@@ -283,6 +286,8 @@ func (s *Store) GetMedia(ctx context.Context, mediaID string) (MediaItem, error)
 
 // UploadOptions configures a single upload.
 type UploadOptions struct {
+	// Staged is an exclusively held chunk file. The caller retains ownership.
+	Staged         *os.File
 	SkipDuplicates bool
 	UploadKey      string
 	AlbumID        string
@@ -350,15 +355,42 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 		return MediaItem{}, err
 	}
 
-	// Buffer original (needed for image decode + checksum + size check).
-	raw, err := io.ReadAll(io.LimitReader(opt.Body, limit+1))
+	select {
+	case s.uploadSlots <- struct{}{}:
+		defer func() { <-s.uploadSlots }()
+	case <-ctx.Done():
+		return MediaItem{}, ctx.Err()
+	}
+	// Stream multipart originals to private scratch space. Completed chunk
+	// files are already seekable and need no second temporary copy.
+	input := opt.Staged
+	hash := sha256.New()
+	var dst io.Writer = hash
+	src := opt.Body
+	if input == nil {
+		input, err = os.CreateTemp("", "kinframe-upload-*")
+		if err != nil {
+			return MediaItem{}, err
+		}
+		defer input.Close()
+		if err = os.Remove(input.Name()); err != nil {
+			return MediaItem{}, err
+		}
+		dst = io.MultiWriter(hash, input)
+	} else {
+		src = io.NewSectionReader(input, 0, limit+1)
+	}
+	size, err := io.Copy(dst, io.LimitReader(src, limit+1))
 	if err != nil {
 		return MediaItem{}, err
 	}
-	if int64(len(raw)) > limit {
+	if size > limit {
 		return MediaItem{}, ErrTooLarge
 	}
-	checksum := fileDigest(raw)
+	if size == 0 {
+		return MediaItem{}, validation.Error("empty upload")
+	}
+	checksum := hex.EncodeToString(hash.Sum(nil))
 
 	full := false
 	if album.MaxItems != nil {
@@ -406,6 +438,12 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 
 	switch kind {
 	case KindPhoto:
+		// The image and EXIF readers use slices. Keep the original file-backed.
+		raw, err := syscall.Mmap(int(input.Fd()), 0, int(size), syscall.PROT_READ, syscall.MAP_PRIVATE)
+		if err != nil {
+			return MediaItem{}, err
+		}
+		defer syscall.Munmap(raw)
 		photo := raw
 		if typ := heifType(raw); typ != "" {
 			opt.ContentType = typ
@@ -427,7 +465,7 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 		thumb, preview = th, pr
 	case KindVideo:
 		thumbKey, previewKey = videoKey(thumbKey), videoKey(previewKey)
-		th, pr, err := s.videoDerivatives(ctx, raw)
+		th, pr, err := s.videoFileDerivatives(ctx, input)
 		if err != nil {
 			return MediaItem{}, err
 		}
@@ -436,9 +474,9 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 
 	files := []struct {
 		key, contentType string
-		data             []byte
+		data             io.Reader
 	}{
-		{origKey, opt.ContentType, raw}, {thumbKey, "image/jpeg", thumb.JPEG}, {previewKey, "image/jpeg", preview.JPEG},
+		{origKey, opt.ContentType, io.NewSectionReader(input, 0, size)}, {thumbKey, "image/jpeg", bytes.NewReader(thumb.JPEG)}, {previewKey, "image/jpeg", bytes.NewReader(preview.JPEG)},
 	}
 	var stored []string
 	cleanup := func(cause error) error {
@@ -454,7 +492,7 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 	for _, file := range files {
 		// A failed Put can still leave an object if the final acknowledgement was lost.
 		stored = append(stored, file.key)
-		if err := s.objects.Put(ctx, file.key, bytes.NewReader(file.data), file.contentType); err != nil {
+		if err := s.objects.Put(ctx, file.key, file.data, file.contentType); err != nil {
 			return MediaItem{}, cleanup(fmt.Errorf("store upload: %w", err))
 		}
 	}
@@ -492,7 +530,7 @@ RETURNING max_items`, album.ID, opt.UploadedBy).Scan(&maxItems)
 		_, err = tx.ExecContext(ctx, `
 INSERT INTO media (id, album_id, space_id, kind, original_key, byte_size, content_type, width, height, checksum, uploaded_by, upload_key, captured_at,camera_details)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?,?)
-`, mediaID, album.ID, album.SpaceID, string(kind), origKey, len(raw), opt.ContentType, width, height, checksum, opt.UploadedBy, opt.UploadKey, capturedAt, details)
+`, mediaID, album.ID, album.SpaceID, string(kind), origKey, size, opt.ContentType, width, height, checksum, opt.UploadedBy, opt.UploadKey, capturedAt, details)
 		if err != nil {
 			return err
 		}

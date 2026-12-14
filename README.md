@@ -321,9 +321,10 @@ expire after one idle hour or an app restart. Limits are four pending
 transfers per account and sixteen per instance. A lost final response may
 require retransmission, with the original upload key preventing duplicates.
 Smaller files and other formats use multipart retries. The configured file
-limit (100 MiB by default) still applies. Final validation and processing
-still buffer the full file in memory. Plan memory and temporary disk before
-increasing the limit.
+limit (100 MiB by default) still applies. Two uploads per app can process
+originals at once. Multipart requests use temporary disk and chunked uploads
+reuse their staging file. Image readers use file-backed mappings. Budget
+memory for decoded pixels and HEIF conversion as well as disk for staging.
 
 For chunked API uploads use a fresh UUID at
 `/api/albums/{id}/media/chunks/{uuid}`. GET returns the next byte offset.

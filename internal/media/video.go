@@ -17,14 +17,8 @@ const videoSuffix = ".frame.jpg"
 func videoKey(key string) string { return strings.TrimSuffix(key, ".jpg") + videoSuffix }
 
 // FFmpeg needs a seekable input for MP4 files with metadata at the end.
-// Give it only an unlinked file descriptor, never a user-supplied path or URL.
+// Give it only a private file descriptor, never a user-supplied path or URL.
 func (s *Store) videoDerivatives(ctx context.Context, raw []byte) (Derivative, Derivative, error) {
-	select {
-	case s.decodeSlot <- struct{}{}:
-		defer func() { <-s.decodeSlot }()
-	case <-ctx.Done():
-		return Derivative{}, Derivative{}, ctx.Err()
-	}
 	input, err := os.CreateTemp("", "kinframe-video-*")
 	if err != nil {
 		return Derivative{}, Derivative{}, err
@@ -36,7 +30,16 @@ func (s *Store) videoDerivatives(ctx context.Context, raw []byte) (Derivative, D
 	if _, err = input.Write(raw); err != nil {
 		return Derivative{}, Derivative{}, err
 	}
-	if _, err = input.Seek(0, 0); err != nil {
+	return s.videoFileDerivatives(ctx, input)
+}
+func (s *Store) videoFileDerivatives(ctx context.Context, input *os.File) (Derivative, Derivative, error) {
+	select {
+	case s.decodeSlot <- struct{}{}:
+		defer func() { <-s.decodeSlot }()
+	case <-ctx.Done():
+		return Derivative{}, Derivative{}, ctx.Err()
+	}
+	if _, err := input.Seek(0, 0); err != nil {
 		return Derivative{}, Derivative{}, err
 	}
 

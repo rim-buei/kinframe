@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"os"
 	"testing"
 
 	"github.com/rim-buei/kinframe/internal/storage"
@@ -172,6 +173,35 @@ func TestSkipDuplicates(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := upload(false); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestStagedUploadUsesWholeFileAndEnforcesLimit(t *testing.T) {
+	st, sp, user := setupMedia(t)
+	a, err := st.CreateAlbum(t.Context(), sp, "Trip", "", user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.CreateTemp(t.TempDir(), "stage")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	data := testutil.JPEG(t)
+	if _, err = f.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	opt := UploadOptions{AlbumID: a.ID, UploadedBy: user, Staged: f, ContentType: "image/jpeg"}
+	st.maxBytes = int64(len(data) - 1)
+	if _, err = st.UploadMedia(t.Context(), opt); err != ErrTooLarge {
+		t.Fatal(err)
+	}
+	st.maxBytes++
+	if _, err = st.UploadMedia(t.Context(), opt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.Stat(); err != nil {
 		t.Fatal(err)
 	}
 }
