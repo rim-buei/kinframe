@@ -180,6 +180,7 @@
   <details class="settings" {{if eq .Album.ArchiveState "glacier"}}open{{end}}>
     <summary>Album storage</summary>
     {{if and .CanArchive (not $pending)}}
+    {{if .S3}}<p class="meta">S3 Glacier applies to originals only. Retrieval can take hours. Storage, requests and early deletion may incur charges.</p>{{end}}
     <div class="archive-bar">
       {{if eq .Album.ArchiveState "hot"}}
       <p class="archive-hint">Archiving keeps photo previews available. Restore originals before downloading them or uploading more.</p>

@@ -13,11 +13,24 @@
   <h1>Storage</h1>
   <p>{{bytes .Total.Total}} in this space, including {{bytes .Trash.Total}} in Trash.</p>
   {{if .Free}}<p class="meta">{{.Free}} available on the shared storage volume.</p>{{end}}
+  {{if .S3}}
+  <h2>S3 storage classes</h2>
+  <table class="table">
+    <tbody>
+      <tr><th>Standard</th><td>{{bytes .Total.Standard}}</td></tr>
+      <tr><th>Glacier Flexible Retrieval</th><td>{{bytes .Total.Flexible}}</td></tr>
+      <tr><th>Glacier Instant Retrieval</th><td>{{bytes .Total.Instant}}</td></tr>
+      <tr><th>Glacier Deep Archive</th><td>{{bytes .Total.Deep}}</td></tr>
+    </tbody>
+  </table>
+  <p class="meta">Last recorded by kinframe. Temporary restores, previous versions and changes outside kinframe are excluded.</p>
+  {{end}}
+  <h2>Albums</h2>
   <table class="table">
     <thead><tr><th>Album</th><th>Originals</th><th>Previews</th><th>Total</th></tr></thead>
     <tbody>
-      {{range .Albums}}<tr><td>{{.Title}}</td>{{template "usage" .}}</tr>{{end}}
-      <tr><td><a href="/spaces/{{.Space.Slug}}/trash">Trash</a></td>{{template "usage" .Trash}}</tr>
+      {{range .Albums}}<tr><td>{{.Title}}{{if .Archived}}<br><small>{{bytes .Archived}} archived</small>{{end}}</td>{{template "usage" .}}</tr>{{end}}
+      <tr><td><a href="/spaces/{{.Space.Slug}}/trash">Trash</a>{{if .Trash.Archived}}<br><small>{{bytes .Trash.Archived}} archived</small>{{end}}</td>{{template "usage" .Trash}}</tr>
     </tbody>
     <tfoot><tr><th>Space total</th>{{template "usage" .Total}}</tr></tfoot>
   </table>

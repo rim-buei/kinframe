@@ -54,6 +54,7 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.renderPage(w, "album", map[string]any{
+		"S3":          s.usesS3,
 		"DisplayName": access.Account.DisplayName,
 		"Album":       al,
 		"UploadLimit": s.library.Media.UploadLimit(al),

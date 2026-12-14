@@ -8,10 +8,20 @@ import (
 )
 
 type albumUsage struct {
-	Title               string
-	Originals, Previews int64
+	Title                   string
+	Originals, Previews     int64
+	Flexible, Instant, Deep int64
 }
 
+func (u albumUsage) Archived() int64 { return u.Flexible + u.Instant + u.Deep }
+func (u albumUsage) Standard() int64 { return u.Total() - u.Archived() }
+func (u *albumUsage) add(v albumUsage) {
+	u.Originals += v.Originals
+	u.Previews += v.Previews
+	u.Flexible += v.Flexible
+	u.Instant += v.Instant
+	u.Deep += v.Deep
+}
 func (u albumUsage) Total() int64 { return u.Originals + u.Previews }
 
 func prettyBytes(n int64) string {
@@ -29,10 +39,18 @@ func (s *Server) handleStorage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	classes, join := "0,0,0", ""
+	if s.usesS3 {
+		classes = `sum(CASE WHEN s.storage_class='GLACIER' THEN m.byte_size ELSE 0 END),
+ sum(CASE WHEN s.storage_class='GLACIER_IR' THEN m.byte_size ELSE 0 END),
+ sum(CASE WHEN s.storage_class='DEEP_ARCHIVE' THEN m.byte_size ELSE 0 END)`
+		join = "LEFT JOIN s3_originals s ON s.object_key=m.object_key"
+	}
 	rows, err := s.db.QueryContext(r.Context(), `
  SELECT a.title,a.deleted_at IS NOT NULL OR m.deleted_at IS NOT NULL AS trashed,
- COALESCE(sum(m.byte_size),0),COALESCE(sum((SELECT sum(byte_size) FROM media_derivatives WHERE media_id=m.id)),0)
+ COALESCE(sum(m.byte_size),0),COALESCE(sum((SELECT sum(byte_size) FROM media_derivatives WHERE media_id=m.id)),0),`+classes+`
  FROM albums a LEFT JOIN media m ON m.album_id=a.id AND m.space_id=a.space_id
+ `+join+`
  WHERE a.space_id=? GROUP BY a.id,trashed ORDER BY a.title,a.id`, access.Space.ID)
 	if err != nil {
 		s.pageError(w, r, err)
@@ -44,15 +62,13 @@ func (s *Server) handleStorage(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var u albumUsage
 		var trashed bool
-		if err := rows.Scan(&u.Title, &trashed, &u.Originals, &u.Previews); err != nil {
+		if err := rows.Scan(&u.Title, &trashed, &u.Originals, &u.Previews, &u.Flexible, &u.Instant, &u.Deep); err != nil {
 			s.pageError(w, r, err)
 			return
 		}
-		total.Originals += u.Originals
-		total.Previews += u.Previews
+		total.add(u)
 		if trashed {
-			trash.Originals += u.Originals
-			trash.Previews += u.Previews
+			trash.add(u)
 		} else {
 			albums = append(albums, u)
 		}
@@ -69,5 +85,5 @@ func (s *Server) handleStorage(w http.ResponseWriter, r *http.Request) {
 			s.logger.Warn("read free disk space", "err", err)
 		}
 	}
-	s.renderPage(w, "storage", map[string]any{"Space": access.Space, "DisplayName": access.Account.DisplayName, "Albums": albums, "Total": total, "Trash": trash, "Free": free})
+	s.renderPage(w, "storage", map[string]any{"Space": access.Space, "DisplayName": access.Account.DisplayName, "Albums": albums, "Total": total, "Trash": trash, "Free": free, "S3": s.usesS3})
 }

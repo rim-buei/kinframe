@@ -26,6 +26,7 @@ import (
 
 // Server is the HTTP app.
 type Server struct {
+	usesS3    bool
 	freeBytes func() (int64, error)
 	chunks    chunkStore
 	cfg       config.Config
@@ -50,6 +51,7 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 		library: library.Service{Spaces: space.NewStore(db), Media: media.NewStore(db, objects, cfg.MaxUploadBytes)},
 		jobs:    jobs.NewQueue(db),
 	}
+	_, s.usesS3 = objects.(*storage.S3Store)
 	if fs, ok := objects.(*storage.FSStore); ok {
 		s.freeBytes = fs.FreeBytes
 	}
