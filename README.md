@@ -98,8 +98,7 @@ assets remain cacheable. JSON metadata requests accept one JSON value up to
 Set positive integers for the session lifetime and upload limit. Invalid
 numbers and unrecognized boolean values stop startup. Compose sets the
 listener, database path and theme directory inside the container. Keep
-`STORAGE_PATH` unset for the default persistent volume. In a native install
-without an explicit backend, setting `S3_BUCKET` selects S3.
+`STORAGE_PATH` unset for the default persistent volume. Only `STORAGE_BACKEND=s3` selects S3, even when bucket credentials are present.
 
 Register this redirect URI with Google:
 

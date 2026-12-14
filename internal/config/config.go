@@ -23,7 +23,7 @@ type Config struct {
 	SessionSecret string
 	SessionTTL    time.Duration
 
-	// Object storage: fs (local) or experimental s3. See STORAGE_BACKEND.
+	// Object storage: fs (local) or optional s3. See STORAGE_BACKEND.
 	StorageBackend string
 	StoragePath    string // filesystem root when backend=fs
 
@@ -33,6 +33,7 @@ type Config struct {
 	S3Bucket            string
 	S3AccessKeyID       string
 	S3SecretAccessKey   string
+	S3SessionToken      string
 	GlacierStorageClass string
 
 	// OIDC — each self-host operator supplies their own client credentials.
@@ -72,13 +73,14 @@ func Load() (Config, error) {
 		ThemesDir:           getenv("THEMES_DIR", "/themes"),
 		SessionSecret:       os.Getenv("SESSION_SECRET"),
 		SessionTTL:          time.Duration(ttlHours) * time.Hour,
-		StorageBackend:      os.Getenv("STORAGE_BACKEND"),
+		StorageBackend:      getenv("STORAGE_BACKEND", "fs"),
 		StoragePath:         getenv("STORAGE_PATH", "./data/objects"),
 		S3Endpoint:          os.Getenv("S3_ENDPOINT"),
 		S3Region:            getenv("S3_REGION", "us-east-1"),
 		S3Bucket:            os.Getenv("S3_BUCKET"),
 		S3AccessKeyID:       os.Getenv("S3_ACCESS_KEY_ID"),
 		S3SecretAccessKey:   os.Getenv("S3_SECRET_ACCESS_KEY"),
+		S3SessionToken:      os.Getenv("S3_SESSION_TOKEN"),
 		GlacierStorageClass: getenv("GLACIER_STORAGE_CLASS", "GLACIER"), // Glacier Flexible Retrieval
 		GoogleClientID:      os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret:  os.Getenv("GOOGLE_CLIENT_SECRET"),

@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
+	"net/url"
 	"strings"
 	"time"
 
@@ -26,11 +28,26 @@ func NewS3Store(ctx context.Context, cfg config.Config) (*S3Store, error) {
 	if cfg.S3Bucket == "" {
 		return nil, fmt.Errorf("S3_BUCKET required")
 	}
+	if (cfg.S3AccessKeyID == "") != (cfg.S3SecretAccessKey == "") || cfg.S3SessionToken != "" && cfg.S3AccessKeyID == "" {
+		return nil, fmt.Errorf("set both S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY for explicit credentials")
+	}
+	if cfg.GlacierStorageClass != "" && !archiveClass(cfg.GlacierStorageClass) {
+		return nil, fmt.Errorf("GLACIER_STORAGE_CLASS must be GLACIER, DEEP_ARCHIVE or GLACIER_IR")
+	}
+	if cfg.MaxUploadBytes > 5<<30 {
+		return nil, fmt.Errorf("S3 backend requires MAX_UPLOAD_BYTES <= 5368709120 for single-copy transitions")
+	}
+	if cfg.S3Endpoint != "" {
+		u, err := url.Parse(cfg.S3Endpoint)
+		if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "localhost" || net.ParseIP(u.Hostname()).IsLoopback()))) {
+			return nil, fmt.Errorf("S3_ENDPOINT must use HTTPS or loopback HTTP and contain no credentials, query or fragment")
+		}
+	}
 	var opts []func(*awsconfig.LoadOptions) error
 	opts = append(opts, awsconfig.WithRegion(cfg.S3Region))
 	if cfg.S3AccessKeyID != "" {
 		opts = append(opts, awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(
-			cfg.S3AccessKeyID, cfg.S3SecretAccessKey, "",
+			cfg.S3AccessKeyID, cfg.S3SecretAccessKey, cfg.S3SessionToken,
 		)))
 	}
 	awsCfg, err := awsconfig.LoadDefaultConfig(ctx, opts...)
@@ -65,7 +82,7 @@ func (s *S3Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 		Key:    aws.String(key),
 	})
 	if err != nil {
-		if isInvalidObjectState(err) {
+		if hasCode(err, "InvalidObjectState") {
 			return nil, ErrObjectArchived
 		}
 		return nil, err
@@ -109,11 +126,15 @@ func (s *S3Store) PresignGet(ctx context.Context, key string, expiry time.Durati
 // TransitionStorageClass copies the object onto itself with a new storage class
 // (used for hot → Glacier Flexible Retrieval and restore completion → Standard).
 func (s *S3Store) TransitionStorageClass(ctx context.Context, key string, storageClass string) error {
-	class := types.StorageClass(strings.ToUpper(storageClass))
+	return s.copyClass(ctx, key, types.StorageClass(strings.ToUpper(storageClass)), nil)
+}
+
+func (s *S3Store) copyClass(ctx context.Context, key string, class types.StorageClass, etag *string) error {
 	_, err := s.client.CopyObject(ctx, &s3.CopyObjectInput{
 		Bucket:            aws.String(s.bucket),
 		Key:               aws.String(key),
-		CopySource:        aws.String(s.bucket + "/" + key),
+		CopySource:        aws.String((&url.URL{Path: s.bucket + "/" + key}).EscapedPath()),
+		CopySourceIfMatch: etag,
 		StorageClass:      class,
 		MetadataDirective: types.MetadataDirectiveCopy,
 	})
@@ -139,12 +160,4 @@ func (s *S3Store) RestoreObject(ctx context.Context, key string, days int, tier 
 		},
 	})
 	return err
-}
-
-func isInvalidObjectState(err error) bool {
-	if err == nil {
-		return false
-	}
-	msg := strings.ToLower(err.Error())
-	return strings.Contains(msg, "invalidobjectstate") || strings.Contains(msg, "restore already in progress")
 }
