@@ -23,11 +23,23 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 	if mode != "uploaded" && mode != "oldest" {
 		mode = "newest"
 	}
-	items, err := s.library.Media.ListMediaSorted(r.Context(), al.ID, mode)
+	number, err := pageNumber(r, "page", 1)
 	if err != nil {
 		s.pageError(w, r, err)
 		return
 	}
+	page, err := s.library.Media.MediaPage(r.Context(), al.ID, mode, number, media.DefaultPageSize)
+	if err != nil {
+		s.pageError(w, r, err)
+		return
+	}
+	if last := max(1, page.Pages); number > last {
+		params := r.URL.Query()
+		params.Set("page", fmt.Sprint(last))
+		http.Redirect(w, r, "/albums/"+al.ID+"?"+params.Encode(), http.StatusFound)
+		return
+	}
+	items := page.Items
 	var targets []media.Album
 	if m.Role.CanEditContent() && al.ArchiveState == media.ArchiveHot && len(items) > 0 {
 		albums, err := s.library.Media.ListAlbums(r.Context(), sp.ID)
@@ -46,6 +58,11 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 		"Album":       al,
 		"UploadLimit": s.library.Media.UploadLimit(al),
 		"Media":       items,
+		"Page":        page,
+		"Prev":        number - 1,
+		"Next":        number + 1,
+		"FirstItem":   (number-1)*page.Size + 1,
+		"LastItem":    (number-1)*page.Size + len(items),
 		"Sort":        mode,
 		"Targets":     targets,
 		"SpaceSlug":   sp.Slug,

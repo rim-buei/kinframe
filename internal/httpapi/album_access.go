@@ -6,6 +6,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -113,6 +114,12 @@ func (s *Server) uploadAlbumMedia(r *http.Request, access library.AlbumAccess) (
 
 func (s *Server) redirectAlbum(w http.ResponseWriter, r *http.Request, id, flash string, err error) {
 	params := url.Values{}
+	if page, err := pageNumber(r, "page", 1); err == nil && page > 1 {
+		params.Set("page", strconv.Itoa(page))
+	}
+	if mode := r.URL.Query().Get("sort"); mode == "oldest" || mode == "uploaded" {
+		params.Set("sort", mode)
+	}
 	if err != nil {
 		params.Set("error", s.errorMessage(r, err))
 	} else {

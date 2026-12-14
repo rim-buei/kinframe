@@ -142,7 +142,8 @@ automatic cover** on the pinned photo to switch back. Moving or deleting
 the pinned photo also restores automatic selection.
 
 Use the checkboxes on photos and videos to select items. With JavaScript,
-**Select all** toggles the entire album and the toolbar shows the count.
+**Select page** toggles only the visible page and the toolbar shows the
+count. Single-page albums use **Select all**.
 On small screens, select items and tap **Actions** to see the available
 operations. Tap **Hide** to keep browsing with the selection intact.
 
@@ -157,6 +158,28 @@ operations. Tap **Hide** to keep browsing with the selection intact.
 
 Moves and deletions apply to the entire selection or leave it unchanged.
 Restore archived albums before editing them or downloading originals.
+
+## Browse large albums
+
+The gallery shows 48 photos and videos per page. Use the links above or
+below the grid or enter a page number and choose **Go**. Changing the sort
+order starts at page 1. The photo viewer and selection controls work within
+the current page. Complete any bulk operation before leaving the page.
+After a move or deletion, an empty last page redirects to the last remaining
+page. Archived galleries use the same navigation.
+
+The media list API now returns a page by default. Clients that previously
+expected all items in one response should request subsequent pages.
+
+```http
+GET /api/albums/{id}/media?sort=newest&page=2&per_page=48
+```
+
+- `page` starts at 1. `per_page` defaults to 48 and accepts 1 through 100.
+- Responses contain `media`, `page`, `per_page`, `total` and `total_pages`.
+  Pages beyond the end have an empty array. An empty album has zero pages.
+- Each response uses one database snapshot. Items can shift between requests
+  when other members add, remove or move media.
 
 ## Photo dates and ordering
 

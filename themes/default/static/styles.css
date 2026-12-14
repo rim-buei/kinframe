@@ -963,3 +963,36 @@ html:has(.viewer[open]) { overflow: hidden; }
   .viewer-bar [data-step] { flex: 1; }
   .viewer [data-download] { padding: 0.75rem 0.35rem; }
 }
+
+/* Keep page navigation usable without scripts or a wide viewport. */
+.pager, .pager form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+}
+.pager {
+  justify-content: center;
+  margin: 0 0 1rem;
+  padding: 0.55rem 0;
+  border-block: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.pager .meta { margin: 0 auto 0 0; }
+.pager a { padding-block: 0.7rem; }
+.pager button, .pager input {
+  min-height: 44px;
+  padding: 0.4rem;
+}
+.pager input {
+  width: 5rem;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-solid);
+}
+@media (max-width: 40rem) {
+  .pager .meta { width: 100%; text-align: center; }
+  .pager form { order: 1; width: 100%; justify-content: center; }
+}
