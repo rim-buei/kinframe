@@ -26,6 +26,7 @@
   <nav class="tabs" aria-label="Space sections">
     <a href="#albums">Albums <span>{{if .Albums}}{{len .Albums}}{{else}}0{{end}}</span></a>
     <a href="#members">Members{{if .Members}} <span>{{len .Members}}</span>{{end}}</a>
+    {{if .CanInvite}}<a href="/spaces/{{.Space.Slug}}/storage">Storage</a>{{end}}
     {{if .CanEdit}}<a href="/spaces/{{.Space.Slug}}/trash">Trash</a>{{end}}
   </nav>
   <section id="albums">

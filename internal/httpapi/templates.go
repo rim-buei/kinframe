@@ -14,6 +14,7 @@ import (
 var pageFiles embed.FS
 
 var pages = template.Must(template.New("pages").Funcs(template.FuncMap{
+	"bytes": prettyBytes,
 	"fileSize": func(n int64) string {
 		if n > 0 && n%(1<<20) == 0 {
 			return fmt.Sprintf("%d MiB", n>>20)

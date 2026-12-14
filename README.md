@@ -3,6 +3,8 @@
 Self-hosted family photo and video sharing with Google sign-in. Create a
 Space, invite family members by link, and organize media into albums.
 
+Owners and admins can open **Storage** in a space to see original and derivative sizes by album, trash usage, and free space on the shared filesystem. Totals cover database references, excluding partial uploads and pending cleanup.
+
 Use filesystem storage for now. It simulates archive and restore locally while
 keeping thumbnails and photo previews available. The experimental S3 adapter
 targets Glacier Flexible Retrieval. The worker does not wait for asynchronous

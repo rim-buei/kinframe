@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -175,4 +176,13 @@ func (s *FSStore) StorageClassOf(key string) (string, error) {
 		return "", err
 	}
 	return s.readClass(full)
+}
+
+// FreeBytes returns space available to the app on the object volume.
+func (s *FSStore) FreeBytes() (int64, error) {
+	var info syscall.Statfs_t
+	if err := syscall.Statfs(s.root, &info); err != nil {
+		return 0, err
+	}
+	return int64(info.Bavail) * int64(info.Bsize), nil
 }

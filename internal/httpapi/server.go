@@ -26,16 +26,17 @@ import (
 
 // Server is the HTTP app.
 type Server struct {
-	chunks   chunkStore
-	cfg      config.Config
-	db       *sql.DB
-	logger   *slog.Logger
-	http     *http.Server
-	sealer   *auth.Sealer
-	sessions *auth.SessionManager
-	oidc     auth.OIDCClient
-	library  library.Service
-	jobs     *jobs.Queue
+	freeBytes func() (int64, error)
+	chunks    chunkStore
+	cfg       config.Config
+	db        *sql.DB
+	logger    *slog.Logger
+	http      *http.Server
+	sealer    *auth.Sealer
+	sessions  *auth.SessionManager
+	oidc      auth.OIDCClient
+	library   library.Service
+	jobs      *jobs.Queue
 }
 
 // NewServer builds a chi router with health, auth, spaces, albums, and media routes.
@@ -48,6 +49,9 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 		sealer:  sealer,
 		library: library.Service{Spaces: space.NewStore(db), Media: media.NewStore(db, objects, cfg.MaxUploadBytes)},
 		jobs:    jobs.NewQueue(db),
+	}
+	if fs, ok := objects.(*storage.FSStore); ok {
+		s.freeBytes = fs.FreeBytes
 	}
 	if sealer != nil {
 		s.sessions = auth.NewSessionManager(db, sealer, cfg.SessionTTL, cfg.CookieSecure())
@@ -73,6 +77,7 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 	r.Post("/spaces/{spaceID}/restore", s.handleSpaceRestore)
 	r.Post("/spaces/{spaceID}/purge", s.handleSpacePurge)
 	r.Get("/spaces/{spaceID}", s.handleSpacePage)
+	r.Get("/spaces/{spaceID}/storage", s.handleStorage)
 	r.Get("/spaces/{spaceID}/trash", s.handleTrash)
 	r.Post("/spaces/{spaceID}/trash/albums/{albumID}/purge", s.handleTrashPurge)
 	r.Post("/spaces/{spaceID}/trash/media/purge", s.handleTrashPurge)
