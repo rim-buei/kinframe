@@ -108,7 +108,7 @@
       {{if eq .Kind "photo"}}
       <a data-photo data-details="{{with .CapturedAt}}Taken {{.Format "Jan 2, 2006 15:04:05 -07:00"}}{{else}}Uploaded {{.CreatedAt.Format "Jan 2, 2006"}}{{end}}{{if and .Width .Height}} · {{.Width}} × {{.Height}}{{end}} · {{fileSize .ByteSize}}{{if .CameraDetails}} · {{.CameraDetails}}{{end}}" {{if eq $.Album.ArchiveState "hot"}}data-original="/api/media/{{.ID}}/file?kind=original" data-filename="kinframe-{{.ID}}"{{end}} href="/api/media/{{.ID}}/file?kind=preview"><img loading="lazy" src="/api/media/{{.ID}}/file?kind=thumb" alt="View photo {{itemNumber $i}}"></a>
       {{else if eq $.Album.ArchiveState "hot"}}
-      <a class="video-tile" data-video data-poster="/api/media/{{.ID}}/file?kind=preview" data-filename="kinframe-{{.ID}}" href="/api/media/{{.ID}}/file?kind=original">
+      <a class="video-tile" data-video data-compatible="/api/media/{{.ID}}/compatible" data-poster="/api/media/{{.ID}}/file?kind=preview" data-filename="kinframe-{{.ID}}" href="/api/media/{{.ID}}/file?kind=original">
         <img loading="lazy" src="/api/media/{{.ID}}/file?kind=thumb" alt="Play video {{itemNumber $i}}">
         <span aria-hidden="true">▶ Video</span>
       </a>
@@ -159,6 +159,7 @@
     <p role="alert" hidden>Could not load this preview.</p>
     <div class="viewer-bar">
       <button type="button" data-step="-1">← Previous</button>
+      <button type="button" data-convert hidden>Play at 480p</button>
       <button type="button" data-zoom aria-label="Zoom photo">1×</button>
       <button type="button" data-info aria-expanded="false" aria-controls="photo-info">Info</button>
       <button type="button" data-step="1">Next →</button>

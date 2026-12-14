@@ -231,3 +231,42 @@ func (s *Server) handleMediaFile(w http.ResponseWriter, r *http.Request) {
 	}
 	_, _ = io.Copy(w, rc)
 }
+
+func (s *Server) handleCompatibleVideo(w http.ResponseWriter, r *http.Request) {
+	a, ok := s.requireAccount(w, r)
+	if !ok {
+		return
+	}
+	item, err := s.library.MediaItem(r.Context(), chi.URLParam(r, "mediaID"), a.ID, space.RoleViewer)
+	if err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	data, err := s.library.Media.CompatibleVideo(r.Context(), item)
+	if err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	// Conversion may take long enough for access or archive state to change.
+	current, err := s.library.MediaItem(r.Context(), item.ID, a.ID, space.RoleViewer)
+	if err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	if current.DeletedAt != nil {
+		s.apiError(w, r, media.ErrNotFound)
+		return
+	}
+	al, err := s.library.Media.GetAlbum(r.Context(), current.AlbumID)
+	if err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	if al.ArchiveState != media.ArchiveHot {
+		s.apiError(w, r, media.ErrOriginalArchived)
+		return
+	}
+	w.Header().Set("Content-Type", "video/mp4")
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	_, _ = w.Write(data)
+}

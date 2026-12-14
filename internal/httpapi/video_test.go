@@ -36,8 +36,15 @@ func TestVideoRangesAndArchive(t *testing.T) {
 	if w := albumRequest(s, "GET", "/albums/b", "u"); !strings.Contains(w.Body.String(), "data-video") {
 		t.Fatal("missing player link")
 	}
+	compatible := "/api/media/" + item.ID + "/compatible"
+	if w := albumRequest(s, "POST", compatible, "u"); w.Code != 200 || w.Header().Get("Content-Type") != "video/mp4" || !bytes.Contains(w.Body.Bytes(), []byte("avc1")) {
+		t.Fatal(w.Code, w.Body.Len())
+	}
 	if _, err := s.db.Exec("UPDATE albums SET archive_state='glacier'"); err != nil {
 		t.Fatal(err)
+	}
+	if w := albumRequest(s, "POST", compatible, "u"); w.Code != 409 {
+		t.Fatal(w.Code)
 	}
 	if w := request(); w.Code != 409 {
 		t.Fatal(w.Code)

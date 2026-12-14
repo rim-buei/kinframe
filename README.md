@@ -96,7 +96,7 @@ Routes: `/login`, auth callbacks, `/`, `/spaces/{slug}`, `/albums/{id}`, `/invit
 Use Go 1.27.x for development. The module supports Go 1.26.0 and later.
 The Docker builder uses Go 1.27.x with automatic toolchain switching disabled.
 For native video uploads, install FFmpeg with the `fd` input protocol and
-MJPEG encoder on the app host. Check with `ffmpeg -protocols` and
+MJPEG encoder on the app host. For 480p playback, include libx264 and AAC. Check with `ffmpeg -protocols` and
 `ffmpeg -encoders`. The Docker runtime includes FFmpeg.
 
 From the repository root, run this block in **both terminals**. The app and
@@ -165,8 +165,11 @@ decoder. Conversion has a 30-second timeout.
 Select a video to play the original inline with native playback controls.
 Use the viewer buttons to move between photos and videos across pages.
 The filesystem backend supports byte ranges for seeking. Codec support depends
-on the browser. Use **Download** if playback fails. Kinframe does not transcode
-the original. A video-only album uses its newest video as its cover.
+on the browser. If the browser cannot play the original, choose
+**Play at 480p** to convert it on demand to H.264/AAC MP4, or download it.
+The browser receives a temporary copy after conversion finishes. The server
+limits conversion to 90 seconds, 64 MiB of output and one media processing
+slot. Long videos may need to be downloaded. Original bytes are unchanged. A video-only album uses its newest video as its cover.
 
 Uploads use FFmpeg to extract the first video frame as a thumbnail and still
 preview. This requires temporary disk space for one original. Extraction has

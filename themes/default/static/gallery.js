@@ -44,7 +44,16 @@
     link.href = href;
   }
 
+  const convert = viewer.querySelector("[data-convert]");
+  let conversion, objectURL;
+
   function stopVideo() {
+    conversion?.abort();
+    conversion = null;
+    if (objectURL) URL.revokeObjectURL(objectURL);
+    objectURL = null;
+    convert.disabled = false;
+    convert.textContent = "Play at 480p";
     if (!video.hasAttribute("src")) return;
     video.pause();
     video.removeAttribute("src");
@@ -66,6 +75,7 @@
     panel.textContent = link.dataset.details || "";
     transform(1);
     video.hidden = !movie;
+    convert.hidden = !movie;
     if (movie) {
       video.poster = link.dataset.poster;
       video.src = link.href;
@@ -96,10 +106,40 @@
     });
   });
   viewer.addEventListener("close", stopVideo);
+  convert.onclick = async () => {
+    const controller = new AbortController();
+    conversion = controller;
+    convert.disabled = true;
+    convert.textContent = "Converting…";
+    video.pause();
+    error.hidden = true;
+    try {
+      const res = await fetch(links[current].dataset.compatible, {
+        method: "POST", signal: controller.signal
+      });
+      if (!res.ok) throw new Error((await res.json()).error);
+      const blob = await res.blob();
+      if (controller.signal.aborted) return;
+      objectURL = URL.createObjectURL(blob);
+      video.src = objectURL;
+      error.hidden = true;
+      video.hidden = false;
+      convert.hidden = true;
+      video.play().catch(() => {});
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      video.hidden = true;
+      error.hidden = false;
+      error.textContent = err.message || "Could not convert video.";
+      convert.disabled = false;
+      convert.textContent = "Retry 480p";
+    }
+  };
   video.addEventListener("error", () => {
     if (video.hidden || !video.hasAttribute("src")) return;
     video.hidden = true;
-    error.textContent = "Cannot play this video. Try downloading the original.";
+    error.textContent = objectURL ? "Cannot play this copy. Download the original."
+      : "Cannot play the original. Try 480p or download the video.";
     error.hidden = false;
   });
   image.addEventListener("error", () => {

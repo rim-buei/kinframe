@@ -135,6 +135,7 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 		r.Post("/albums/{albumID}/restore", s.albumJobAPI(s.jobs.EnqueueRestore))
 		r.Delete("/media/{mediaID}", s.handleDeleteMedia)
 		r.Get("/media/{mediaID}/file", s.handleMediaFile)
+		r.Post("/media/{mediaID}/compatible", s.handleCompatibleVideo)
 		r.Get("/jobs/{jobID}", s.handleGetJob)
 	})
 

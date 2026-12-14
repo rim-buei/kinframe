@@ -11,6 +11,7 @@ import (
 	"github.com/rim-buei/kinframe/internal/validation"
 )
 
+const videoFormats = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpeg,mpegts,flv,ogg,asf"
 const videoSuffix = ".frame.jpg"
 
 func videoKey(key string) string { return strings.TrimSuffix(key, ".jpg") + videoSuffix }
@@ -43,7 +44,7 @@ func (s *Store) videoDerivatives(ctx context.Context, raw []byte) (Derivative, D
 	defer cancel()
 	cmd := exec.CommandContext(timeout, "ffmpeg", "-nostdin", "-loglevel", "error",
 		"-threads", "1", "-filter_threads", "1", "-max_pixels", "33554432",
-		"-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpeg,mpegts,flv,ogg,asf",
+		"-format_whitelist", videoFormats,
 		"-protocol_whitelist", "fd", "-i", "fd:", "-map", "0:V:0", "-frames:v", "1",
 		"-vf", "scale='min(1280,iw)':'min(1280,ih)':force_original_aspect_ratio=decrease",
 		"-c:v", "mjpeg", "-threads", "1", "-f", "image2pipe", "pipe:1")
