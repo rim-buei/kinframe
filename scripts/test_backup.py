@@ -83,6 +83,29 @@ class RecoveryTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Cleanup queue"):
             backup("create", self.snapshot, self.data)
 
+    def test_quarantine_superseded_derivative(self):
+        key = "spaces/s/albums/a/thumbs/m"
+        objects = self.data / "objects"
+        old = objects / (key + ".jpg")
+        old.parent.mkdir(parents=True)
+        old.write_bytes(b"old")
+        current = key + ".upright.jpg"
+        (objects / "thumb").rename(objects / current)
+        self.db.execute("UPDATE media_derivatives SET object_key=? WHERE id='t'", (current,))
+        self.db.commit()
+        with self.assertRaisesRegex(ValueError, "Superseded derivative"):
+            transfer(self.data, None, False)
+        (objects / "unknown").write_bytes(b"keep")
+        with self.assertRaisesRegex(ValueError, "Unreferenced object"):
+            transfer(self.data, None, False, quarantine=True)
+        self.assertTrue(old.exists())
+        self.db.executescript("INSERT INTO object_cleanup(object_key) VALUES ('unknown');")
+        transfer(self.data, None, False, quarantine=True)
+        self.assertEqual((objects / "unknown").read_bytes(), b"keep")
+        self.assertFalse(old.exists())
+        self.assertEqual(next(self.data.glob("quarantine-*/" + key + ".jpg")).read_bytes(), b"old")
+        transfer(self.data, None, False)
+
     def test_read_only_check(self):
         self.db.executescript("INSERT INTO object_cleanup(object_key) VALUES ('queued');")
         objects = self.data / "objects"

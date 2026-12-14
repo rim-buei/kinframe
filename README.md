@@ -408,6 +408,14 @@ queued for cleanup are expected. New and regenerated thumbnails and previews
 have SHA-256 digests starting with migration 00011. For older files without
 stored digests, size checks cannot detect same-size changes.
 
+When the only findings are superseded derivatives, take a backup and keep both
+services stopped. Run `python3 scripts/backup.py quarantine --compose` (or
+`--data-dir ./data`). This moves unreferenced JPEGs with a corresponding
+active .upright.jpg or .frame.jpg derivative to a fresh `quarantine-*` directory
+beside `objects`, preserving relative paths. Other findings block the move.
+Run `check` again. To undo, move files back to matching paths under `objects`
+while stopped, without overwriting files. Snapshots exclude quarantine folders.
+
 ## Backups and database upgrades
 
 Follow the [backup and recovery guide](docs/recovery.md) before upgrading.

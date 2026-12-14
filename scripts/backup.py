@@ -5,7 +5,9 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+import re
 import shutil
+import uuid
 import sqlite3
 import subprocess
 import sys
@@ -25,7 +27,7 @@ def digest(stream):
     return checksum.hexdigest()
 
 
-def check_database(path, objects, markers, audit=False):
+def check_database(path, objects, markers, audit=False, moves=None):
     # SQLite sees a private copy of the database and any uncheckpointed WAL.
     db = sqlite3.connect(path)
     try:
@@ -41,6 +43,7 @@ def check_database(path, objects, markers, audit=False):
         columns = {row[1] for row in db.execute("PRAGMA table_info(media_derivatives)")}
         digest_column = "checksum" if "checksum" in columns else "NULL"
         referenced = set()
+        replaced = set()
         findings = []
 
         def check(ok, message):
@@ -70,6 +73,10 @@ def check_database(path, objects, markers, audit=False):
             for kind, k, size, checksum in rows:
                 check(k not in referenced, f"Duplicate object reference: {k!r}")
                 referenced.add(k)
+                match = re.fullmatch(
+                    r"(spaces/[a-zA-Z0-9_-]+/albums/[a-zA-Z0-9_-]+/(?:thumbs|previews)/[a-zA-Z0-9_-]+)\.(?:upright|frame)\.jpg", k)
+                if match:
+                    replaced.add(match[1] + ".jpg")
                 length, actual = objects.get(k, (None, None))
                 check(length == size and (checksum is None or checksum == actual),
                       f"Missing or damaged derivatives for {mid} ({kind})")
@@ -78,7 +85,13 @@ def check_database(path, objects, markers, audit=False):
                 "Cleanup queue contains a referenced object")
         if audit:
             for key in sorted(objects.keys() - referenced - pending):
-                findings.append(f"Unreferenced object: {key!r}")
+                if key in replaced and key not in markers:
+                    if moves is not None:
+                        moves.append(key)
+                    else:
+                        findings.append(f"Superseded derivative: {key!r}")
+                else:
+                    findings.append(f"Unreferenced object: {key!r}")
             for key in sorted(markers - objects.keys() - pending):
                 findings.append(f"Orphan archive marker: {key!r}")
         if findings:
@@ -89,7 +102,7 @@ def check_database(path, objects, markers, audit=False):
         db.close()
 
 
-def inspect_archive(archive, audit=False):
+def inspect_archive(archive, audit=False, moves=None):
     objects, markers, seen = {}, set(), set()
     with tempfile.TemporaryDirectory() as tmp, tarfile.open(fileobj=archive, mode="r|") as tar:
         for member in tar:
@@ -115,7 +128,7 @@ def inspect_archive(archive, audit=False):
                     else:
                         objects[key] = (member.size, digest(src))
         require({"app.db", "objects"} <= seen, "Incomplete data directory")
-        check_database(Path(tmp) / "app.db", objects, markers, audit)
+        check_database(Path(tmp) / "app.db", objects, markers, audit, moves)
 
 
 # Run the same tar commands on the host or as the non-root Compose app user.
@@ -139,7 +152,23 @@ exec tar -xkf -
 COMPOSE = ["docker", "compose"]
 
 
-def transfer(directory, archive, restore):
+# Input is restricted to the generated key pattern above. A new directory
+# keeps moves reversible without overwriting earlier quarantine runs.
+MOVE = """
+set -eu
+umask 077
+mkdir "$1"
+while IFS= read -r key; do
+    src="objects/$key"
+    test -f "$src" && test ! -L "$src" || exit 1
+    mkdir -p "$1/${key%/*}"
+    mv "$src" "$1/$key"
+done
+"""
+
+
+def transfer(directory, archive, restore, quarantine=False):
+    prefix = ""
     command = RESTORE if restore else CREATE
     if directory is None:
         active = subprocess.check_output(COMPOSE + [
@@ -147,26 +176,33 @@ def transfer(directory, archive, restore):
             "--status", "restarting", "app", "worker"
         ])
         require(not active.strip(), "Stop app and worker first")
-        command = """
+        prefix = """
         set -eu
         case "$STORAGE_BACKEND:$DATABASE_PATH:${STORAGE_PATH%/}" in
           fs:/data/app.db:/data/objects|fs:/data/app.db:./data/objects) ;;
           *) echo 'Expected default filesystem layout' >&2; exit 1 ;;
         esac
         cd /data
-        """ + command
+        """
         args = COMPOSE + ["run", "--rm", "--no-deps", "-T", "--entrypoint", "sh", "app"]
     else:
         if restore:
             directory.mkdir(parents=True, exist_ok=True)
         args = ["sh"]
+    command = prefix + command
     if archive is None:
+        moves = [] if quarantine else None
         # Stream through the verifier, keeping only the SQLite copy on disk.
         with subprocess.Popen(args + ["-c", command], cwd=directory,
                               stdout=subprocess.PIPE) as proc:
-            inspect_archive(proc.stdout, audit=True)
+            inspect_archive(proc.stdout, audit=True, moves=moves)
             proc.stdout.close()
             require(proc.wait() == 0, "Could not read the full data directory")
+        if moves:
+            folder = "quarantine-" + uuid.uuid4().hex
+            print(f"Moving {len(moves)} superseded derivatives to {folder}", flush=True)
+            subprocess.run(args + ["-c", prefix + MOVE, "sh", folder], cwd=directory,
+                           input="".join(key + "\n" for key in moves), text=True, check=True)
         return
     streams = {"stdin": archive} if restore else {"stdout": archive}
     subprocess.run(args + ["-c", command], cwd=directory, check=True, **streams)
@@ -203,19 +239,19 @@ def backup(operation, snapshot, directory):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["create", "verify", "restore", "check"])
+    parser.add_argument("operation", choices=["create", "verify", "restore", "check", "quarantine"])
     parser.add_argument("snapshot", type=Path, nargs="?")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--data-dir", type=Path, help="Stopped native installation or fresh restore directory")
     mode.add_argument("--compose", action="store_true", help="Stopped Docker Compose project")
     args = parser.parse_args()
-    if (args.operation == "check") != (args.snapshot is None):
+    if (args.operation in ("check", "quarantine")) != (args.snapshot is None):
         parser.error("Provide a snapshot only for create, verify or restore")
     if args.operation != "verify" and not (args.compose or args.data_dir):
         parser.error("Choose --compose or --data-dir")
     try:
-        if args.operation == "check":
-            transfer(args.data_dir, None, False)
+        if args.operation in ("check", "quarantine"):
+            transfer(args.data_dir, None, False, quarantine=args.operation == "quarantine")
         else:
             backup(args.operation, args.snapshot, args.data_dir)
     except (OSError, ValueError, sqlite3.Error, tarfile.TarError, subprocess.CalledProcessError) as exc:
