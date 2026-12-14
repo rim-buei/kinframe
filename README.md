@@ -200,9 +200,16 @@ Reusing a key for different bytes, moved media or deleted media returns HTTP 409
 Use a fresh key for each intentional copy. The HTML form without JavaScript
 does not send keys, so check the album before resubmitting it.
 
-## Database upgrades
+## Backups and database upgrades
 
-Back up the SQLite database before upgrading. Stop both processes, start the new
+Follow the [backup and recovery guide](docs/recovery.md) before upgrading.
+For default filesystem storage, `python3 scripts/backup.py` can create,
+verify and restore offline snapshots of SQLite, originals, previews,
+thumbnails and archive markers. Stop both writers before creating a snapshot.
+Store secrets separately and test the restore in an empty destination.
+The procedure does not back up S3 objects.
+
+After verifying the backup, keep both processes stopped, start the new
 app to run migrations, then start the matching worker. Album deletion now marks
 the album and its media as deleted together. Files and job history are retained.
 Older builds do not filter deleted albums. Restore the pre-upgrade backup if
@@ -238,7 +245,7 @@ manual dispatch. It checks module integrity, runs `go vet ./...` and runs
 `go test -race ./...` on Go 1.26.x and 1.27.x with `GOTOOLCHAIN=local`.
 Go 1.27.x also checks formatting and `go mod tidy -diff`. A separate job
 builds the Docker image and runs its `version` command without network access.
-CI does not publish images or deploy the application.
+CI also tests offline recovery with temporary data. It does not publish images or deploy the application.
 
 ## Contributing
 
