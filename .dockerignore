@@ -15,3 +15,8 @@ README.md
 .aws
 .codex
 .agents
+
+# Local recovery snapshots
+/backups/
+kinframe.tar
+kinframe.sha256

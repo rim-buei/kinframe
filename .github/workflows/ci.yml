@@ -51,5 +51,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Test filesystem backup and recovery
+        run: python3 -B scripts/test_backup.py
       - run: docker build -t kinframe:ci .
       - run: docker run --rm --network none kinframe:ci version

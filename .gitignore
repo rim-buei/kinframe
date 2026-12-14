@@ -32,3 +32,8 @@ vendor/
 
 # Docker
 .docker/
+
+# Local recovery snapshots
+/backups/
+kinframe.tar
+kinframe.sha256

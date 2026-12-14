@@ -1,0 +1,97 @@
+import hashlib
+from pathlib import Path
+import sqlite3
+import subprocess
+import tempfile
+import unittest
+
+from backup import backup
+
+
+class RecoveryTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.data = self.root / "data"
+        self.snapshot = self.root / "backup"
+        self.restore = self.root / "restore"
+        objects = self.data / "objects"
+        objects.mkdir(parents=True)
+        self.db = sqlite3.connect(self.data / "app.db")
+        self.addCleanup(self.db.close)
+        migrations = Path(__file__).resolve().parents[1] / "migrations"
+        for schema in sorted(migrations.glob("*.sql")):
+            self.db.executescript(schema.read_text().split("-- +goose Down")[0])
+        self.db.execute("PRAGMA journal_mode=WAL")
+        self.db.executescript("""
+            INSERT INTO accounts(id,provider,provider_subject,email) VALUES ('u','google','u','test@example.org');
+            INSERT INTO spaces(id,name,slug,created_by_account_id) VALUES ('s','Space','space','u');
+            INSERT INTO albums(id,space_id,title,archive_state,created_by) VALUES ('a','s','Album','glacier','u');
+        """)
+        self.db.execute("""
+            INSERT INTO media(id,album_id,space_id,kind,original_key,byte_size,content_type,uploaded_by,checksum)
+            VALUES ('m','a','s','photo','original',8,'image/jpeg','u',?)
+        """, (hashlib.sha256(b"original").hexdigest(),))
+        self.db.execute("""
+            INSERT INTO media_derivatives(id,media_id,kind,object_key,byte_size,width,height)
+            VALUES ('t','m','thumb','thumb',5,1,1),('p','m','preview','preview',7,1,1)
+        """)
+        self.db.commit()
+        for name in ("original", "thumb", "preview"):
+            (objects / name).write_text(name)
+        (objects / "original.storage_class").write_text("GLACIER\n")
+        (self.data / ".env").write_text("private")
+
+    def test_restore_with_uncheckpointed_wal(self):
+        self.assertGreater((self.data / "app.db-wal").stat().st_size, 0)
+        backup("create", self.snapshot, self.data)
+        backup("verify", self.snapshot, None)
+        backup("restore", self.snapshot, self.restore)
+        self.assertFalse((self.restore / ".env").exists())
+        db = sqlite3.connect(self.restore / "app.db")
+        self.addCleanup(db.close)
+        self.assertEqual(db.execute("SELECT id FROM media").fetchall(), [("m",)])
+        for path in (self.data / "objects").iterdir():
+            self.assertEqual(path.read_bytes(), (self.restore / "objects" / path.name).read_bytes())
+
+    def test_no_overwrite(self):
+        backup("create", self.snapshot, self.data)
+        with self.assertRaises(FileExistsError):
+            backup("create", self.snapshot, self.data)
+        self.restore.mkdir()
+        (self.restore / ".keep").touch()
+        with self.assertRaises(subprocess.CalledProcessError):
+            backup("restore", self.snapshot, self.restore)
+        self.assertFalse((self.restore / "app.db").exists())
+
+    def test_corruption_stops_before_restore(self):
+        backup("create", self.snapshot, self.data)
+        with (self.snapshot / "kinframe.tar").open("ab") as f:
+            f.write(b"bad")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            backup("restore", self.snapshot, self.restore)
+        self.assertFalse(self.restore.exists())
+
+    def test_missing_archive_marker(self):
+        (self.data / "objects/original.storage_class").unlink()
+        with self.assertRaisesRegex(ValueError, "Archive state"):
+            backup("create", self.snapshot, self.data)
+        self.assertFalse((self.snapshot / "kinframe.sha256").exists())
+
+    def test_missing_preview(self):
+        (self.data / "objects/preview").unlink()
+        with self.assertRaisesRegex(ValueError, "derivatives"):
+            backup("create", self.snapshot, self.data)
+
+    def test_reject_links(self):
+        (self.data / "objects/link").symlink_to(self.data / ".env")
+        with self.assertRaisesRegex(ValueError, "link"):
+            backup("create", self.snapshot, self.data)
+
+    def test_changed_original(self):
+        (self.data / "objects/original").write_bytes(b"modified")
+        with self.assertRaisesRegex(ValueError, "original"):
+            backup("create", self.snapshot, self.data)
+
+
+if __name__ == "__main__":
+    unittest.main()
