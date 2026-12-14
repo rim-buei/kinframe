@@ -55,13 +55,23 @@
   });
   let start;
   image.addEventListener("touchstart", event => {
-    start = event.touches.length === 1 ? event.touches[0] : null;
+    const zoomed = window.visualViewport?.scale > 1;
+    start = !zoomed && event.touches.length === 1 ? event.touches[0] : null;
   });
+  function cancelSwipe() {
+    start = null;
+  }
+  image.addEventListener("touchcancel", cancelSwipe);
+  viewer.addEventListener("close", cancelSwipe);
   image.addEventListener("touchend", event => {
     if (!start) return;
     const end = event.changedTouches[0];
     const dx = end.clientX - start.clientX;
     const dy = end.clientY - start.clientY;
+    if (window.visualViewport?.scale > 1 || end.identifier !== start.identifier) {
+      cancelSwipe();
+      return;
+    }
     if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) {
       show(current - Math.sign(dx));
     }

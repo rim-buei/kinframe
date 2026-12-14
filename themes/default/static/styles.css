@@ -949,3 +949,17 @@ html:has(.viewer[open]) { overflow: hidden; }
   .album-edit .stack { grid-template-columns: minmax(0, 1fr); }
   .album-edit label, .album-edit textarea { min-width: 0; }
 }
+
+@media (max-width: 40rem), (max-height: 30rem) {
+  .viewer {
+    padding: max(0.4rem, env(safe-area-inset-top)) max(0.5rem, env(safe-area-inset-right))
+             max(0.4rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+    font-size: 0.9rem;
+  }
+  .viewer[open] { gap: 0.3rem; grid-template-columns: minmax(0, 1fr); }
+  .viewer-bar { gap: 0.4rem; }
+  .viewer-bar span { min-width: 0; overflow-wrap: anywhere; }
+  .viewer-bar button { padding: 0.45rem 0.7rem; }
+  .viewer-bar [data-step] { flex: 1; }
+  .viewer [data-download] { padding: 0.75rem 0.35rem; }
+}
