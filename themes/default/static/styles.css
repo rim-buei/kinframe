@@ -1011,3 +1011,15 @@ html:has(.viewer[open]) { overflow: hidden; }
   .pager .meta { width: 100%; text-align: center; }
   .pager form { order: 1; width: 100%; justify-content: center; }
 }
+
+.trash-grid .album-card { align-content: start; }
+.trash-grid label:has(input) { cursor: pointer; }
+.trash-grid label:has(:checked) {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+  border-radius: var(--radius);
+}
+.trash-grid input[type="checkbox"] { width: 1.1rem; height: 1.1rem; vertical-align: middle; }
+@media (max-width: 32rem) {
+  .trash-grid { grid-template-columns: 1fr; }
+}

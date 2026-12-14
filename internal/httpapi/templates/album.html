@@ -13,6 +13,7 @@
     <a class="brand-lockup" href="/">kinframe</a>
     <div class="topbar-meta">
       <a class="crumb" href="/spaces/{{.SpaceSlug}}">{{.SpaceName}}</a>
+      {{if .CanEdit}}<a href="/spaces/{{.SpaceSlug}}/trash">Trash</a>{{end}}
       <span>{{.DisplayName}}</span>
       <a href="/auth/logout">Log out</a>
     </div>
@@ -90,8 +91,8 @@
         <button name="action" value="move">Move</button>
         {{end}}
         <details>
-          <summary>Delete selected</summary>
-          <button class="danger" name="action" value="delete">Confirm deletion</button>
+          <summary>Move selected to trash</summary>
+          <button class="danger" name="action" value="delete">Confirm move to trash</button>
         </details>
         {{end}}
       </div>
@@ -131,8 +132,8 @@
           {{else}}<button class="ghost" name="cover" value="{{.ID}}">Set cover</button>{{end}}
         </form>
         {{end}}
-        <form class="inline" onsubmit="return confirm('Delete this {{.Kind}} from the album?')" method="post" action="/albums/{{$.Album.ID}}/media/{{.ID}}/delete{{template "gallery-query" $}}">
-          <button class="danger" type="submit">Delete</button>
+        <form class="inline" onsubmit="return confirm('Move this {{.Kind}} to trash?')" method="post" action="/albums/{{$.Album.ID}}/media/{{.ID}}/delete{{template "gallery-query" $}}">
+          <button class="danger" type="submit">Move to trash</button>
         </form>
         {{end}}
       </figcaption>
@@ -173,8 +174,8 @@
 
   {{if $editable}}
   <div class="danger-zone">
-    <form method="post" action="/albums/{{.Album.ID}}/delete{{template "gallery-query" $}}" onsubmit="return confirm('Delete this album?')">
-      <button class="danger" type="submit">Delete album</button>
+    <form method="post" action="/albums/{{.Album.ID}}/delete{{template "gallery-query" $}}" onsubmit="return confirm('Move this album and its contents to trash?')">
+      <button class="danger" type="submit">Move album to trash</button>
     </form>
   </div>
   {{end}}

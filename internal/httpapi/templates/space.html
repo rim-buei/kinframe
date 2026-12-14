@@ -17,7 +17,7 @@
     </div>
   </header>
   <h1 class="page-title">{{.Space.Name}}</h1>
-  <p class="meta">slug <code>{{.Space.Slug}}</code> · your role <strong>{{.Role}}</strong></p>
+  <p class="meta">slug <code>{{.Space.Slug}}</code> · your role <strong>{{.Role}}</strong>{{if .CanEdit}} · <a href="/spaces/{{.Space.Slug}}/trash">Trash</a>{{end}}</p>
   {{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
   {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
   {{if and .CanInvite .NewInviteURL}}

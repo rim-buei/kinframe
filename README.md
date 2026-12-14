@@ -284,6 +284,22 @@ Reusing a key for different bytes, moved media or deleted media returns HTTP 409
 Use a fresh key for each intentional copy. The HTML form without JavaScript
 does not send keys, so check the album before resubmitting it.
 
+## Recover deleted albums and media
+
+Owners, admins and editors can open **Trash** from a space or album.
+Restore an album to bring back its contents and cover as they were at
+deletion. Photos and videos removed earlier stay in Trash. Select individual
+items or a page of up to 48 items and choose **Restore selected**.
+The entire selection must fit in its original albums. If an album is
+archived, an owner or admin must first restore it from archive storage.
+
+For albums deleted before migration 00009, the database cannot distinguish
+earlier deletions. Restore the album first, then choose the photos and videos
+to recover separately in Trash.
+
+Trash has no automatic expiry. Moving items there does not free disk space.
+Recovery uses the existing stored files and cannot replace a backup.
+
 ## Backups and database upgrades
 
 Follow the [backup and recovery guide](docs/recovery.md) before upgrading.

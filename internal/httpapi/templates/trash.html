@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trash · {{.Space.Name}} · kinframe</title>
+  <link rel="stylesheet" href="/themes/default/static/styles.css">
+</head>
+<body>
+<main class="shell">
+  <header class="topbar">
+    <a class="brand-lockup" href="/">kinframe</a>
+    <div class="topbar-meta">
+      <a class="crumb" href="/spaces/{{.Space.Slug}}">{{.Space.Name}}</a>
+      <span>{{.DisplayName}}</span>
+      <a href="/auth/logout">Log out</a>
+    </div>
+  </header>
+  {{$base := printf "/spaces/%s/trash" .Space.Slug}}
+  <h1 class="page-title">Trash</h1>
+  <p class="meta">Restore albums, photos and videos to their original locations in {{.Space.Name}}. Items stay here until restored.</p>
+  {{if .Flash}}<p class="flash" role="status">{{.Flash}}</p>{{end}}
+  {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
+  {{if .Entries}}
+  <ul class="album-grid trash-grid">
+    {{range .Entries}}
+    <li>
+      {{if eq .Kind "album"}}
+      <div class="album-card">
+        <span class="cover-placeholder">Album · {{.Included}} to restore</span>
+        <strong>{{.AlbumTitle}}</strong>
+        <span class="album-info">Deleted {{.DeletedAt.Format "02 Jan 2006 · 15:04 UTC"}}</span>
+        {{if .Separate}}<span class="album-info">{{.Separate}} more in Trash. Restore this album first, then select those items separately.</span>{{end}}
+        <form method="post" action="{{$base}}/albums/{{.ID}}/restore">
+          <button>Restore album</button>
+        </form>
+      </div>
+      {{else}}
+      <label class="album-card">
+        {{if .HasThumb}}<img loading="lazy" src="{{$base}}/media/{{.ID}}/thumb" alt="">{{else}}<span class="cover-placeholder">{{.Kind}}</span>{{end}}
+        <strong>{{.AlbumTitle}}</strong>
+        <span class="album-info">Deleted {{.DeletedAt.Format "02 Jan 2006 · 15:04 UTC"}}</span>
+        {{if eq .State "hot"}}
+        <span><input type="checkbox" name="media" value="{{.ID}}" form="recover"> Select {{.Kind}}</span>
+        {{else}}<span class="album-info">{{archiveLabel .State}} · Wait for the album to be available.</span>{{end}}
+      </label>
+      {{end}}
+    </li>
+    {{end}}
+  </ul>
+  {{if .Selectable}}
+  <form id="recover" class="pager" method="post" action="{{$base}}/media/restore">
+    <label hidden><input type="checkbox"> Select page</label>
+    <output></output>
+    <button>Restore selected</button>
+  </form>
+  <script src="/themes/default/static/trash.js" defer></script>
+  {{end}}
+  {{else if .Prev}}<p>No more items.</p>{{else}}<p>Trash is empty.</p>{{end}}
+  {{if or .Prev .More}}
+  <nav class="pager" aria-label="Trash pages">
+    {{if .Prev}}<a href="?page={{.Prev}}">Previous</a>{{end}}
+    Page {{.Page}}
+    {{if .More}}<a href="?page={{.Next}}">Next</a>{{end}}
+  </nav>
+  {{end}}
+</main>
+</body>
+</html>
