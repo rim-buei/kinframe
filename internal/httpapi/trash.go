@@ -35,6 +35,7 @@ func (s *Server) handleTrash(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	s.renderPage(w, "trash", map[string]any{
 		"Space": access.Space, "DisplayName": access.Account.DisplayName,
+		"CanPurge": access.Member.Role.AtLeast(space.RoleAdmin), "RetentionDays": s.cfg.TrashRetentionDays,
 		"Entries": entries, "Selectable": selectable, "Page": page, "Prev": page - 1, "Next": page + 1, "More": more,
 		"Flash": r.URL.Query().Get("flash"), "Error": r.URL.Query().Get("error"),
 	})
@@ -91,4 +92,26 @@ func (s *Server) handleTrashThumb(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Type", ct)
 	_, _ = io.Copy(w, rc)
+}
+
+func (s *Server) handleTrashPurge(w http.ResponseWriter, r *http.Request) {
+	access, ok := s.pageSpace(w, r, space.RoleAdmin)
+	if !ok {
+		return
+	}
+	if err := r.ParseForm(); err != nil || r.PostForm.Get("confirm") != "purge" {
+		http.Error(w, "Confirm permanent deletion.", http.StatusBadRequest)
+		return
+	}
+	var err error
+	if id := chi.URLParam(r, "albumID"); id != "" {
+		err = s.library.Media.PurgeAlbum(r.Context(), access.Space.ID, id)
+	} else {
+		err = s.library.Media.PurgeMedia(r.Context(), access.Space.ID, r.PostForm["media"])
+	}
+	if err != nil {
+		s.pageError(w, r, err)
+		return
+	}
+	http.Redirect(w, r, "/spaces/"+access.Space.Slug+"/trash?flash="+url.QueryEscape("Permanently deleted. File cleanup is queued."), http.StatusSeeOther)
 }

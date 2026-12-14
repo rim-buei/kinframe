@@ -297,8 +297,30 @@ For albums deleted before migration 00009, the database cannot distinguish
 earlier deletions. Restore the album first, then choose the photos and videos
 to recover separately in Trash.
 
-Trash has no automatic expiry. Moving items there does not free disk space.
-Recovery uses the existing stored files and cannot replace a backup.
+### Permanent deletion and retention
+
+Owners and admins can expand the permanent deletion action and confirm it
+for a selection or an entire trashed album. Deleting an album permanently
+also deletes separately trashed items still in it and its completed job
+history. Moving items to Trash alone does not free disk space.
+
+Automatic deletion is **off by default**. Set `TRASH_RETENTION_DAYS=30`
+in the environment of both app and worker for a 30-day retention period.
+Restart both processes after changing it (recreate both services in Compose).
+Use an integer from 1 to 36500, or 0 to disable expiry. Review existing
+Trash first. The worker uses the original deletion time in UTC, so older
+items may be permanently deleted as soon as the worker starts.
+
+Items in a trashed album wait until the album and its contents have all
+expired. Archived albums must become available again before their trashed
+items can expire. Restoring an album does not reset the age of separately
+trashed items. Automatic deletion skips deleted spaces.
+
+Permanent deletion immediately removes recovery metadata. Keep the worker
+running even with expiry disabled. It removes originals, previews and
+thumbnails from storage in the background and retries failures after five
+minutes. Disabling expiry does not cancel queued cleanup. Existing backups
+and historical S3 object versions have separate retention policies.
 
 ## Backups and database upgrades
 
@@ -311,7 +333,7 @@ The procedure does not back up S3 objects.
 
 After verifying the backup, keep both processes stopped, start the new
 app to run migrations, then start the matching worker. Album deletion now marks
-the album and its media as deleted together. Files and job history are retained.
+the album and its media as deleted together. Files and job history remain until permanent deletion.
 Older builds do not filter deleted albums. Restore the pre-upgrade backup if
 rolling back to such a build.
 

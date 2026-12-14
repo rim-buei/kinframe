@@ -1023,3 +1023,12 @@ html:has(.viewer[open]) { overflow: hidden; }
 @media (max-width: 32rem) {
   .trash-grid { grid-template-columns: 1fr; }
 }
+#recover input[type="checkbox"] {
+  width: 1.1rem;
+  min-height: 0;
+  height: 1.1rem;
+  vertical-align: middle;
+}
+#recover details, .trash-grid details { min-width: 0; max-width: 100%; }
+#recover summary, .trash-grid summary { cursor: pointer; padding-block: 0.6rem; }
+.trash-grid .danger { white-space: normal; }

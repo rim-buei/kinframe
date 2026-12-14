@@ -7,7 +7,9 @@
     all.checked = count === items.length;
     all.indeterminate = count > 0 && !all.checked;
     form.querySelector("output").textContent = count + " selected";
-    form.querySelector("button").disabled = !count;
+    for (const button of form.querySelectorAll("button")) button.disabled = !count;
+    const confirmation = form.querySelector("details");
+    if (confirmation) confirmation.open = false;
   }
   all.addEventListener("change", () => {
     for (const item of items) item.checked = all.checked;

@@ -70,3 +70,47 @@ func TestTrashAccessAndRestore(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 }
+
+func TestTrashPurgeRequiresAdminAndConfirmation(t *testing.T) {
+	s := albumServer(t)
+	s.cfg.TrashRetentionDays = 30
+	ctx := t.Context()
+	st := s.library.Media
+	if err := st.SoftDeleteMedia(ctx, "a", "p"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.DeleteAlbum(ctx, "b"); err != nil {
+		t.Fatal(err)
+	}
+	const base = "/spaces/family/trash"
+	forms := map[string]url.Values{base + "/albums/b/purge": {"confirm": {"purge"}}, base + "/media/purge": {"media": {"p"}, "confirm": {"purge"}}}
+	for _, role := range []string{"editor", "admin"} {
+		if _, err := s.db.Exec("UPDATE memberships SET role=?", role); err != nil {
+			t.Fatal(err)
+		}
+		page := albumRequest(s, "GET", base, "u").Body.String()
+		if !strings.Contains(page, "30 days") {
+			t.Fatal(page)
+		}
+		for path, fields := range forms {
+			if role == "editor" {
+				if strings.Contains(page, path) || albumForm(t, s, path, fields).Code != 403 {
+					t.Fatal("editor can purge", path)
+				}
+				continue
+			}
+			if !strings.Contains(page, path) {
+				t.Fatal("missing action", path)
+			}
+			if w := albumForm(t, s, path+"?confirm=purge", url.Values{"media": {"p"}}); w.Code != 400 {
+				t.Fatal(path, w.Code)
+			}
+			if w := albumForm(t, s, path, fields); w.Code != 303 {
+				t.Fatal(path, w.Code, w.Body.String())
+			}
+		}
+	}
+	if w := albumRequest(s, "GET", base, "u"); !strings.Contains(w.Body.String(), "Trash is empty") {
+		t.Fatal(w.Body.String())
+	}
+}

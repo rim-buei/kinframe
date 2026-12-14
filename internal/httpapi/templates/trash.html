@@ -18,7 +18,8 @@
   </header>
   {{$base := printf "/spaces/%s/trash" .Space.Slug}}
   <h1 class="page-title">Trash</h1>
-  <p class="meta">Restore albums, photos and videos to their original locations in {{.Space.Name}}. Items stay here until restored.</p>
+  <p class="meta">Restore albums, photos and videos to their original locations in {{.Space.Name}}.</p>
+  <p class="meta">{{if .RetentionDays}}Items are permanently deleted after {{.RetentionDays}} day{{if ne .RetentionDays 1}}s{{end}} in Trash.{{else}}Automatic deletion is off.{{end}}</p>
   {{if .Flash}}<p class="flash" role="status">{{.Flash}}</p>{{end}}
   {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
   {{if .Entries}}
@@ -34,6 +35,15 @@
         <form method="post" action="{{$base}}/albums/{{.ID}}/restore">
           <button>Restore album</button>
         </form>
+        {{if $.CanPurge}}
+        <details>
+          <summary>Delete album permanently</summary>
+          <p>This deletes “{{.AlbumTitle}}” and all its contents, including {{.Separate}} separately trashed items. This cannot be undone.</p>
+          <form method="post" action="{{$base}}/albums/{{.ID}}/purge">
+            <button class="danger" name="confirm" value="purge">Delete album and contents forever</button>
+          </form>
+        </details>
+        {{end}}
       </div>
       {{else}}
       <label class="album-card">
@@ -53,6 +63,13 @@
     <label hidden><input type="checkbox"> Select page</label>
     <output></output>
     <button>Restore selected</button>
+    {{if .CanPurge}}
+    <details>
+      <summary>Delete selected permanently</summary>
+      <p>All selected originals, previews and thumbnails will be deleted. This cannot be undone.</p>
+      <button class="danger" name="confirm" value="purge" formaction="{{$base}}/media/purge">Delete selected forever</button>
+    </details>
+    {{end}}
   </form>
   <script src="/themes/default/static/trash.js" defer></script>
   {{end}}
