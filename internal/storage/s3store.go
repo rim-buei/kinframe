@@ -63,6 +63,12 @@ func NewS3Store(ctx context.Context, cfg config.Config) (*S3Store, error) {
 	return &S3Store{client: client, bucket: cfg.S3Bucket}, nil
 }
 
+// CheckBucket verifies the configured destination before accepting traffic.
+func (s *S3Store) CheckBucket(ctx context.Context) error {
+	_, err := s.client.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String(s.bucket)})
+	return err
+}
+
 func (s *S3Store) Put(ctx context.Context, key string, body io.Reader, contentType string) error {
 	in := &s3.PutObjectInput{
 		Bucket: aws.String(s.bucket),
@@ -86,6 +92,9 @@ func (s *S3Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 			return nil, ErrObjectArchived
 		}
 		return nil, err
+	}
+	if out.ContentLength != nil && out.ETag != nil {
+		return &s3Reader{ctx: ctx, store: s, key: key, etag: out.ETag, body: out.Body, size: *out.ContentLength}, nil
 	}
 	return out.Body, nil
 }

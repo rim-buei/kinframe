@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rim-buei/kinframe/internal/config"
 )
@@ -101,6 +102,72 @@ func TestRejectInvalidS3Config(t *testing.T) {
 		cfg.S3Bucket = "family"
 		if _, err := NewS3Store(t.Context(), cfg); err == nil {
 			t.Fatal("accepted invalid settings")
+		}
+	}
+}
+
+func TestS3ObjectLifecycleAndSeek(t *testing.T) {
+	const payload = "family-video"
+	store := testBucket(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/family/movie" {
+			t.Error(r.URL)
+		}
+		switch r.Method {
+		case "PUT":
+			data, err := io.ReadAll(r.Body)
+			if err != nil || string(data) != payload || r.Header.Get("Content-Type") != "video/mp4" {
+				t.Error(string(data), err)
+			}
+		case "GET":
+			w.Header().Set("ETag", `"v1"`)
+			if r.Header.Get("Range") != "" {
+				if r.Header.Get("If-Match") != `"v1"` || r.Header.Get("Range") != "bytes=7-" {
+					t.Error("incorrect partial read")
+				}
+				w.Header().Set("Content-Range", "bytes 7-11/12")
+				w.WriteHeader(206)
+				io.WriteString(w, payload[7:])
+			} else {
+				io.WriteString(w, payload)
+			}
+		case "DELETE":
+			w.WriteHeader(204)
+		default:
+			t.Error(r.Method)
+		}
+	})
+	ctx := t.Context()
+	if err := store.Put(ctx, "movie", strings.NewReader(payload), "video/mp4"); err != nil {
+		t.Fatal(err)
+	}
+	body, err := store.Get(ctx, "movie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer body.Close()
+	recorder := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/movie", nil)
+	req.Header.Set("Range", "bytes=7-10")
+	recorder.Header().Set("Content-Type", "video/mp4")
+	http.ServeContent(recorder, req, "", time.Time{}, body.(io.ReadSeeker))
+	if recorder.Code != 206 || recorder.Body.String() != "vide" {
+		t.Fatal(recorder.Code, recorder.Body.String())
+	}
+	if err := store.Delete(ctx, "movie"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestBucketProbe(t *testing.T) {
+	for _, code := range []int{200, 403} {
+		store := testBucket(t, func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != "HEAD" || strings.TrimSuffix(r.URL.Path, "/") != "/family" {
+				t.Error(r.Method, r.URL.Path)
+			}
+			w.WriteHeader(code)
+		})
+		if err := store.CheckBucket(t.Context()); (err == nil) != (code == 200) {
+			t.Fatal(code, err)
 		}
 	}
 }

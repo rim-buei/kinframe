@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/rim-buei/kinframe/internal/config"
 )
@@ -32,9 +33,14 @@ func NewFromConfig(cfg config.Config) (ObjectStore, string, error) {
 		if cfg.S3Bucket == "" {
 			return nil, "", fmt.Errorf("STORAGE_BACKEND=s3 requires S3_BUCKET")
 		}
-		store, err := NewS3Store(context.Background(), cfg)
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		store, err := NewS3Store(ctx, cfg)
 		if err != nil {
 			return nil, "", err
+		}
+		if err := store.CheckBucket(ctx); err != nil {
+			return nil, "", fmt.Errorf("check S3 bucket: %w", err)
 		}
 		return store, "s3:" + cfg.S3Bucket, nil
 	default:
