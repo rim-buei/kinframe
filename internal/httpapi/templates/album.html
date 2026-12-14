@@ -77,20 +77,23 @@
       <legend>Selected items</legend>
       <label hidden><input type="checkbox" data-all> Select all</label>
       <output aria-live="polite"></output>
-      <button class="ghost" name="action" value="download" formaction="/albums/{{.Album.ID}}/download">Download ZIP</button>
-      {{if $editable}}
-      {{if .Targets}}
-      <select name="target" aria-label="Destination album">
-        <option value="">Choose album…</option>
-        {{range .Targets}}<option value="{{.ID}}">{{.Title}}</option>{{end}}
-      </select>
-      <button name="action" value="move">Move</button>
-      {{end}}
-      <details>
-        <summary>Delete selected</summary>
-        <button class="danger" name="action" value="delete">Confirm deletion</button>
-      </details>
-      {{end}}
+      <button type="button" class="ghost" data-toggle-actions aria-controls="selection-actions" aria-expanded="false" hidden>Actions</button>
+      <div id="selection-actions">
+        <button class="ghost" name="action" value="download" formaction="/albums/{{.Album.ID}}/download">Download ZIP</button>
+        {{if $editable}}
+        {{if .Targets}}
+        <select name="target" aria-label="Destination album">
+          <option value="">Choose album…</option>
+          {{range .Targets}}<option value="{{.ID}}">{{.Title}}</option>{{end}}
+        </select>
+        <button name="action" value="move">Move</button>
+        {{end}}
+        <details>
+          <summary>Delete selected</summary>
+          <button class="danger" name="action" value="delete">Confirm deletion</button>
+        </details>
+        {{end}}
+      </div>
     </fieldset>
   </form>
   {{end}}

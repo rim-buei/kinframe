@@ -143,6 +143,8 @@ the pinned photo also restores automatic selection.
 
 Use the checkboxes on photos and videos to select items. With JavaScript,
 **Select all** toggles the entire album and the toolbar shows the count.
+On small screens, select items and tap **Actions** to see the available
+operations. Tap **Hide** to keep browsing with the selection intact.
 
 - **Download ZIP** streams originals in gallery order to any album member,
   including viewers. Entries use a sequence number and date because upload

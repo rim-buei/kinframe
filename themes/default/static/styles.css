@@ -905,3 +905,47 @@ html:has(.viewer[open]) { overflow: hidden; }
   cursor: pointer;
 }
 .media-item:has(.pick input:checked) a { outline: 3px solid var(--accent); }
+
+.page-title, .topbar-meta, .meta, .album-card { overflow-wrap: anywhere; }
+.media-item, .topbar-meta { min-width: 0; }
+#selection-actions { display: contents; }
+#selection [data-toggle-actions] { display: none; }
+@media (max-width: 40rem) {
+  #selection {
+    background: var(--surface-solid);
+    max-height: 65dvh;
+    overflow-y: auto;
+    font-size: 0.9rem;
+  }
+  #selection fieldset { margin: 0 0 0.8rem; gap: 0.4rem; padding: 0.4rem; }
+  #selection label:not([hidden]), #selection summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  #selection [data-toggle-actions]:not([hidden]) {
+    display: block;
+    margin-left: auto;
+    padding: 0.4rem;
+  }
+  #selection [data-toggle-actions]:not([hidden])[aria-expanded="false"] + #selection-actions {
+    display: none;
+  }
+  #selection-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    width: 100%;
+    min-width: 0;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line);
+  }
+  #selection-actions select { flex: 1 1 50%; font-size: 1rem; }
+  #selection-actions [value="download"], #selection-actions details { width: 100%; }
+  #selection summary::before { content: "+ "; margin-right: 0.4rem; }
+  #selection details[open] summary::before { content: "− "; }
+  #selection button, .media-item figcaption button, .media-sort a { min-height: 44px; }
+  .pick { width: 44px; height: 44px; background: var(--surface-solid); }
+  .album-edit .stack { grid-template-columns: minmax(0, 1fr); }
+  .album-edit label, .album-edit textarea { min-width: 0; }
+}
