@@ -19,6 +19,7 @@ const chunkLifetime = time.Hour
 
 type uploadID struct{ account, album, key string }
 type partialUpload struct {
+	persistent    bool
 	file          *os.File
 	total, offset int64
 	contentType   string
@@ -27,6 +28,7 @@ type partialUpload struct {
 }
 
 type chunkStore struct {
+	dir     string
 	mu      sync.Mutex
 	uploads map[uploadID]*partialUpload
 }
@@ -42,7 +44,7 @@ func (c *chunkStore) status(id uploadID) (int64, bool) {
 }
 
 // Reserve one writer per upload. Never hold the map lock during network,
-// disk or codec work. Unlinked files disappear even after a process exit.
+// disk or codec work.
 func (c *chunkStore) acquire(id uploadID, total, offset int64, ct string) (*partialUpload, int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -65,15 +67,17 @@ func (c *chunkStore) acquire(id uploadID, total, offset int64, ct string) (*part
 		if count >= 4 || len(c.uploads) >= 16 {
 			return nil, 429, nil
 		}
-		f, err := os.CreateTemp("", "kinframe-partial-*")
+		f, err := os.CreateTemp(c.dir, "kinframe-partial-*")
 		if err != nil {
 			return nil, 500, err
 		}
-		if err := os.Remove(f.Name()); err != nil {
-			f.Close()
-			return nil, 500, err
+		if c.dir == "" {
+			if err := os.Remove(f.Name()); err != nil {
+				f.Close()
+				return nil, 500, err
+			}
 		}
-		u = &partialUpload{file: f, total: total, contentType: ct}
+		u = &partialUpload{persistent: c.dir != "", file: f, total: total, contentType: ct}
 		if c.uploads == nil {
 			c.uploads = make(map[uploadID]*partialUpload)
 		}
@@ -89,18 +93,36 @@ func (c *chunkStore) release(id uploadID, offset int64) {
 	u := c.uploads[id]
 	if offset == u.total || offset == 0 {
 		delete(c.uploads, id)
-		u.file.Close()
+		_ = u.discard()
 		return
 	}
 	u.offset = offset
 	u.busy = false
+	c.schedule(id, u, chunkLifetime)
+}
+
+func (c *chunkStore) cancel(id uploadID) (bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	u := c.uploads[id]
+	if u == nil {
+		return true, nil
+	}
+	if u.busy {
+		return false, nil
+	}
+	delete(c.uploads, id)
+	return true, u.discard()
+}
+
+func (c *chunkStore) schedule(id uploadID, u *partialUpload, delay time.Duration) {
 	var timer *time.Timer
-	timer = time.AfterFunc(chunkLifetime, func() {
+	timer = time.AfterFunc(delay, func() {
 		c.mu.Lock()
 		defer c.mu.Unlock()
 		if c.uploads[id] == u && !u.busy && u.expires == timer {
 			delete(c.uploads, id)
-			u.file.Close()
+			_ = u.discard()
 		}
 	})
 	u.expires = timer
@@ -122,6 +144,19 @@ func (s *Server) handleChunk(w http.ResponseWriter, r *http.Request) {
 	}
 	id := uploadID{access.Account.ID, access.Album.ID, key.String()}
 	conflict := map[string]string{"error": "Upload offset changed. Retry to resume."}
+	if r.Method == http.MethodDelete {
+		ok, err := s.chunks.cancel(id)
+		if err != nil {
+			s.apiError(w, r, err)
+			return
+		}
+		if !ok {
+			writeJSON(w, 409, conflict)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if r.Method == http.MethodGet {
 		offset, ok := s.chunks.status(id)
 		if !ok {
@@ -161,7 +196,12 @@ func (s *Server) handleChunk(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, code, conflict)
 		return
 	}
-	defer func() { s.chunks.release(id, offset) }()
+	released := false
+	defer func() {
+		if !released {
+			s.chunks.release(id, offset)
+		}
+	}()
 	size := min(chunkSize, total-offset)
 	if _, err := u.file.Seek(offset, io.SeekStart); err != nil {
 		s.apiError(w, r, err)
@@ -177,11 +217,18 @@ func (s *Server) handleChunk(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "Incomplete or oversized chunk. Retry to resume."})
 		return
 	}
-	offset += n
-	if offset < total {
+	if offset+n < total {
+		if err := u.save(id, offset+n); err != nil {
+			s.apiError(w, r, err)
+			return
+		}
+		offset += n
+		s.chunks.release(id, offset)
+		released = true
 		writeJSON(w, 200, map[string]int64{"offset": offset})
 		return
 	}
+	offset += n
 	item, err := s.library.Media.UploadMedia(r.Context(), media.UploadOptions{
 		SkipDuplicates: r.URL.Query().Get("duplicates") == "skip",
 		AlbumID:        id.album, UploadedBy: id.account, UploadKey: id.key, Size: total,

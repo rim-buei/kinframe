@@ -40,14 +40,34 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "ghost";
-    button.textContent = "Remove";
-    button.setAttribute("aria-label", "Remove " + entry.file.name);
-    button.addEventListener("click", () => {
+    button.textContent = entry.chunkURL ? "Cancel upload" : "Remove";
+    button.setAttribute("aria-label", button.textContent + " " + entry.file.name);
+    button.addEventListener("click", async () => {
+      if (busy) return;
+      if (entry.chunkURL) {
+        busy = button.disabled = input.disabled = true;
+        try {
+          const response = await fetch(entry.chunkURL, { method: "DELETE" });
+          if (!response.ok) throw new Error();
+          forget(entry);
+        } catch {
+          summary.textContent = "Could not cancel the upload. Try again.";
+          return;
+        } finally {
+          busy = button.disabled = input.disabled = false;
+        }
+      }
       const sibling = entry.row.nextElementSibling || entry.row.previousElementSibling;
       if (entry.preview) URL.revokeObjectURL(entry.preview);
       entry.row.remove();
       entries = entries.filter(other => other !== entry);
-      syncFiles();
+      if (window.DataTransfer) syncFiles();
+      else if (!entries.length) input.value = "";
+      retry.hidden = !entries.some(e => e.state === "failed");
+      if (!entries.length) {
+        results.hidden = true;
+        submit.textContent = "Upload";
+      }
       updateSelection();
       (sibling?.querySelector("button") || input).focus();
     });
@@ -161,12 +181,21 @@
     }
   }
 
+  function forget(entry) {
+    try {
+      if (entry.resumeKey) sessionStorage.removeItem(entry.resumeKey);
+    } catch {
+      // Storage may be disabled.
+    }
+  }
+
   async function sendChunks(entry, update, type) {
     const file = entry.file;
     try {
       status(entry, "sending", "Checking resume point…");
       await remember(entry);
       const url = form.dataset.endpoint + "/chunks/" + entry.key;
+      entry.chunkURL = url;
       const state = await fetch(url);
       const result = await state.json();
       if (!state.ok) throw new Error(result.error);
@@ -194,9 +223,7 @@
       }
       update(1);
       if (entry.state !== "skipped") status(entry, "saved", "Saved");
-      try {
-        if (entry.resumeKey) sessionStorage.removeItem(entry.resumeKey);
-      } catch {}
+      forget(entry);
     } catch (err) {
       status(entry, "failed", err.message || "Connection lost. Retry to resume.");
     }
@@ -266,6 +293,11 @@
     busy = skip.disabled = input.disabled = false;
     pause.hidden = true;
     for (const button of actions) button.disabled = false;
+    for (const entry of entries) {
+      if ((entry.state === "ready" || entry.state === "failed") && (entry.chunkURL || window.DataTransfer)) {
+        addRemoveButton(entry);
+      }
+    }
     const saved = entries.filter(e => e.state === "saved").length;
     const skipped = entries.filter(e => e.state === "skipped").length;
     const note = skipped ? ` · Skipped ${skipped} duplicate(s)` : "";

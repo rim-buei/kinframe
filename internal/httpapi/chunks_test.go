@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -18,6 +19,10 @@ import (
 
 func TestChunkResume(t *testing.T) {
 	s := albumServer(t)
+	dir := t.TempDir()
+	if err := s.chunks.load(dir); err != nil {
+		t.Fatal(err)
+	}
 	objects, err := storage.NewFSStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -41,11 +46,32 @@ func TestChunkResume(t *testing.T) {
 	put(0, raw[:10], 400)
 	put(0, raw[:chunkSize], 200)
 	put(0, raw[:chunkSize], 409)
+	// Simulate a restart with unacknowledged bytes in the staging file.
+	for _, u := range s.chunks.uploads {
+		u.expires.Stop()
+		if _, err := u.file.Write([]byte("interrupted")); err != nil {
+			t.Fatal(err)
+		}
+		if err := u.file.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.chunks.load(dir); err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range s.chunks.uploads {
+		if info, err := u.file.Stat(); err != nil || info.Size() != chunkSize {
+			t.Fatal(info, err)
+		}
+	}
 	put(chunkSize, raw[chunkSize:chunkSize+2], 400)
 	if w := albumRequest(s, "GET", path, "u"); w.Code != 200 || !strings.Contains(w.Body.String(), "4194304") {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	if w := albumRequest(s, "GET", path, "other"); w.Code != 403 {
+		t.Fatal(w.Code)
+	}
+	if w := albumRequest(s, "DELETE", path, "other"); w.Code != 403 {
 		t.Fatal(w.Code)
 	}
 	put(chunkSize, raw[chunkSize:], 201)
@@ -54,6 +80,14 @@ func TestChunkResume(t *testing.T) {
 	}
 	put(0, raw[:chunkSize], 200)
 	put(chunkSize, raw[chunkSize:], 201)
+	put(0, raw[:chunkSize], 200)
+	if w := albumRequest(s, "DELETE", path, "u"); w.Code != 204 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 0 {
+		t.Fatal(files, err)
+	}
+	put(chunkSize, raw[chunkSize:], 409)
 	items, err := s.library.Media.ListMedia(ctx, "b")
 	if err != nil || len(items) != 1 {
 		t.Fatal(err, len(items))

@@ -57,6 +57,11 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 		s.sessions = auth.NewSessionManager(db, sealer, cfg.SessionTTL, cfg.CookieSecure())
 	}
 
+	if cfg.DatabasePath != "" && cfg.DatabasePath != ":memory:" {
+		if err := s.chunks.load(cfg.DatabasePath + ".uploads"); err != nil {
+			return nil, err
+		}
+	}
 	root := chi.NewRouter()
 	root.Use(middleware.RequestID)
 	root.Use(middleware.RealIP)
@@ -137,6 +142,7 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 		r.Delete("/albums/{albumID}", s.handleDeleteAlbum)
 		r.Get("/albums/{albumID}/media", s.handleListMedia)
 		r.Get("/albums/{albumID}/media/chunks/{key}", s.handleChunk)
+		r.Delete("/albums/{albumID}/media/chunks/{key}", s.handleChunk)
 		api.With(uploadTimeout).Put("/albums/{albumID}/media/chunks/{key}", s.handleChunk)
 		api.With(uploadTimeout).Post("/albums/{albumID}/media", s.handleUploadMedia)
 		r.Post("/albums/{albumID}/archive", s.albumJobAPI(s.jobs.EnqueueArchive))

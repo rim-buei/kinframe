@@ -316,8 +316,12 @@ Web Crypto and session storage, reselecting the same unfinished file in
 the same tab after a reload also resumes it. This checks the entire file
 in small pieces. No filenames or file bytes are stored in session storage.
 
-Partial transfers use temporary disk space on a single app instance and
-expire after one idle hour or an app restart. Limits are four pending
+A single app instance checkpoints partial transfers in a private directory
+next to SQLite (`DATABASE_PATH` plus `.uploads`). Keep this directory on
+persistent storage to resume after an app restart. Incomplete files expire
+after one idle hour and are excluded from backups. Pause and choose **Cancel
+upload** to discard a partial transfer. API clients can send DELETE to the
+same chunk URL. Cancellation never removes completed media. Limits are four pending
 transfers per account and sixteen per instance. A lost final response may
 require retransmission, with the original upload key preventing duplicates.
 Smaller files and other formats use multipart retries. The configured file
