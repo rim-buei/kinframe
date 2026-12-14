@@ -19,10 +19,13 @@ def require(condition, message):
 
 
 def digest(stream):
-    return hashlib.file_digest(stream, "sha256").hexdigest()
+    checksum = hashlib.sha256()
+    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+        checksum.update(chunk)
+    return checksum.hexdigest()
 
 
-def check_database(path, objects, markers):
+def check_database(path, objects, markers, audit=False):
     # SQLite sees a private copy of the database and any uncheckpointed WAL.
     db = sqlite3.connect(path)
     try:
@@ -35,38 +38,54 @@ def check_database(path, objects, markers):
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='object_cleanup'").fetchone():
             pending = {key for key, in db.execute("SELECT object_key FROM object_cleanup")}
         referenced = set()
+        findings = []
+
+        def check(ok, message):
+            if not ok:
+                findings.append(message)
+
         count = 0
         for mid, key, size, checksum, state, deleted in db.execute("""
             SELECT m.id, m.original_key, m.byte_size, m.checksum, a.archive_state, m.deleted_at
             FROM media m JOIN albums a ON a.id=m.album_id
         """):
             count += 1
+            check(key not in referenced, f"Duplicate object reference: {key!r}")
             referenced.add(key)
             length, actual = objects.get(key, (None, None))
-            require(length == size and (not checksum or checksum == actual),
+            check(length == size and (not checksum or checksum == actual),
                     f"Missing or damaged original for {mid}")
             # Archive jobs skip independently trashed originals.
             if not deleted and state in ("hot", "glacier"):
-                require((key in markers) == (state == "glacier"),
+                check((key in markers) == (state == "glacier"),
                         f"Archive state mismatch for {mid}")
             rows = db.execute("""
                 SELECT kind, object_key, byte_size FROM media_derivatives
                 WHERE media_id=? AND kind IN ('thumb','preview')
             """, (mid,)).fetchall()
-            referenced.update(k for _, k, _ in rows)
-            require(len(rows) == 2 and all(objects.get(k, (None,))[0] == n for _, k, n in rows),
+            for _, k, _ in rows:
+                check(k not in referenced, f"Duplicate object reference: {k!r}")
+                referenced.add(k)
+            check(len(rows) == 2 and all(objects.get(k, (None,))[0] == n for _, k, n in rows),
                     f"Missing or damaged derivatives for {mid}")
-        require(not pending.intersection(referenced),
+        check(not pending.intersection(referenced),
                 "Cleanup queue contains a referenced object")
+        if audit:
+            for key in sorted(objects.keys() - referenced - pending):
+                findings.append(f"Unreferenced object: {key!r}")
+            for key in sorted(markers - objects.keys() - pending):
+                findings.append(f"Orphan archive marker: {key!r}")
+        if findings:
+            raise ValueError(f"{len(findings)} finding(s):\n" + "\n".join(findings))
         print(f"Verified SQLite and {count} media items, including Trash. "
               f"Pending cleanup: {len(pending)} objects.")
     finally:
         db.close()
 
 
-def inspect_archive(archive):
+def inspect_archive(archive, audit=False):
     objects, markers, seen = {}, set(), set()
-    with tempfile.TemporaryDirectory() as tmp, tarfile.open(fileobj=archive, mode="r:") as tar:
+    with tempfile.TemporaryDirectory() as tmp, tarfile.open(fileobj=archive, mode="r|") as tar:
         for member in tar:
             name = member.name
             parts = name.split("/")
@@ -84,12 +103,13 @@ def inspect_archive(archive):
                     require(name.startswith("objects/"), "Unexpected archive entry")
                     key = name[len("objects/"):]
                     if key.endswith(".storage_class"):
-                        if src.read(64).strip() == b"GLACIER":
-                            markers.add(key.removesuffix(".storage_class"))
+                        require(member.size <= 64 and src.read().strip() == b"GLACIER",
+                                f"Invalid archive marker: {key!r}")
+                        markers.add(key.removesuffix(".storage_class"))
                     else:
                         objects[key] = (member.size, digest(src))
         require({"app.db", "objects"} <= seen, "Incomplete data directory")
-        check_database(Path(tmp) / "app.db", objects, markers)
+        check_database(Path(tmp) / "app.db", objects, markers, audit)
 
 
 # Run the same tar commands on the host or as the non-root Compose app user.
@@ -134,6 +154,14 @@ def transfer(directory, archive, restore):
         if restore:
             directory.mkdir(parents=True, exist_ok=True)
         args = ["sh"]
+    if archive is None:
+        # Stream through the verifier, keeping only the SQLite copy on disk.
+        with subprocess.Popen(args + ["-c", command], cwd=directory,
+                              stdout=subprocess.PIPE) as proc:
+            inspect_archive(proc.stdout, audit=True)
+            proc.stdout.close()
+            require(proc.wait() == 0, "Could not read the full data directory")
+        return
     streams = {"stdin": archive} if restore else {"stdout": archive}
     subprocess.run(args + ["-c", command], cwd=directory, check=True, **streams)
 
@@ -169,16 +197,21 @@ def backup(operation, snapshot, directory):
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["create", "verify", "restore"])
-    parser.add_argument("snapshot", type=Path)
+    parser.add_argument("operation", choices=["create", "verify", "restore", "check"])
+    parser.add_argument("snapshot", type=Path, nargs="?")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--data-dir", type=Path, help="Stopped native installation or fresh restore directory")
     mode.add_argument("--compose", action="store_true", help="Stopped Docker Compose project")
     args = parser.parse_args()
+    if (args.operation == "check") != (args.snapshot is None):
+        parser.error("Provide a snapshot only for create, verify or restore")
     if args.operation != "verify" and not (args.compose or args.data_dir):
         parser.error("Choose --compose or --data-dir")
     try:
-        backup(args.operation, args.snapshot, args.data_dir)
+        if args.operation == "check":
+            transfer(args.data_dir, None, False)
+        else:
+            backup(args.operation, args.snapshot, args.data_dir)
     except (OSError, ValueError, sqlite3.Error, tarfile.TarError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Backup operation failed: {exc}")
 

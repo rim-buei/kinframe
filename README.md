@@ -322,6 +322,18 @@ thumbnails from storage in the background and retries failures after five
 minutes. Disabling expiry does not cancel queued cleanup. Existing backups
 and historical S3 object versions have separate retention policies.
 
+## Offline storage check
+
+Stop app and worker, then run `python3 scripts/backup.py check --compose`
+or `python3 scripts/backup.py check --data-dir ./data` for a native install.
+The command streams the default filesystem layout and checks a temporary
+copy of SQLite. It reports missing files, original checksum mismatches,
+incorrect derivative sizes, archive marker problems, duplicate references
+and unreferenced files. It exits nonzero on findings. It does not repair
+or delete files. Investigate findings before removing anything. Files
+queued for cleanup are expected. Same-size derivative damage and original
+damage without a stored checksum may go undetected.
+
 ## Backups and database upgrades
 
 Follow the [backup and recovery guide](docs/recovery.md) before upgrading.

@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from backup import backup
+from backup import backup, transfer
 
 
 class RecoveryTest(unittest.TestCase):
@@ -82,6 +82,22 @@ class RecoveryTest(unittest.TestCase):
         self.db.executescript("INSERT INTO object_cleanup(object_key) VALUES ('preview');")
         with self.assertRaisesRegex(ValueError, "Cleanup queue"):
             backup("create", self.snapshot, self.data)
+
+    def test_read_only_check(self):
+        self.db.executescript("INSERT INTO object_cleanup(object_key) VALUES ('queued');")
+        objects = self.data / "objects"
+        (objects / "queued").write_text("pending")
+        transfer(self.data, None, False)
+        (objects / "lost").write_text("keep")
+        (objects / "missing.storage_class").write_text("GLACIER")
+        (objects / "original").write_text("modified")
+        (objects / "thumb").unlink()
+        with self.assertRaises(ValueError) as result:
+            transfer(self.data, None, False)
+        for message in ("Unreferenced object", "Orphan archive marker", "original", "derivatives"):
+            self.assertIn(message, str(result.exception))
+        self.assertEqual((objects / "lost").read_text(), "keep")
+        self.assertNotIn("queued", str(result.exception))
 
     def test_no_overwrite(self):
         backup("create", self.snapshot, self.data)
