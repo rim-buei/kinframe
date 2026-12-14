@@ -200,7 +200,7 @@ WHERE id=? AND archive_state='hot' AND deleted_at IS NULL`, albumID)
 			}
 			return ErrForbiddenEdit
 		}
-		_, err = tx.ExecContext(ctx, `UPDATE media SET deleted_at=datetime('now') WHERE album_id=? AND deleted_at IS NULL`, albumID)
+		_, err = tx.ExecContext(ctx, `UPDATE media SET deleted_with_album=1, deleted_at=datetime('now') WHERE album_id=? AND deleted_at IS NULL`, albumID)
 		return err
 	})
 }
@@ -480,7 +480,7 @@ VALUES (?, ?, 'thumb', ?, ?, ?, ?), (?, ?, 'preview', ?, ?, ?, ?)
 // album. Check the archive state in the write itself to avoid a stale read.
 func (s *Store) SoftDeleteMedia(ctx context.Context, albumID, mediaID string) error {
 	result, err := s.db.ExecContext(ctx, `
-UPDATE media SET deleted_at = datetime('now')
+UPDATE media SET is_cover=0, deleted_at = datetime('now')
 WHERE id = ? AND album_id = ? AND deleted_at IS NULL
   AND EXISTS (SELECT 1 FROM albums WHERE id = media.album_id AND archive_state = 'hot')
 `, mediaID, albumID)
