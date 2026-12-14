@@ -63,6 +63,15 @@ local port binding. Caddy manages HTTPS and persists certificates in
 `caddy_data`. This configuration sends a one-year HSTS policy for this hostname.
 The base Compose file is for loopback development only.
 
+### Browser and API behavior
+
+Serve the UI and API from the same origin. Preserve the public Host header
+and browser origin headers at the reverse proxy. Browser writes use Go's
+cross-origin protection. Logout requires `POST /auth/logout`. Private pages,
+API responses and media use `Cache-Control: private, no-store`. Static theme
+assets remain cacheable. JSON metadata requests accept one JSON value up to
+1 MiB. File uploads use the separate upload limit.
+
 ## Configuration
 
 | Variable | Purpose |

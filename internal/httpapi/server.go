@@ -56,6 +56,7 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 	root.Use(middleware.RequestID)
 	root.Use(middleware.RealIP)
 	root.Use(middleware.Recoverer)
+	root.Use(privateResponses)
 	root.Use(http.NewCrossOriginProtection().Handler)
 	standard := middleware.Timeout(2 * time.Minute)
 	if s.sessions != nil {
@@ -98,7 +99,6 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 	r.Get("/login", s.handleLoginPage)
 	r.Get("/auth/login/{provider}", s.handleAuthStart)
 	r.Get("/auth/callback/{provider}", s.handleAuthCallback)
-	r.Get("/auth/logout", s.handleLogout)
 	r.Post("/auth/logout", s.handleLogout)
 
 	r.Get("/themes/{themeID}/static/*", s.handleThemeStatic)

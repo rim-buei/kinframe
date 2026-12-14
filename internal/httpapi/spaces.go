@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"net/http"
 	"time"
 
@@ -54,8 +53,7 @@ func (s *Server) handleCreateSpace(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name string `json:"name"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+	if !readMetadata(w, r, &body) {
 		return
 	}
 	sw, err := s.library.Spaces.CreateSpace(r.Context(), body.Name, a.ID)
@@ -82,8 +80,7 @@ func (s *Server) handleUpdateSpace(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name string `json:"name"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+	if !readMetadata(w, r, &body) {
 		return
 	}
 	updated, err := s.library.Spaces.UpdateSpaceName(r.Context(), access.Space.ID, body.Name)
@@ -138,8 +135,7 @@ func (s *Server) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Role string `json:"role"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+	if !readMetadata(w, r, &body) {
 		return
 	}
 	if err := s.library.Spaces.UpdateMemberRole(r.Context(), access.Space.ID, chi.URLParam(r, "accountID"), space.Role(body.Role), access.Member.Role); err != nil {
@@ -167,8 +163,7 @@ func (s *Server) handleCreateInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body inviteOptions
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+	if !readMetadata(w, r, &body) {
 		return
 	}
 	created, err := s.library.CreateInvite(r.Context(), access, space.Role(body.Role), body.ExpiresInH, body.MaxUses)
@@ -234,8 +229,7 @@ func (s *Server) handleAcceptInviteAPI(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Token string `json:"token"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+	if !readMetadata(w, r, &body) {
 		return
 	}
 	sp, m, err := s.library.Spaces.AcceptInvite(r.Context(), body.Token, a.ID)

@@ -13,7 +13,7 @@
     <div class="topbar-meta">
       <a class="crumb" href="/">Spaces</a>
       <span>{{.DisplayName}}</span>
-      <a href="/auth/logout">Log out</a>
+      <form action="/auth/logout" method="post"><button class="ghost">Log out</button></form>
     </div>
   </header>
   <h1 class="page-title">{{.Space.Name}}</h1>

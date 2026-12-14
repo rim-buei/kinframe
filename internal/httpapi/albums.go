@@ -1,7 +1,6 @@
 package httpapi
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"strconv"
@@ -73,8 +72,7 @@ func (s *Server) handleCreateAlbum(w http.ResponseWriter, r *http.Request) {
 		Title       string `json:"title"`
 		Description string `json:"description"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+	if !readMetadata(w, r, &body) {
 		return
 	}
 	al, err := s.library.Media.CreateAlbum(r.Context(), access.Space.ID, body.Title, body.Description, access.Account.ID)
@@ -104,8 +102,7 @@ func (s *Server) handleUpdateAlbum(w http.ResponseWriter, r *http.Request) {
 		Title       string `json:"title"`
 		Description string `json:"description"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json"})
+	if !readMetadata(w, r, &body) {
 		return
 	}
 	updated, err := s.library.Media.UpdateAlbum(r.Context(), al.ID, body.Title, body.Description)
@@ -223,10 +220,8 @@ func (s *Server) handleMediaFile(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rc.Close()
 	w.Header().Set("Content-Type", ct)
-	w.Header().Set("Cache-Control", "private, max-age=3600")
 	if kind == "original" {
 		if item.Kind == media.KindVideo {
-			w.Header().Set("Cache-Control", "private, no-store")
 			if file, ok := rc.(io.ReadSeeker); ok {
 				http.ServeContent(w, r, "", time.Time{}, file)
 				return

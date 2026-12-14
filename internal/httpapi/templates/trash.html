@@ -13,7 +13,7 @@
     <div class="topbar-meta">
       <a class="crumb" href="/spaces/{{.Space.Slug}}">{{.Space.Name}}</a>
       <span>{{.DisplayName}}</span>
-      <a href="/auth/logout">Log out</a>
+      <form action="/auth/logout" method="post"><button class="ghost">Log out</button></form>
     </div>
   </header>
   {{$base := printf "/spaces/%s/trash" .Space.Slug}}
