@@ -117,7 +117,15 @@ func TestMemberManagement(t *testing.T) {
 	if _, _, err = st.AcceptInvite(ctx, invite.Token, guest); err != nil {
 		t.Fatal(err)
 	}
-	for _, actor := range []Role{RoleViewer, RoleEditor, RoleAdmin, RoleOwner} {
+	for _, role := range []string{"admin", "editor"} {
+		if _, err := st.db.Exec("INSERT INTO accounts(id,provider,provider_subject,email) VALUES (?,'google',?,?)", role, role, role+"@example.org"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.db.Exec("INSERT INTO memberships(id,space_id,account_id,role) VALUES(?,?,?,?)", role, id, role, role); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, actor := range []string{guest, "editor", "admin", owner} {
 		if err := st.RemoveMember(ctx, id, owner, actor); err != ErrForbidden {
 			t.Errorf("%s removed owner: %v", actor, err)
 		}
@@ -125,7 +133,7 @@ func TestMemberManagement(t *testing.T) {
 			t.Errorf("%s changed owner: %v", actor, err)
 		}
 	}
-	for _, actor := range []Role{RoleViewer, RoleEditor} {
+	for _, actor := range []string{guest, "editor"} {
 		if err := st.RemoveMember(ctx, id, guest, actor); err != ErrForbidden {
 			t.Fatal(actor, err)
 		}
@@ -133,22 +141,22 @@ func TestMemberManagement(t *testing.T) {
 			t.Fatal(actor, err)
 		}
 	}
-	if err = st.UpdateMemberRole(ctx, id, guest, RoleEditor, RoleAdmin); err != nil {
+	if err = st.UpdateMemberRole(ctx, id, guest, RoleEditor, "admin"); err != nil {
 		t.Fatal(err)
 	}
-	if err = st.UpdateMemberRole(ctx, id, guest, RoleAdmin, RoleAdmin); err != ErrForbidden {
+	if err = st.UpdateMemberRole(ctx, id, guest, RoleAdmin, "admin"); err != ErrForbidden {
 		t.Fatal(err)
 	}
-	if err = st.UpdateMemberRole(ctx, id, guest, RoleAdmin, RoleOwner); err != nil {
+	if err = st.UpdateMemberRole(ctx, id, guest, RoleAdmin, owner); err != nil {
 		t.Fatal(err)
 	}
-	if err = st.UpdateMemberRole(ctx, id, guest, RoleViewer, RoleAdmin); err != ErrForbidden {
+	if err = st.UpdateMemberRole(ctx, id, guest, RoleViewer, "admin"); err != ErrForbidden {
 		t.Fatal(err)
 	}
-	if err = st.RemoveMember(ctx, id, guest, RoleAdmin); err != ErrForbidden {
+	if err = st.RemoveMember(ctx, id, guest, "admin"); err != ErrForbidden {
 		t.Fatal(err)
 	}
-	if err = st.RemoveMember(ctx, id, guest, RoleOwner); err != nil {
+	if err = st.RemoveMember(ctx, id, guest, owner); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -173,5 +181,46 @@ func TestInviteUseRollsBackWithMembership(t *testing.T) {
 	}
 	if _, _, err = st.AcceptInvite(ctx, inv.Token, guest); err != ErrInviteGone {
 		t.Fatal(err)
+	}
+}
+
+func TestMembershipWritesRequireCurrentAccess(t *testing.T) {
+	ctx := t.Context()
+	st, owner, guest := setupStore(t)
+	sw, err := st.CreateSpace(ctx, "Trip", owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := sw.Space.ID
+	inv, err := st.CreateInvite(ctx, id, owner, RoleAdmin, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.AcceptInvite(ctx, inv.Token, guest); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.UpdateMemberRole(ctx, id, guest, RoleViewer, owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateInvite(ctx, id, guest, RoleViewer, nil, nil); err != ErrForbidden {
+		t.Fatal(err)
+	}
+	if err := st.SoftDeleteSpace(ctx, id, owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateInvite(ctx, id, owner, RoleViewer, nil, nil); err != ErrForbidden {
+		t.Fatal(err)
+	}
+	if err := st.RemoveMember(ctx, id, guest, owner); err != ErrNotFound {
+		t.Fatal(err)
+	}
+	if err := st.UpdateMemberRole(ctx, id, guest, RoleEditor, owner); err != ErrNotFound {
+		t.Fatal(err)
+	}
+	if err := st.RestoreSpace(ctx, id, owner); err != nil {
+		t.Fatal(err)
+	}
+	if m, err := st.GetMembership(ctx, id, guest); err != nil || m.Role != RoleViewer {
+		t.Fatal(m, err)
 	}
 }

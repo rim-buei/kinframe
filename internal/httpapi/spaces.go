@@ -138,7 +138,7 @@ func (s *Server) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 	if !readMetadata(w, r, &body) {
 		return
 	}
-	if err := s.library.Spaces.UpdateMemberRole(r.Context(), access.Space.ID, chi.URLParam(r, "accountID"), space.Role(body.Role), access.Member.Role); err != nil {
+	if err := s.library.Spaces.UpdateMemberRole(r.Context(), access.Space.ID, chi.URLParam(r, "accountID"), space.Role(body.Role), access.Account.ID); err != nil {
 		s.apiError(w, r, err)
 		return
 	}
@@ -150,7 +150,7 @@ func (s *Server) handleRemoveMember(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := s.library.Spaces.RemoveMember(r.Context(), access.Space.ID, chi.URLParam(r, "accountID"), access.Member.Role); err != nil {
+	if err := s.library.Spaces.RemoveMember(r.Context(), access.Space.ID, chi.URLParam(r, "accountID"), access.Account.ID); err != nil {
 		s.apiError(w, r, err)
 		return
 	}

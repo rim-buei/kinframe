@@ -287,48 +287,43 @@ ORDER BY m.created_at ASC
 	return out, rows.Err()
 }
 
-// Only the owner may manage admins. Ownership is never changed here.
-func (s *Store) checkMemberChange(ctx context.Context, spaceID, targetAccountID string, actor Role) error {
-	if !actor.CanManageMembers() {
-		return ErrForbidden
-	}
-	target, err := s.GetMembership(ctx, spaceID, targetAccountID)
+// Read both current roles in the same snapshot as the mutation. The HTTP
+// role check may predate a membership change or deletion of the space.
+func (s *Store) changeMember(ctx context.Context, spaceID, targetID, actorID string, next Role) error {
+	return database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
+		var actor, target Role
+		err := tx.QueryRowContext(ctx, `SELECT actor.role,target.role FROM spaces s
+ JOIN memberships actor ON actor.space_id=s.id AND actor.account_id=?
+ JOIN memberships target ON target.space_id=s.id AND target.account_id=?
+ WHERE s.id=? AND s.deleted_at IS NULL`, actorID, targetID, spaceID).Scan(&actor, &target)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if !actor.CanManageMembers() || !actor.HigherThan(target) || (next != "" && !actor.HigherThan(next)) {
+			return ErrForbidden
+		}
+		if next == "" {
+			_, err = tx.ExecContext(ctx, "DELETE FROM memberships WHERE space_id=? AND account_id=?", spaceID, targetID)
+		} else {
+			_, err = tx.ExecContext(ctx, "UPDATE memberships SET role=? WHERE space_id=? AND account_id=?", next, spaceID, targetID)
+		}
+		return err
+	})
+}
+
+func (s *Store) UpdateMemberRole(ctx context.Context, spaceID, targetID string, newRole Role, actorID string) error {
+	role, err := ParseInviteRole(string(newRole))
 	if err != nil {
 		return err
 	}
-	if !actor.HigherThan(target.Role) {
-		return ErrForbidden
-	}
-	return nil
+	return s.changeMember(ctx, spaceID, targetID, actorID, role)
 }
 
-// UpdateMemberRole changes a non-owner membership.
-func (s *Store) UpdateMemberRole(ctx context.Context, spaceID, targetAccountID string, newRole Role, actor Role) error {
-	newRole, err := ParseInviteRole(string(newRole))
-	if err != nil {
-		return err
-	}
-	if !actor.HigherThan(newRole) {
-		return ErrForbidden
-	}
-	if err := s.checkMemberChange(ctx, spaceID, targetAccountID, actor); err != nil {
-		return err
-	}
-	_, err = s.db.ExecContext(ctx, `
-UPDATE memberships SET role = ? WHERE space_id = ? AND account_id = ?
-`, string(newRole), spaceID, targetAccountID)
-	return err
-}
-
-// RemoveMember deletes a membership. Cannot remove the owner.
-func (s *Store) RemoveMember(ctx context.Context, spaceID, targetAccountID string, actor Role) error {
-	if err := s.checkMemberChange(ctx, spaceID, targetAccountID, actor); err != nil {
-		return err
-	}
-	_, err := s.db.ExecContext(ctx, `
-DELETE FROM memberships WHERE space_id = ? AND account_id = ?
-`, spaceID, targetAccountID)
-	return err
+func (s *Store) RemoveMember(ctx context.Context, spaceID, targetID, actorID string) error {
+	return s.changeMember(ctx, spaceID, targetID, actorID, "")
 }
 
 // CreateInvite issues a new invite link; returns plaintext token once.
@@ -350,12 +345,18 @@ func (s *Store) CreateInvite(ctx context.Context, spaceID, createdBy string, rol
 	if maxUses != nil {
 		max = *maxUses
 	}
-	_, err = s.db.ExecContext(ctx, `
+	result, err := s.db.ExecContext(ctx, `
 INSERT INTO invite_links (id, space_id, token_hash, default_role, created_by, expires_at, max_uses)
-VALUES (?, ?, ?, ?, ?, ?, ?)
-`, id, spaceID, hashToken(raw), string(role), createdBy, exp, max)
+SELECT ?,s.id,?,?,m.account_id,?,? FROM spaces s JOIN memberships m ON m.space_id=s.id
+WHERE s.id=? AND s.deleted_at IS NULL AND m.account_id=? AND m.role IN ('owner','admin')
+`, id, hashToken(raw), string(role), exp, max, spaceID, createdBy)
 	if err != nil {
 		return CreatedInvite{}, err
+	}
+	if n, err := result.RowsAffected(); err != nil {
+		return CreatedInvite{}, err
+	} else if n != 1 {
+		return CreatedInvite{}, ErrForbidden
 	}
 	inv, err := s.getInviteByID(ctx, id)
 	if err != nil {
