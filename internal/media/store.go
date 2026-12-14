@@ -216,6 +216,22 @@ func (s *Store) ListMedia(ctx context.Context, albumID string) ([]MediaItem, err
 
 // ListMediaSorted accepts only known sort modes. Unknown modes use the default.
 func (s *Store) ListMediaSorted(ctx context.Context, albumID, mode string) ([]MediaItem, error) {
+	return listMedia(ctx, s.db, albumID, mode, -1, 0)
+}
+
+const selectMedia = `SELECT m.id, m.album_id, m.space_id, m.kind, m.original_key, m.byte_size, m.content_type,
+       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.is_cover, m.captured_at, m.deleted_at,
+       COALESCE(t.object_key, ''), COALESCE(p.object_key, '')
+FROM media m
+LEFT JOIN media_derivatives t ON t.media_id = m.id AND t.kind = 'thumb'
+LEFT JOIN media_derivatives p ON p.media_id = m.id AND p.kind = 'preview'
+`
+
+type mediaQuerier interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+func listMedia(ctx context.Context, q mediaQuerier, albumID, mode string, limit, offset int) ([]MediaItem, error) {
 	order := newestMedia
 	switch mode {
 	case "oldest":
@@ -223,15 +239,13 @@ func (s *Store) ListMediaSorted(ctx context.Context, albumID, mode string) ([]Me
 	case "uploaded":
 		order = "m.created_at DESC, m.rowid DESC"
 	}
-	rows, err := s.db.QueryContext(ctx, `
-SELECT m.id, m.album_id, m.space_id, m.kind, m.original_key, m.byte_size, m.content_type,
-       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.is_cover, m.captured_at, m.deleted_at,
-       COALESCE(t.object_key, ''), COALESCE(p.object_key, '')
-FROM media m
-LEFT JOIN media_derivatives t ON t.media_id = m.id AND t.kind = 'thumb'
-LEFT JOIN media_derivatives p ON p.media_id = m.id AND p.kind = 'preview'
-WHERE m.album_id = ? AND m.deleted_at IS NULL
-ORDER BY `+order, albumID)
+
+	// Page through the ordering index before fetching rows and derivatives.
+	rows, err := q.QueryContext(ctx, selectMedia+`
+ WHERE m.rowid IN (
+   SELECT m.rowid FROM media m WHERE m.album_id=? AND m.deleted_at IS NULL
+   ORDER BY `+order+` LIMIT ? OFFSET ?
+ ) ORDER BY `+order, albumID, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -249,14 +263,7 @@ ORDER BY `+order, albumID)
 
 // GetMedia loads a media row (including soft-deleted for auth path checks).
 func (s *Store) GetMedia(ctx context.Context, mediaID string) (MediaItem, error) {
-	row := s.db.QueryRowContext(ctx, `
-SELECT m.id, m.album_id, m.space_id, m.kind, m.original_key, m.byte_size, m.content_type,
-       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.is_cover, m.captured_at, m.deleted_at,
-       COALESCE(t.object_key, ''), COALESCE(p.object_key, '')
-FROM media m
-LEFT JOIN media_derivatives t ON t.media_id = m.id AND t.kind = 'thumb'
-LEFT JOIN media_derivatives p ON p.media_id = m.id AND p.kind = 'preview'
-WHERE m.id = ?
+	row := s.db.QueryRowContext(ctx, selectMedia+`WHERE m.id = ?
 `, mediaID)
 	item, err := scanMedia(row)
 	if errors.Is(err, sql.ErrNoRows) {

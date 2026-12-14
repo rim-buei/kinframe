@@ -28,22 +28,10 @@ func (s *Server) handleAlbumDownload(w http.ResponseWriter, r *http.Request) {
 		s.pageError(w, r, validation.Error("select at least one item"))
 		return
 	}
-	items, err := s.library.Media.ListMedia(r.Context(), access.Album.ID)
-	if err != nil {
+	selected := r.PostForm["media"]
+	if err := s.library.Media.CheckSelection(r.Context(), access.Album.ID, selected); err != nil {
 		s.pageError(w, r, err)
 		return
-	}
-	available := make(map[string]bool, len(items))
-	for i := range items {
-		available[items[i].ID] = true
-	}
-	selected := r.PostForm["media"]
-	for _, id := range selected {
-		if !available[id] {
-			s.pageError(w, r, media.ErrNotFound)
-			return
-		}
-		delete(available, id)
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="kinframe.zip"`)
 	w.Header().Set("Content-Type", "application/zip")
