@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/space"
+	"github.com/rim-buei/kinframe/internal/validation"
 )
 
 func albumJSON(a media.Album) map[string]any {
@@ -128,22 +129,43 @@ func (s *Server) handleDeleteAlbum(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func pageNumber(r *http.Request, key string, fallback int) (int, error) {
+	raw := r.URL.Query().Get(key)
+	if raw == "" {
+		return fallback, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 {
+		return 0, validation.Error("invalid " + key)
+	}
+	return n, nil
+}
+
 func (s *Server) handleListMedia(w http.ResponseWriter, r *http.Request) {
 	access, ok := s.apiAlbum(w, r, space.RoleViewer)
 	if !ok {
 		return
 	}
-	al := access.Album
-	list, err := s.library.Media.ListMediaSorted(r.Context(), al.ID, r.URL.Query().Get("sort"))
+	number, err := pageNumber(r, "page", 1)
 	if err != nil {
 		s.apiError(w, r, err)
 		return
 	}
-	out := make([]map[string]any, 0, len(list))
-	for _, m := range list {
+	size, err := pageNumber(r, "per_page", media.DefaultPageSize)
+	if err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	page, err := s.library.Media.MediaPage(r.Context(), access.Album.ID, r.URL.Query().Get("sort"), number, size)
+	if err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	out := make([]map[string]any, 0, len(page.Items))
+	for _, m := range page.Items {
 		out = append(out, mediaJSON(m))
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"media": out})
+	writeJSON(w, http.StatusOK, map[string]any{"media": out, "page": page.Number, "per_page": page.Size, "total": page.Total, "total_pages": page.Pages})
 }
 
 func (s *Server) handleUploadMedia(w http.ResponseWriter, r *http.Request) {
