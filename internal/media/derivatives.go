@@ -49,6 +49,7 @@ func BuildImageDerivatives(raw []byte) (origW, origH int, thumb, preview Derivat
 		src = resize(img, 2*previewMaxEdge, xdraw.ApproxBiLinear)
 	}
 	small := resize(src, previewMaxEdge, xdraw.CatmullRom)
+	small = orient(small, photoOrientation(raw))
 	thumb, err = encodeJPEG(resize(small, thumbMaxEdge, xdraw.CatmullRom))
 	if err != nil {
 		return 0, 0, Derivative{}, Derivative{}, err
@@ -122,4 +123,35 @@ func classifyContentType(ct, filename string) (Kind, error) {
 	default:
 		return "", validation.Error("unsupported content type")
 	}
+}
+
+// orient works on the bounded preview, so a rotation never duplicates the
+// full-resolution decode. Both exported JPEGs contain upright pixels.
+func orient(src *image.RGBA, orientation uint16) *image.RGBA {
+	if orientation <= 1 || orientation > 8 {
+		return src
+	}
+	w, h := src.Rect.Dx(), src.Rect.Dy()
+	if orientation >= 5 {
+		w, h = h, w
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < src.Rect.Dy(); y++ {
+		for x := 0; x < src.Rect.Dx(); x++ {
+			dx, dy := x, y
+			if orientation >= 5 {
+				dx, dy = y, x
+			}
+			switch orientation {
+			case 2, 3, 6, 7:
+				dx = w - 1 - dx
+			}
+			switch orientation {
+			case 3, 4, 7, 8:
+				dy = h - 1 - dy
+			}
+			dst.SetRGBA(dx, dy, src.RGBAAt(x, y))
+		}
+	}
+	return dst
 }

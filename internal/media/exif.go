@@ -6,9 +6,14 @@ import (
 	"time"
 )
 
-// Read only the primary Exif directory, never thumbnails or GPS metadata.
-// Malformed or missing metadata must not prevent a photo upload.
-func captureTime(raw []byte) *time.Time {
+// Only follow the primary IFD and its Exif pointer. Ignore GPS and thumbnails.
+type exifDirectory struct {
+	data    []byte
+	order   binary.ByteOrder
+	primary uint32
+}
+
+func readEXIF(raw []byte) *exifDirectory {
 	data := exifData(raw)
 	if len(data) < 8 {
 		return nil
@@ -22,33 +27,56 @@ func captureTime(raw []byte) *time.Time {
 	default:
 		return nil
 	}
-	// TIFF offsets are relative to the byte order marker. Check bounds
-	// before slicing and never follow directory chains.
-	find := func(offset uint32, tag, kind uint16, count uint32) []byte {
-		if offset < 8 || uint64(offset)+2 > uint64(len(data)) {
-			return nil
-		}
-		dir := data[offset:]
-		n := int(order.Uint16(dir))
-		dir = dir[2:]
-		if n > len(dir)/12 {
-			return nil
-		}
-		for i := 0; i < n; i++ {
-			field := dir[12*i:][:12]
-			if order.Uint16(field) == tag && order.Uint16(field[2:]) == kind && order.Uint32(field[4:]) == count {
-				return field[8:]
-			}
-		}
+	return &exifDirectory{data, order, order.Uint32(data[4:])}
+}
+
+// TIFF offsets are relative to the byte order marker. Check bounds
+// before slicing and never follow directory chains.
+func (d *exifDirectory) find(offset uint32, tag, kind uint16, count uint32) []byte {
+	data, order := d.data, d.order
+	if offset < 8 || uint64(offset)+2 > uint64(len(data)) {
 		return nil
 	}
-	pointer := find(order.Uint32(data[4:]), 0x8769, 4, 1)
+	dir := data[offset:]
+	n := int(order.Uint16(dir))
+	dir = dir[2:]
+	if n > len(dir)/12 {
+		return nil
+	}
+	for i := 0; i < n; i++ {
+		field := dir[12*i:][:12]
+		if order.Uint16(field) == tag && order.Uint16(field[2:]) == kind && order.Uint32(field[4:]) == count {
+			return field[8:]
+		}
+	}
+	return nil
+}
+
+func photoOrientation(raw []byte) uint16 {
+	if d := readEXIF(raw); d != nil {
+		// Orientation is a single SHORT stored inline in the primary IFD.
+		if field := d.find(d.primary, 0x0112, 3, 1); field != nil {
+			if n := d.order.Uint16(field); n >= 1 && n <= 8 {
+				return n
+			}
+		}
+	}
+	return 1
+}
+
+func captureTime(raw []byte) *time.Time {
+	d := readEXIF(raw)
+	if d == nil {
+		return nil
+	}
+	data, order := d.data, d.order
+	pointer := d.find(d.primary, 0x8769, 4, 1)
 	if pointer == nil {
 		return nil
 	}
 	directory := order.Uint32(pointer)
 	ascii := func(tag uint16, size uint32) string {
-		field := find(directory, tag, 2, size)
+		field := d.find(directory, tag, 2, size)
 		if field == nil {
 			return ""
 		}
