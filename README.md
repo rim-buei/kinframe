@@ -3,12 +3,13 @@
 Self-hosted family photo and video sharing with Google sign-in. Create a
 Space, invite family members by link, and organize media into albums.
 
-Owners and admins can open **Storage** in a space to see original and derivative sizes by album, trash usage, and free space on the shared filesystem. Totals cover database references, excluding partial uploads and pending cleanup.
+The default filesystem backend simulates archiving locally and needs no
+cloud account. [Optional S3 storage](docs/s3.md) keeps thumbnails and
+previews in Standard while the worker archives and retrieves originals.
 
-Use filesystem storage for now. It simulates archive and restore locally while
-keeping thumbnails and photo previews available. The experimental S3 adapter
-targets Glacier Flexible Retrieval. The worker does not wait for asynchronous
-AWS restores to finish, and the AWS workflow has not been validated in production.
+Owners and admins can open **Storage** to see album and trash usage, plus
+free space on local storage or recorded storage classes on S3. Totals
+exclude partial uploads and pending cleanup.
 
 ## Tech Stack
 
@@ -91,7 +92,7 @@ assets remain cacheable. JSON metadata requests accept one JSON value up to
 | `SESSION_TTL_HOURS` | Session lifetime (default 720) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth web client |
 | `DEV_FAKE_OIDC` | `1` enables a local-only "Dev login" button |
-| `STORAGE_BACKEND` | `fs` (default local), `stub`, or `s3` (experimental) |
+| `STORAGE_BACKEND` | `fs` (default local), `stub`, or [`s3`](docs/s3.md) (opt in) |
 | `STORAGE_PATH` | Filesystem root for originals/thumbs/previews (default `./data/objects` outside Compose) |
 | `MAX_UPLOAD_BYTES` | Per-file limit (default 104857600 = 100MiB) |
 
@@ -388,7 +389,7 @@ For default filesystem storage, `python3 scripts/backup.py` can create,
 verify and restore offline snapshots of SQLite, originals, previews,
 thumbnails and archive markers. Stop both writers before creating a snapshot.
 Store secrets separately and test the restore in an empty destination.
-The procedure does not back up S3 objects.
+For an S3 installation, use the [S3 recovery notes](docs/s3.md#backup-and-recovery).
 
 ### Fresh installation only
 
