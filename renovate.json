@@ -7,6 +7,11 @@
   "prConcurrentLimit": 3,
   "packageRules": [
     {
+      "description": "Keep Go module files tidy for CI",
+      "matchManagers": ["gomod"],
+      "postUpdateOptions": ["gomodTidy"]
+    },
+    {
       "description": "Keep related AWS SDK for Go v2 modules together",
       "matchManagers": ["gomod"],
       "matchPackageNames": [
