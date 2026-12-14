@@ -337,6 +337,10 @@ func (s *Store) photoDerivatives(ctx context.Context, raw []byte) (int, int, Der
 	return BuildImageDerivatives(raw)
 }
 
+func derivativeKeys(thumb, preview, suffix string) (string, string) {
+	return strings.TrimSuffix(thumb, ".jpg") + suffix, strings.TrimSuffix(preview, ".jpg") + suffix
+}
+
 // UploadMedia stores original + derivatives and inserts DB rows.
 func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, error) {
 	album, err := s.GetAlbum(ctx, opt.AlbumID)
@@ -457,14 +461,14 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 			return MediaItem{}, err
 		}
 		if photoOrientation(photo) != 1 {
-			thumbKey, previewKey = orientedKey(thumbKey), orientedKey(previewKey)
+			thumbKey, previewKey = derivativeKeys(thumbKey, previewKey, ".upright.jpg")
 		}
 		capturedAt = captureTimestamp(photo)
 		details = cameraDetails(photo)
 		width, height = &ow, &oh
 		thumb, preview = th, pr
 	case KindVideo:
-		thumbKey, previewKey = videoKey(thumbKey), videoKey(previewKey)
+		thumbKey, previewKey = derivativeKeys(thumbKey, previewKey, ".frame.jpg")
 		th, pr, err := s.videoFileDerivatives(ctx, input)
 		if err != nil {
 			return MediaItem{}, err

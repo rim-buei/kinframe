@@ -5,33 +5,15 @@ import (
 	"errors"
 	"os"
 	"os/exec"
-	"strings"
 	"time"
 
 	"github.com/rim-buei/kinframe/internal/validation"
 )
 
 const videoFormats = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpeg,mpegts,flv,ogg,asf"
-const videoSuffix = ".frame.jpg"
-
-func videoKey(key string) string { return strings.TrimSuffix(key, ".jpg") + videoSuffix }
 
 // FFmpeg needs a seekable input for MP4 files with metadata at the end.
 // Give it only a private file descriptor, never a user-supplied path or URL.
-func (s *Store) videoDerivatives(ctx context.Context, raw []byte) (Derivative, Derivative, error) {
-	input, err := os.CreateTemp("", "kinframe-video-*")
-	if err != nil {
-		return Derivative{}, Derivative{}, err
-	}
-	defer input.Close()
-	if err = os.Remove(input.Name()); err != nil {
-		return Derivative{}, Derivative{}, err
-	}
-	if _, err = input.Write(raw); err != nil {
-		return Derivative{}, Derivative{}, err
-	}
-	return s.videoFileDerivatives(ctx, input)
-}
 func (s *Store) videoFileDerivatives(ctx context.Context, input *os.File) (Derivative, Derivative, error) {
 	select {
 	case s.decodeSlot <- struct{}{}:

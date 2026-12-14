@@ -184,20 +184,6 @@ invalid video or failure to extract a frame prevents that upload. MP4 and
 WebM are covered by integration tests. Archived video thumbnails remain
 visible while playback and original downloads require restoration.
 
-For existing videos with placeholder images, first
-[back up the data](docs/recovery.md). Stop the app and worker and use the
-updated image with the same Compose project and files as the deployment.
-
-```bash
-docker compose run --rm --no-deps app backfill-video
-```
-
-For native installs use `go run ./cmd/kinframe backfill-video` with the app's
-settings. This filesystem-only command skips archived albums and previously
-processed videos. It leaves old files in place and switches database references
-after writing both JPEGs. Allow space for the new images and repeat after
-restoring archived albums. Cached thumbnails may remain visible for an hour.
-
 ## Manage an active album
 
 Owners, admins and editors can change the title and description under
@@ -264,44 +250,12 @@ Before decoding, kinframe checks the image header for a maximum of 52,000,000
 pixels and 16,384 pixels on either axis. The per-file byte limit still applies.
 The app processes one photo decode at a time per media store and scales large
 images in stages. These limits reduce peak memory usage but do not cap total
-process memory. Concurrent requests can still buffer original files.
+process memory. Allow space for temporary files and decoded pixels.
 
 For new JPEG, PNG and WebP photos, thumbnails and previews follow all eight
 EXIF Orientation values, including mirrored images. Missing or invalid
 orientation defaults to the encoded order. Original downloads, checksums and
 original dimensions remain unchanged.
-
-To correct existing photos on filesystem storage, first [back up the data](docs/recovery.md).
-Use the updated app image and the same Compose project and files as the deployment.
-Keep app and worker stopped during this maintenance operation.
-
-```bash
-docker compose run --rm --no-deps app backfill-orientation
-```
-
-For native installs run `go run ./cmd/kinframe backfill-orientation` with the
-app's database, storage and size settings. The command scans active photos,
-skips archived albums and only rebuilds pairs that require correction.
-It writes new JPEGs before switching both database references in one
-transaction. Allow extra disk space for the retained old files. A rerun
-skips corrected pairs. Repeat after restoring an archived album. Previously
-cached previews may remain visible until the browser cache expires.
-
-### Import dates and camera details from existing photos
-
-After backing up the database and upgrading the app, run the following
-command with the same database and filesystem storage as the app.
-
-```bash
-docker compose run --rm --no-deps app backfill-exif
-```
-
-For production, include both Compose files as in the HTTPS instructions.
-Outside Compose, use `go run ./cmd/kinframe backfill-exif` with the app's
-environment. This optional command reads one photo at a time and only fills
-missing dates and camera details. It skips deleted items and albums outside the active state.
-Run it again after restoring an album. Originals that cannot be read or
-exceed the current upload limit count as failures. Missing EXIF is normal.
 
 ## Upload timeouts and retries
 
@@ -438,7 +392,7 @@ rolling back to such a build.
 ## Project layout
 
 ```
-cmd/kinframe/          # entrypoint: app | worker | backfill-exif | backfill-orientation | backfill-video | version
+cmd/kinframe/          # entrypoint: app | worker | version
 internal/
   config/              # env-based config
   db/                  # SQLite transactions, timestamps and goose migrations

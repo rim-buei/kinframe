@@ -15,7 +15,6 @@ import (
 	"github.com/rim-buei/kinframe/internal/db"
 	"github.com/rim-buei/kinframe/internal/httpapi"
 	"github.com/rim-buei/kinframe/internal/jobs"
-	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/storage"
 )
 
@@ -28,8 +27,6 @@ func main() {
 
 func run() error {
 	fs := flag.NewFlagSet(os.Args[0], flag.ExitOnError)
-	cfgPath := fs.String("config", "", "optional path to config file (unused)")
-	_ = cfgPath
 	if err := fs.Parse(os.Args[1:]); err != nil {
 		return err
 	}
@@ -40,6 +37,9 @@ func run() error {
 		cmd = args[0]
 	}
 
+	if len(args) > 1 || (cmd != "version" && cmd != "app" && cmd != "worker") {
+		return fmt.Errorf("usage: kinframe [app|worker|version]")
+	}
 	if cmd == "version" {
 		fmt.Println("kinframe 0.4.0-glacier")
 		return nil
@@ -93,32 +93,11 @@ func run() error {
 		}
 		logger.Info("starting app", "addr", cfg.HTTPAddr, "public_base_url", cfg.PublicBaseURL, "storage", backendLabel)
 		return srv.ListenAndServe(ctx)
-	case "backfill-exif", "backfill-orientation", "backfill-video":
-		if _, ok := objects.(*storage.FSStore); !ok {
-			return fmt.Errorf("%s requires filesystem storage", cmd)
-		}
-		store := media.NewStore(database, objects, cfg.MaxUploadBytes)
-		backfill := store.BackfillCaptureTimes
-		switch cmd {
-		case "backfill-video":
-			backfill = store.BackfillVideoFrames
-		case "backfill-orientation":
-			backfill = store.BackfillOrientation
-		}
-		updated, failed, err := backfill(ctx)
-		logger.Info(cmd, "updated", updated, "failed", failed)
-		if err != nil {
-			return err
-		}
-		if failed > 0 {
-			return fmt.Errorf("could not process %d originals", failed)
-		}
-		return nil
 	case "worker":
 		w := jobs.NewWorker(cfg, database, logger, objects)
 		logger.Info("starting worker", "storage", backendLabel)
 		return w.Run(ctx)
 	default:
-		return fmt.Errorf("unknown command %q (want app|worker|backfill-exif|backfill-orientation|backfill-video|version)", cmd)
+		return fmt.Errorf("unknown command %q (want app|worker|version)", cmd)
 	}
 }
