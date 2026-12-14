@@ -15,8 +15,22 @@ import (
 //go:embed schema.sql
 var schema string
 
+//go:embed s3.sql
+var s3Schema string
+
 // Open opens a SQLite database with WAL and a busy timeout.
 func Open(path string) (*sql.DB, error) {
+	return openDatabase(path, "", "")
+}
+
+func OpenS3(path, bucket, endpoint string) (*sql.DB, error) {
+	if bucket == "" {
+		return nil, fmt.Errorf("missing S3 bucket")
+	}
+	return openDatabase(path, bucket, endpoint)
+}
+
+func openDatabase(path, bucket, endpoint string) (*sql.DB, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, fmt.Errorf("create db dir: %w", err)
 	}
@@ -32,7 +46,7 @@ func Open(path string) (*sql.DB, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1) // single writer per process; app + worker share volume carefully
-	if err := initialize(db); err != nil {
+	if err := initialize(db, bucket, endpoint); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("initialize SQLite: %w", err)
 	}
@@ -45,7 +59,11 @@ func Open(path string) (*sql.DB, error) {
 
 // Serialize first startup across the app and worker. Never apply DDL to an
 // existing installation, even if a table or index is missing.
-func initialize(db *sql.DB) error {
+func initialize(db *sql.DB, bucket, endpoint string) error {
+	ddl := schema
+	if bucket != "" {
+		ddl += "\n" + s3Schema
+	}
 	if _, err := db.Exec("BEGIN IMMEDIATE"); err != nil {
 		return err
 	}
@@ -57,7 +75,7 @@ func initialize(db *sql.DB) error {
 		return err
 	}
 	if actual == "" {
-		if _, err := db.Exec(schema); err != nil {
+		if _, err := db.Exec(ddl); err != nil {
 			return err
 		}
 	} else {
@@ -67,7 +85,7 @@ func initialize(db *sql.DB) error {
 			return err
 		}
 		defer reference.Close()
-		if _, err = reference.Exec(schema); err != nil {
+		if _, err = reference.Exec(ddl); err != nil {
 			return err
 		}
 		var expected string
@@ -76,6 +94,20 @@ func initialize(db *sql.DB) error {
 		}
 		if actual != expected {
 			return fmt.Errorf("incompatible database schema: use a fresh database or the matching kinframe build")
+		}
+	}
+	if bucket != "" {
+		if actual == "" {
+			if _, err := db.Exec("INSERT INTO s3_destination VALUES (1,?,?)", bucket, endpoint); err != nil {
+				return err
+			}
+		}
+		var matches bool
+		if err := db.QueryRow("SELECT bucket=? AND endpoint=? FROM s3_destination WHERE id=1", bucket, endpoint).Scan(&matches); err != nil {
+			return err
+		}
+		if !matches {
+			return fmt.Errorf("S3 bucket or endpoint differs from this database's destination")
 		}
 	}
 	_, err := db.Exec("COMMIT")

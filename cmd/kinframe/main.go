@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"flag"
 	"fmt"
 	"log/slog"
@@ -62,16 +63,21 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	database, err := db.Open(cfg.DatabasePath)
-	if err != nil {
-		return fmt.Errorf("db open: %w", err)
-	}
-	defer database.Close()
-
 	objects, backendLabel, err := storage.NewFromConfig(cfg)
 	if err != nil {
 		return fmt.Errorf("storage: %w", err)
 	}
+
+	var database *sql.DB
+	if _, ok := objects.(*storage.S3Store); ok {
+		database, err = db.OpenS3(cfg.DatabasePath, cfg.S3Bucket, cfg.S3Endpoint)
+	} else {
+		database, err = db.Open(cfg.DatabasePath)
+	}
+	if err != nil {
+		return fmt.Errorf("db open: %w", err)
+	}
+	defer database.Close()
 
 	switch cmd {
 	case "app":

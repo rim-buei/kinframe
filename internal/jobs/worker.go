@@ -96,7 +96,17 @@ func (w *Worker) tick(ctx context.Context) error {
 	runErr := w.runJob(runCtx, job)
 	stop()
 	<-done
-	if runErr != nil && job.Type == TypeAlbumArchive && !errors.Is(runErr, ErrJobConflict) {
+	_, remote := w.store.(remoteArchive)
+	if remote && (errors.Is(runErr, errWaiting) || ctx.Err() != nil && runErr != nil) {
+		finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		return w.queue.deferRemote(finishCtx, job, ctx.Err() != nil)
+	}
+	if runErr != nil && job.Type == TypeAlbumArchive && !errors.Is(runErr, ErrJobConflict) && remote {
+		// An archived S3 object cannot be rolled back synchronously. Leave
+		// originals locked and allow the owner to request a full restore.
+		runErr = errors.Join(runErr, errIncompleteRollback)
+	} else if runErr != nil && job.Type == TypeAlbumArchive && !errors.Is(runErr, ErrJobConflict) {
 		if rollbackErr := w.rollbackArchive(ctx, job); rollbackErr != nil {
 			runErr = errors.Join(runErr, errIncompleteRollback, rollbackErr)
 		}
@@ -114,6 +124,9 @@ func (w *Worker) tick(ctx context.Context) error {
 }
 
 func (w *Worker) runJob(ctx context.Context, job Job) error {
+	if remote, ok := w.store.(remoteArchive); ok {
+		return w.runRemote(ctx, job, remote)
+	}
 	keys, err := w.media.ListOriginalKeys(ctx, job.AlbumID)
 	if err != nil {
 		return err

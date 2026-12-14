@@ -140,7 +140,7 @@ const leaseTimeout = 5 * time.Minute
 // progress and completion writes from the previous worker.
 func (q *Queue) LeaseOne(ctx context.Context) (Job, error) {
 	return scanJob(q.db.QueryRowContext(ctx, `
-UPDATE jobs SET status='running', attempts=attempts+1, progress_pct=0, updated_at=datetime('now')
+UPDATE jobs SET status='running', attempts=attempts+1, updated_at=datetime('now')
 WHERE id=(SELECT id FROM jobs WHERE
  (status='queued' AND run_after<=datetime('now'))
  OR (status='running' AND updated_at<=datetime('now',?))

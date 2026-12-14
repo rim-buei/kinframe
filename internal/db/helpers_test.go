@@ -82,3 +82,20 @@ func TestConcurrentFirstStart(t *testing.T) {
 		}
 	}
 }
+
+func TestS3DestinationBinding(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "remote.db")
+	database, err := OpenS3(path, "family", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	database.Close()
+	if other, err := OpenS3(path, "elsewhere", ""); err == nil {
+		other.Close()
+		t.Fatal("bucket mismatch accepted")
+	}
+	if local, err := Open(path); err == nil {
+		local.Close()
+		t.Fatal("S3 database opened as filesystem")
+	}
+}

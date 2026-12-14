@@ -25,6 +25,7 @@ func jobJSON(j jobs.Job) map[string]any {
 		"eta_seconds":  j.ETASeconds,
 		"error":        nullIfEmpty(j.Error),
 		"attempts":     j.Attempts,
+		"next_check":   j.RunAfter.UTC().Format(time.RFC3339),
 		"created_at":   j.CreatedAt.UTC().Format(time.RFC3339),
 		"updated_at":   j.UpdatedAt.UTC().Format(time.RFC3339),
 	}
