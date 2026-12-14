@@ -37,7 +37,7 @@ func (s *Store) PurgeMedia(ctx context.Context, spaceID string, ids []string) er
 	}
 	return database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
 		const where = `space_id=? AND id IN (SELECT value FROM json_each(?)) AND deleted_at IS NOT NULL AND deleted_with_album=0
- AND EXISTS (SELECT 1 FROM albums WHERE id=media.album_id AND space_id=media.space_id AND deleted_at IS NULL AND archive_state='hot')`
+ AND EXISTS (SELECT 1 FROM albums WHERE id=media.album_id AND space_id=media.space_id AND deleted_at IS NULL AND archive_state='hot' AND ` + activeAlbumSpace + `)`
 		var count int
 		if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM media WHERE "+where, spaceID, string(raw)).Scan(&count); err != nil {
 			return err
@@ -58,7 +58,7 @@ func (s *Store) PurgeAlbum(ctx context.Context, spaceID, albumID string) error {
 func purgeAlbum(ctx context.Context, tx *sql.Tx, spaceID, albumID string) error {
 	var eligible bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM albums WHERE id=? AND space_id=?
- AND archive_state='hot' AND deleted_at IS NOT NULL
+ AND archive_state='hot' AND deleted_at IS NOT NULL AND `+activeAlbumSpace+`
  AND NOT EXISTS(SELECT 1 FROM media WHERE album_id=albums.id AND (deleted_at IS NULL OR space_id<>albums.space_id))
  AND NOT EXISTS(SELECT 1 FROM jobs WHERE album_id=albums.id AND status IN ('running','queued')))`, albumID, spaceID).Scan(&eligible)
 	if err != nil {

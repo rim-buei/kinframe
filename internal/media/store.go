@@ -106,12 +106,17 @@ func (s *Store) CreateAlbum(ctx context.Context, spaceID, title, description, cr
 		return Album{}, validation.Error("title required")
 	}
 	id := uuid.NewString()
-	_, err := s.db.ExecContext(ctx, `
+	res, err := s.db.ExecContext(ctx, `
 INSERT INTO albums (id, space_id, title, description, created_by)
-VALUES (?, ?, ?, ?, ?)
-`, id, spaceID, title, strings.TrimSpace(description), createdBy)
+SELECT ?, id, ?, ?, ? FROM spaces WHERE id=? AND deleted_at IS NULL
+`, id, title, strings.TrimSpace(description), createdBy, spaceID)
 	if err != nil {
 		return Album{}, err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return Album{}, err
+	} else if n == 0 {
+		return Album{}, ErrNotFound
 	}
 	return s.GetAlbum(ctx, id)
 }
@@ -152,6 +157,9 @@ FROM albums WHERE id = ? AND deleted_at IS NULL
 	return a, err
 }
 
+// Recheck space visibility at the write, even after HTTP authorization.
+const activeAlbumSpace = "EXISTS (SELECT 1 FROM spaces WHERE id=albums.space_id AND deleted_at IS NULL)"
+
 // UpdateAlbum updates title/description.
 func (s *Store) UpdateAlbum(ctx context.Context, albumID, title, description string) (Album, error) {
 	title = strings.TrimSpace(title)
@@ -159,8 +167,7 @@ func (s *Store) UpdateAlbum(ctx context.Context, albumID, title, description str
 		return Album{}, validation.Error("title required")
 	}
 	res, err := s.db.ExecContext(ctx, `
-UPDATE albums SET title = ?, description = ?, updated_at = datetime('now') WHERE id = ? AND archive_state='hot' AND deleted_at IS NULL
-`, title, strings.TrimSpace(description), albumID)
+UPDATE albums SET title = ?, description = ?, updated_at = datetime('now') WHERE id = ? AND archive_state='hot' AND deleted_at IS NULL AND `+activeAlbumSpace, title, strings.TrimSpace(description), albumID)
 	if err != nil {
 		return Album{}, err
 	}
@@ -182,7 +189,7 @@ func (s *Store) DeleteAlbum(ctx context.Context, albumID string) error {
 	return database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx, `
 UPDATE albums SET deleted_at=datetime('now'), updated_at=datetime('now')
-WHERE id=? AND archive_state='hot' AND deleted_at IS NULL`, albumID)
+WHERE id=? AND archive_state='hot' AND deleted_at IS NULL AND `+activeAlbumSpace, albumID)
 		if err != nil {
 			return err
 		}
@@ -428,7 +435,10 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 		var maxItems sql.NullInt64
 		err := tx.QueryRowContext(ctx, `
 UPDATE albums SET updated_at=datetime('now')
-WHERE id=? AND archive_state='hot' AND deleted_at IS NULL RETURNING max_items`, album.ID).Scan(&maxItems)
+WHERE id=? AND archive_state='hot' AND deleted_at IS NULL
+AND EXISTS (SELECT 1 FROM spaces s JOIN memberships m ON m.space_id=s.id
+ WHERE s.id=albums.space_id AND s.deleted_at IS NULL AND m.account_id=? AND m.role IN ('owner','admin','editor'))
+RETURNING max_items`, album.ID, opt.UploadedBy).Scan(&maxItems)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrForbiddenEdit
 		}
@@ -481,7 +491,7 @@ func (s *Store) SoftDeleteMedia(ctx context.Context, albumID, mediaID string) er
 	result, err := s.db.ExecContext(ctx, `
 UPDATE media SET is_cover=0, deleted_at = datetime('now')
 WHERE id = ? AND album_id = ? AND deleted_at IS NULL
-  AND EXISTS (SELECT 1 FROM albums WHERE id = media.album_id AND archive_state = 'hot')
+  AND EXISTS (SELECT 1 FROM albums WHERE id = media.album_id AND archive_state = 'hot' AND `+activeAlbumSpace+`)
 `, mediaID, albumID)
 	if err != nil {
 		return err

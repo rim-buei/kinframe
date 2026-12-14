@@ -29,7 +29,7 @@ func (s *Store) ChangeSelection(ctx context.Context, source, action, target stri
 	return database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
 		var space string
 		err := tx.QueryRowContext(ctx, `UPDATE albums SET updated_at=datetime('now')
- WHERE id=? AND deleted_at IS NULL AND archive_state='hot' RETURNING space_id`, source).Scan(&space)
+ WHERE id=? AND deleted_at IS NULL AND archive_state='hot' AND `+activeAlbumSpace+` RETURNING space_id`, source).Scan(&space)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrForbiddenEdit
 		}

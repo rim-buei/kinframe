@@ -45,7 +45,7 @@ func (s *Store) ListAlbumCards(ctx context.Context, spaceID string) ([]AlbumCard
 func (s *Store) SetCover(ctx context.Context, albumID, photoID string) error {
 	return database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx, `UPDATE albums SET updated_at=datetime('now')
- WHERE id=? AND deleted_at IS NULL AND archive_state='hot'`, albumID)
+ WHERE id=? AND deleted_at IS NULL AND archive_state='hot' AND `+activeAlbumSpace, albumID)
 		if err != nil {
 			return err
 		}

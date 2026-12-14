@@ -118,3 +118,31 @@ func TestCleanupAfterLostWriteResponse(t *testing.T) {
 		t.Fatal("orphan original")
 	}
 }
+
+func TestUploadRechecksSpaceAccessAtCommit(t *testing.T) {
+	for _, change := range []string{"UPDATE spaces SET deleted_at=datetime('now')", "UPDATE memberships SET role='viewer'", "DELETE FROM memberships"} {
+		t.Run(change, func(t *testing.T) {
+			ctx := t.Context()
+			st, sp, user := setupMedia(t)
+			album, err := st.CreateAlbum(ctx, sp, "Trip", "", user)
+			if err != nil {
+				t.Fatal(err)
+			}
+			obj := &afterWriteStore{ObjectStore: st.objects, after: func() error { _, err := st.db.Exec(change); return err }}
+			st.objects = obj
+			_, err = st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedBy: user, Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
+			if !errors.Is(err, ErrForbiddenEdit) {
+				t.Fatal(err)
+			}
+			if obj.lastKey == "" {
+				t.Fatal("expected an in-flight upload")
+			}
+			if _, err := obj.Get(ctx, obj.lastKey); !errors.Is(err, fs.ErrNotExist) {
+				t.Fatal("unexpected object", err)
+			}
+			if items, err := st.ListMedia(ctx, album.ID); err != nil || len(items) != 0 {
+				t.Fatal(items, err)
+			}
+		})
+	}
+}

@@ -92,3 +92,44 @@ func TestTrashPages(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDeletedSpacePreservesTrash(t *testing.T) {
+	ctx := t.Context()
+	st, sp, user := setupMedia(t)
+	a, err := st.CreateAlbum(ctx, sp, "Trip", "", user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := st.CreateAlbum(ctx, sp, "Home", "", user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	photo := uploadPhoto(t, st, a.ID, user, testutil.JPEG(t))
+	if err := st.SoftDeleteMedia(ctx, a.ID, photo.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.DeleteAlbum(ctx, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.db.Exec("UPDATE spaces SET deleted_at=datetime('now')"); err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{photo.ID}
+	if _, err := st.CreateAlbum(ctx, sp, "New", "", user); !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
+	}
+	for _, err := range []error{st.RestoreMedia(ctx, sp, ids), st.RestoreAlbum(ctx, sp, b.ID), st.PurgeMedia(ctx, sp, ids), st.PurgeAlbum(ctx, sp, b.ID)} {
+		if !errors.Is(err, ErrNotFound) {
+			t.Fatal("expected hidden space", err)
+		}
+	}
+	if _, err := st.db.Exec("UPDATE spaces SET deleted_at=NULL"); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RestoreAlbum(ctx, sp, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RestoreMedia(ctx, sp, ids); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -60,7 +60,7 @@ FROM entries e ORDER BY deleted_at DESC, id, kind`, spaceID, spaceID, DefaultPag
 func (s *Store) RestoreAlbum(ctx context.Context, spaceID, albumID string) error {
 	return database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
 		result, err := tx.ExecContext(ctx, `UPDATE albums SET deleted_at=NULL, updated_at=datetime('now')
- WHERE id=? AND space_id=? AND deleted_at IS NOT NULL AND archive_state='hot'`, albumID, spaceID)
+ WHERE id=? AND space_id=? AND deleted_at IS NOT NULL AND archive_state='hot' AND `+activeAlbumSpace, albumID, spaceID)
 		if err != nil {
 			return err
 		}
@@ -89,7 +89,7 @@ func (s *Store) RestoreMedia(ctx context.Context, spaceID string, ids []string) 
  WHERE space_id=? AND deleted_at IS NOT NULL AND deleted_with_album=0
  AND id IN (SELECT value FROM json_each(?))
  AND EXISTS (SELECT 1 FROM albums WHERE id=media.album_id AND space_id=media.space_id
- AND deleted_at IS NULL AND archive_state='hot')`, spaceID, string(raw))
+ AND deleted_at IS NULL AND archive_state='hot' AND `+activeAlbumSpace+`)`, spaceID, string(raw))
 		if err != nil {
 			return err
 		}
