@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -44,22 +45,30 @@ type Config struct {
 
 // Load reads configuration from environment variables with sensible defaults.
 func Load() (Config, error) {
-	ttlHours := getenvInt64("SESSION_TTL_HOURS", 720) // 30 days
-	if ttlHours < 1 {
-		return Config{}, fmt.Errorf("SESSION_TTL_HOURS must be >= 1")
+	ttlHours, err := envInteger("SESSION_TTL_HOURS", 720, 1, math.MaxInt64/int64(time.Hour))
+	if err != nil {
+		return Config{}, err
 	}
-
-	days, err := strconv.Atoi(getenv("TRASH_RETENTION_DAYS", "0"))
-	if err != nil || days < 0 || days > 36500 {
-		return Config{}, fmt.Errorf("TRASH_RETENTION_DAYS must be between 0 and 36500")
+	retentionDays, err := envInteger("TRASH_RETENTION_DAYS", 0, 0, 36500)
+	if err != nil {
+		return Config{}, err
+	}
+	// Upload readers need one extra byte to detect oversized requests.
+	uploadBytes, err := envInteger("MAX_UPLOAD_BYTES", 100<<20, 1, math.MaxInt64-1)
+	if err != nil {
+		return Config{}, err
+	}
+	fakeOIDC, err := envBool("DEV_FAKE_OIDC")
+	if err != nil {
+		return Config{}, err
 	}
 
 	cfg := Config{
-		TrashRetentionDays:  days,
+		TrashRetentionDays:  int(retentionDays),
 		HTTPAddr:            getenv("HTTP_ADDR", ":8080"),
 		DatabasePath:        getenv("DATABASE_PATH", "/data/app.db"),
 		PublicBaseURL:       strings.TrimRight(getenv("PUBLIC_BASE_URL", "http://localhost:8080"), "/"),
-		MaxUploadBytes:      getenvInt64("MAX_UPLOAD_BYTES", 100*1024*1024),
+		MaxUploadBytes:      uploadBytes,
 		ThemesDir:           getenv("THEMES_DIR", "/themes"),
 		SessionSecret:       os.Getenv("SESSION_SECRET"),
 		SessionTTL:          time.Duration(ttlHours) * time.Hour,
@@ -73,7 +82,7 @@ func Load() (Config, error) {
 		GlacierStorageClass: getenv("GLACIER_STORAGE_CLASS", "GLACIER"), // Glacier Flexible Retrieval
 		GoogleClientID:      os.Getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret:  os.Getenv("GOOGLE_CLIENT_SECRET"),
-		DevFakeOIDC:         getenvBool("DEV_FAKE_OIDC", false),
+		DevFakeOIDC:         fakeOIDC,
 	}
 	return cfg, nil
 }
@@ -91,29 +100,25 @@ func getenv(key, fallback string) string {
 	return fallback
 }
 
-func getenvInt64(key string, fallback int64) int64 {
-	v := os.Getenv(key)
-	if v == "" {
-		return fallback
+func envInteger(key string, fallback, minimum, maximum int64) (int64, error) {
+	raw := os.Getenv(key)
+	if raw == "" {
+		return fallback, nil
 	}
-	n, err := strconv.ParseInt(v, 10, 64)
-	if err != nil {
-		return fallback
+	value, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || value < minimum || value > maximum {
+		return 0, fmt.Errorf("%s must be an integer between %d and %d", key, minimum, maximum)
 	}
-	return n
+	return value, nil
 }
 
-func getenvBool(key string, fallback bool) bool {
-	v := strings.TrimSpace(strings.ToLower(os.Getenv(key)))
-	if v == "" {
-		return fallback
-	}
-	switch v {
+func envBool(key string) (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
 	case "1", "true", "yes", "on":
-		return true
-	case "0", "false", "no", "off":
-		return false
+		return true, nil
+	case "", "0", "false", "no", "off":
+		return false, nil
 	default:
-		return fallback
+		return false, fmt.Errorf("%s must be a boolean (use 0 or 1)", key)
 	}
 }

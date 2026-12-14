@@ -25,6 +25,9 @@ AWS restores to finish, and the AWS workflow has not been validated in productio
 
 ## Quickstart (Docker Compose)
 
+Use a **new, empty data volume** for this build. It will reject databases
+from previous schemas. Keep your previous installation and backups intact.
+
 ```bash
 [ -e .env ] || cp .env.example .env
 # Set SESSION_SECRET in .env to the output of openssl rand -hex 32.
@@ -78,6 +81,11 @@ assets remain cacheable. JSON metadata requests accept one JSON value up to
 
 | Variable | Purpose |
 |----------|---------|
+| `KINFRAME_DOMAIN` | Production Compose hostname used by Caddy and the app |
+| `HTTP_ADDR` | Native HTTP listener (default `:8080`) |
+| `DATABASE_PATH` | SQLite file (default `/data/app.db`) |
+| `THEMES_DIR` | Theme assets (default `/themes`) |
+| `TRASH_RETENTION_DAYS` | Days before permanent deletion (0 disables expiry) |
 | `PUBLIC_BASE_URL` | Absolute origin for OIDC redirect URIs |
 | `SESSION_SECRET` | **Required.** Random cookie key material (minimum 32 bytes outside localhost) |
 | `SESSION_TTL_HOURS` | Session lifetime (default 720) |
@@ -86,6 +94,12 @@ assets remain cacheable. JSON metadata requests accept one JSON value up to
 | `STORAGE_BACKEND` | `fs` (default local), `stub`, or `s3` (experimental) |
 | `STORAGE_PATH` | Filesystem root for originals/thumbs/previews (default `./data/objects` outside Compose) |
 | `MAX_UPLOAD_BYTES` | Per-file limit (default 104857600 = 100MiB) |
+
+Set positive integers for the session lifetime and upload limit. Invalid
+numbers and unrecognized boolean values stop startup. Compose sets the
+listener, database path and theme directory inside the container. Keep
+`STORAGE_PATH` unset for the default persistent volume. In a native install
+without an explicit backend, setting `S3_BUCKET` selects S3.
 
 Register this redirect URI with Google:
 
