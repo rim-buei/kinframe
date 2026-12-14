@@ -49,11 +49,11 @@
   <script defer src="/themes/default/static/upload.js"></script>
   <form class="upload-panel" data-endpoint="/api/albums/{{.Album.ID}}/media" data-limit="{{.UploadLimit}}" method="post" action="/albums/{{.Album.ID}}/upload{{template "gallery-query" $}}" enctype="multipart/form-data">
     <div class="stack">
-      <input type="file" name="file" accept="image/*,video/*" multiple required aria-label="Choose photos or videos" aria-describedby="upload-help">
+      <input type="file" name="file" accept="image/*,video/*,.heic,.heif,.mov" multiple required aria-label="Choose photos or videos" aria-describedby="upload-help">
       <button type="submit">Upload</button>
       <button type="button" class="ghost" data-pause hidden>Pause after this file</button>
     </div>
-    <p id="upload-help">Choose one or more photos or videos. Up to {{fileSize .UploadLimit}} each. Photos up to 52 MP and 16,384 pixels per side.</p>
+    <p id="upload-help">Choose photos (including HEIC and HEIF) or videos. Up to {{fileSize .UploadLimit}} each. Photos up to 52 MP and 16,384 pixels per side.</p>
     <p role="status" data-summary></p>
     <progress hidden aria-label="Upload progress" max="100" value="0"></progress>
     <ol hidden aria-label="Selected files"></ol>
@@ -106,7 +106,7 @@
       <label class="pick"><input type="checkbox" form="selection" name="media" value="{{.ID}}" aria-label="Select {{.Kind}} {{itemNumber $i}}"></label>
       {{end}}
       {{if eq .Kind "photo"}}
-      <a data-photo {{if eq $.Album.ArchiveState "hot"}}data-original="/api/media/{{.ID}}/file?kind=original" data-filename="kinframe-{{.ID}}"{{end}} href="/api/media/{{.ID}}/file?kind=preview"><img loading="lazy" src="/api/media/{{.ID}}/file?kind=thumb" alt="View photo {{itemNumber $i}}"></a>
+      <a data-photo data-details="{{with .CapturedAt}}Taken {{.Format "Jan 2, 2006 15:04:05 -07:00"}}{{else}}Uploaded {{.CreatedAt.Format "Jan 2, 2006"}}{{end}}{{if and .Width .Height}} · {{.Width}} × {{.Height}}{{end}} · {{fileSize .ByteSize}}{{if .CameraDetails}} · {{.CameraDetails}}{{end}}" {{if eq $.Album.ArchiveState "hot"}}data-original="/api/media/{{.ID}}/file?kind=original" data-filename="kinframe-{{.ID}}"{{end}} href="/api/media/{{.ID}}/file?kind=preview"><img loading="lazy" src="/api/media/{{.ID}}/file?kind=thumb" alt="View photo {{itemNumber $i}}"></a>
       {{else if eq $.Album.ArchiveState "hot"}}
       <a class="video-tile" data-video data-poster="/api/media/{{.ID}}/file?kind=preview" data-filename="kinframe-{{.ID}}" href="/api/media/{{.ID}}/file?kind=original">
         <img loading="lazy" src="/api/media/{{.ID}}/file?kind=thumb" alt="Play video {{itemNumber $i}}">
@@ -145,17 +145,22 @@
   <p class="empty">No media yet.</p>
   {{end}}
 
-  <dialog class="viewer" aria-label="Media viewer">
+  <dialog data-first="{{.FirstItem}}" data-total="{{.Page.Total}}" class="viewer" aria-label="Media viewer">
     <div class="viewer-bar">
       <span aria-live="polite"></span>
       {{if eq .Album.ArchiveState "hot"}}<a data-download download>Download</a>{{end}}
       <button type="button" data-close autofocus>Close</button>
     </div>
-    <img alt="">
+    <div class="photo-stage">
+      <img alt="" draggable="false">
+      <div class="photo-info" id="photo-info" hidden></div>
+    </div>
     <video controls playsinline preload="metadata" hidden></video>
     <p role="alert" hidden>Could not load this preview.</p>
     <div class="viewer-bar">
       <button type="button" data-step="-1">← Previous</button>
+      <button type="button" data-zoom aria-label="Zoom photo">1×</button>
+      <button type="button" data-info aria-expanded="false" aria-controls="photo-info">Info</button>
       <button type="button" data-step="1">Next →</button>
     </div>
   </dialog>

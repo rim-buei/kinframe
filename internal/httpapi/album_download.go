@@ -84,10 +84,10 @@ func (s *Server) addOriginal(r *http.Request, archive *zip.Writer, index int, al
 	reader := bufio.NewReader(src)
 	prefix, _ := reader.Peek(512)
 	ct, _, _ = mime.ParseMediaType(ct)
-	if item.Kind == media.KindPhoto {
+	if item.Kind == media.KindPhoto && ct != "image/heic" && ct != "image/heif" {
 		ct = http.DetectContentType(prefix)
 	}
-	ext := map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif",
+	ext := map[string]string{"image/heic": ".heic", "image/heif": ".heif", "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif",
 		"video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm", "video/x-m4v": ".m4v"}[ct]
 	if ext == "" {
 		ext = ".bin"

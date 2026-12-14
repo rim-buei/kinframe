@@ -146,10 +146,24 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
 
 Run the test suite without Google or AWS credentials with `go test ./...`.
 
+## Photo viewer and HEIF
+
+Swipe or use the arrow keys to move between photos, including across pages.
+Pinch to zoom, drag to pan, or use the zoom button. **Info** shows available
+dimensions, dates, camera, lens, focal length, aperture, exposure and ISO.
+The app does not extract GPS coordinates. Downloaded originals can still
+contain GPS data and other private metadata.
+
+Native HEIC and HEIF imports require ImageMagick 7 with the HEIC delegate
+(`magick -list format`). Docker includes the decoder. Kinframe uses the first
+still image for JPEG previews and preserves the original bytes. Extra frames
+and depth maps are not displayed. Metadata availability depends on the
+decoder. Conversion has a 30-second timeout.
+
 ## Video playback and thumbnails
 
 Select a video to play the original inline with native playback controls.
-Use the viewer buttons to move between photos and videos on the current page.
+Use the viewer buttons to move between photos and videos across pages.
 The filesystem backend supports byte ranges for seeking. Codec support depends
 on the browser. Use **Download** if playback fails. Kinframe does not transcode
 the original. A video-only album uses its newest video as its cover.
@@ -264,7 +278,7 @@ transaction. Allow extra disk space for the retained old files. A rerun
 skips corrected pairs. Repeat after restoring an archived album. Previously
 cached previews may remain visible until the browser cache expires.
 
-### Import dates from existing photos
+### Import dates and camera details from existing photos
 
 After backing up the database and upgrading the app, run the following
 command with the same database and filesystem storage as the app.
@@ -276,7 +290,7 @@ docker compose run --rm --no-deps app backfill-exif
 For production, include both Compose files as in the HTTPS instructions.
 Outside Compose, use `go run ./cmd/kinframe backfill-exif` with the app's
 environment. This optional command reads one photo at a time and only fills
-missing dates. It skips deleted items and albums outside the active state.
+missing dates and camera details. It skips deleted items and albums outside the active state.
 Run it again after restoring an album. Originals that cannot be read or
 exceed the current upload limit count as failures. Missing EXIF is normal.
 

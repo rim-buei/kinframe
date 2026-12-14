@@ -33,6 +33,14 @@ func readEXIF(raw []byte) *exifDirectory {
 // TIFF offsets are relative to the byte order marker. Check bounds
 // before slicing and never follow directory chains.
 func (d *exifDirectory) find(offset uint32, tag, kind uint16, count uint32) []byte {
+	field := d.entry(offset, tag, kind)
+	if field == nil || d.order.Uint32(field[4:]) != count {
+		return nil
+	}
+	return field[8:]
+}
+
+func (d *exifDirectory) entry(offset uint32, tag, kind uint16) []byte {
 	data, order := d.data, d.order
 	if offset < 8 || uint64(offset)+2 > uint64(len(data)) {
 		return nil
@@ -45,8 +53,8 @@ func (d *exifDirectory) find(offset uint32, tag, kind uint16, count uint32) []by
 	}
 	for i := 0; i < n; i++ {
 		field := dir[12*i:][:12]
-		if order.Uint16(field) == tag && order.Uint16(field[2:]) == kind && order.Uint32(field[4:]) == count {
-			return field[8:]
+		if order.Uint16(field) == tag && order.Uint16(field[2:]) == kind {
+			return field
 		}
 	}
 	return nil

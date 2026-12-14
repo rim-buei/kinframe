@@ -63,24 +63,25 @@ type Album struct {
 
 // MediaItem is an uploaded photo or video.
 type MediaItem struct {
-	ID          string
-	AlbumID     string
-	SpaceID     string
-	Kind        Kind
-	OriginalKey string
-	ByteSize    int64
-	ContentType string
-	Width       *int
-	Height      *int
-	DurationMS  *int
-	Checksum    string
-	UploadedBy  string
-	CreatedAt   time.Time
-	IsCover     bool
-	CapturedAt  *time.Time
-	DeletedAt   *time.Time
-	ThumbKey    string
-	PreviewKey  string
+	ID            string
+	AlbumID       string
+	SpaceID       string
+	Kind          Kind
+	OriginalKey   string
+	ByteSize      int64
+	ContentType   string
+	Width         *int
+	Height        *int
+	DurationMS    *int
+	Checksum      string
+	UploadedBy    string
+	CreatedAt     time.Time
+	IsCover       bool
+	CapturedAt    *time.Time
+	CameraDetails string
+	DeletedAt     *time.Time
+	ThumbKey      string
+	PreviewKey    string
 }
 
 // Store persists albums/media and writes objects via ObjectStore.
@@ -227,7 +228,7 @@ func (s *Store) ListMediaSorted(ctx context.Context, albumID, mode string) ([]Me
 }
 
 const selectMedia = `SELECT m.id, m.album_id, m.space_id, m.kind, m.original_key, m.byte_size, m.content_type,
-       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.is_cover, m.captured_at, m.deleted_at,
+       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.is_cover, m.captured_at, m.deleted_at, m.camera_details,
        COALESCE(t.object_key, ''), COALESCE(p.object_key, '')
 FROM media m
 LEFT JOIN media_derivatives t ON t.media_id = m.id AND t.kind = 'thumb'
@@ -381,19 +382,29 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 	previewKey := storage.PreviewKey(album.SpaceID, album.ID, mediaID)
 
 	var capturedAt *string
+	var details string
 	var width, height *int
 	var thumb, preview Derivative
 
 	switch kind {
 	case KindPhoto:
-		ow, oh, th, pr, err := s.photoDerivatives(ctx, raw)
+		photo := raw
+		if typ := heifType(raw); typ != "" {
+			opt.ContentType = typ
+			photo, err = s.decodeHEIF(ctx, raw)
+			if err != nil {
+				return MediaItem{}, err
+			}
+		}
+		ow, oh, th, pr, err := s.photoDerivatives(ctx, photo)
 		if err != nil {
 			return MediaItem{}, err
 		}
-		if photoOrientation(raw) != 1 {
+		if photoOrientation(photo) != 1 {
 			thumbKey, previewKey = orientedKey(thumbKey), orientedKey(previewKey)
 		}
-		capturedAt = captureTimestamp(raw)
+		capturedAt = captureTimestamp(photo)
+		details = cameraDetails(photo)
 		width, height = &ow, &oh
 		thumb, preview = th, pr
 	case KindVideo:
@@ -455,9 +466,9 @@ RETURNING max_items`, album.ID, opt.UploadedBy).Scan(&maxItems)
 			}
 		}
 		_, err = tx.ExecContext(ctx, `
-INSERT INTO media (id, album_id, space_id, kind, original_key, byte_size, content_type, width, height, checksum, uploaded_by, upload_key, captured_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?)
-`, mediaID, album.ID, album.SpaceID, string(kind), origKey, len(raw), opt.ContentType, width, height, checksum, opt.UploadedBy, opt.UploadKey, capturedAt)
+INSERT INTO media (id, album_id, space_id, kind, original_key, byte_size, content_type, width, height, checksum, uploaded_by, upload_key, captured_at,camera_details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?,?)
+`, mediaID, album.ID, album.SpaceID, string(kind), origKey, len(raw), opt.ContentType, width, height, checksum, opt.UploadedBy, opt.UploadKey, capturedAt, details)
 		if err != nil {
 			return err
 		}
@@ -611,7 +622,7 @@ func scanMedia(row scannable) (MediaItem, error) {
 
 	err := row.Scan(
 		&m.ID, &m.AlbumID, &m.SpaceID, &kind, &m.OriginalKey, &m.ByteSize, &m.ContentType,
-		&w, &h, &dur, &checksum, &m.UploadedBy, database.Time(&m.CreatedAt), &m.IsCover, database.OptionalTime(&m.CapturedAt), database.OptionalTime(&m.DeletedAt), &m.ThumbKey, &m.PreviewKey,
+		&w, &h, &dur, &checksum, &m.UploadedBy, database.Time(&m.CreatedAt), &m.IsCover, database.OptionalTime(&m.CapturedAt), database.OptionalTime(&m.DeletedAt), &m.CameraDetails, &m.ThumbKey, &m.PreviewKey,
 	)
 	if err != nil {
 		return MediaItem{}, err

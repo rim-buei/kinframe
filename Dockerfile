@@ -8,7 +8,7 @@ RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/kinframe ./cmd/kinframe
 
 # Runtime (alpine so Compose healthchecks can curl /healthz)
 FROM alpine:3.25
-RUN apk add --no-cache ca-certificates curl ffmpeg \
+RUN apk add --no-cache ca-certificates curl ffmpeg imagemagick imagemagick-heic libheif-libde265 \
   && adduser -D -u 65532 -g nonroot nonroot
 WORKDIR /
 COPY --from=build /out/kinframe /kinframe

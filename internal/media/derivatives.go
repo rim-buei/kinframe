@@ -94,7 +94,8 @@ func classifyContentType(ct, filename string) (Kind, error) {
 	ct = strings.ToLower(strings.TrimSpace(strings.Split(ct, ";")[0]))
 	name := strings.ToLower(filename)
 	switch {
-	case strings.HasPrefix(ct, "image/jpeg"), strings.HasPrefix(ct, "image/png"),
+	case ct == "image/heic", ct == "image/heif", strings.HasSuffix(name, ".heic"), strings.HasSuffix(name, ".heif"),
+		strings.HasPrefix(ct, "image/jpeg"), strings.HasPrefix(ct, "image/png"),
 		strings.HasPrefix(ct, "image/gif"), strings.HasPrefix(ct, "image/webp"),
 		strings.HasSuffix(name, ".jpg"), strings.HasSuffix(name, ".jpeg"),
 		strings.HasSuffix(name, ".png"), strings.HasSuffix(name, ".gif"), strings.HasSuffix(name, ".webp"):

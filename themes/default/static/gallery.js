@@ -10,6 +10,39 @@
   const download = viewer.querySelector("[data-download]");
   const steps = viewer.querySelectorAll("[data-step]");
   let current = 0;
+  const stage = viewer.querySelector(".photo-stage");
+  const info = viewer.querySelector("[data-info]");
+  const panel = viewer.querySelector(".photo-info");
+  const zoom = viewer.querySelector("[data-zoom]");
+  const prev = document.querySelector('.pager [rel="prev"]');
+  const next = document.querySelector('.pager [rel="next"]');
+  let scale = 1, x = 0, y = 0;
+  function transform(value, dx = 0, dy = 0) {
+    scale = Math.max(1, Math.min(5, value));
+    const fit = Math.min(stage.clientWidth / (image.naturalWidth || 1), stage.clientHeight / (image.naturalHeight || 1));
+    const bound = (pos, length, box) => {
+      const edge = Math.max(0, (length * fit * scale - box) / 2);
+      return Math.min(edge, Math.max(-edge, pos));
+    };
+    x = bound(dx, image.naturalWidth, stage.clientWidth);
+    y = bound(dy, image.naturalHeight, stage.clientHeight);
+    image.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
+    zoom.textContent = Number(scale.toFixed(1)) + '×';
+  }
+  zoom.onclick = () => transform(scale >= 3 ? 1 : scale + 1);
+  image.ondblclick = () => transform(scale > 1 ? 1 : 2);
+  info.onclick = () => {
+    panel.hidden = !panel.hidden;
+    info.setAttribute("aria-expanded", String(!panel.hidden));
+  };
+
+  function crossPage(link, edge) {
+    if (!link) return;
+    const href = link.href;
+    link.hash = edge;
+    link.click(); // Keep the upload queue's navigation guard.
+    link.href = href;
+  }
 
   function stopVideo() {
     if (!video.hasAttribute("src")) return;
@@ -20,14 +53,18 @@
   }
 
   function show(index, play = false) {
-    if (index < 0 || index >= links.length) return;
+    if (index < 0) return crossPage(prev, "view-last");
+    if (index >= links.length) return crossPage(next, "view-first");
     stopVideo();
     current = index;
     const link = links[index];
     const movie = link.hasAttribute("data-video");
-    count.textContent = `${movie ? "Video" : "Photo"} ${index + 1} of ${links.length}`;
+    count.textContent = `${movie ? "Video" : "Photo"} ${Number(viewer.dataset.first) + index} of ${viewer.dataset.total}`;
     error.hidden = true;
+    stage.hidden = info.hidden = zoom.hidden = movie;
     image.hidden = movie;
+    panel.textContent = link.dataset.details || "";
+    transform(1);
     video.hidden = !movie;
     if (movie) {
       video.poster = link.dataset.poster;
@@ -46,7 +83,7 @@
     }
     for (const button of steps) {
       const target = index + Number(button.dataset.step);
-      button.disabled = target < 0 || target >= links.length;
+      button.disabled = (target < 0 && !prev) || (target >= links.length && !next);
     }
   }
 
@@ -68,7 +105,7 @@
   image.addEventListener("error", () => {
     if (image.hidden) return;
     error.textContent = "Could not load this preview.";
-    image.hidden = true;
+    stage.hidden = info.hidden = zoom.hidden = true;
     error.hidden = false;
   });
   viewer.querySelector("[data-close]").onclick = () => viewer.close();
@@ -85,27 +122,44 @@
     if (event.key === "ArrowRight") show(current + 1);
   });
   let start;
+  const distance = touches => Math.hypot(touches[0].clientX - touches[1].clientX,
+    touches[0].clientY - touches[1].clientY);
   image.addEventListener("touchstart", event => {
-    const zoomed = window.visualViewport?.scale > 1;
-    start = !zoomed && event.touches.length === 1 ? event.touches[0] : null;
+    const t = event.touches;
+    start = { left: t[0].clientX, top: t[0].clientY, x, y, scale,
+      pinch: t.length === 2 ? Math.max(1, distance(t)) : 0 };
   });
-  function cancelSwipe() {
-    start = null;
-  }
-  image.addEventListener("touchcancel", cancelSwipe);
-  viewer.addEventListener("close", cancelSwipe);
-  image.addEventListener("touchend", event => {
+  image.addEventListener("touchmove", event => {
     if (!start) return;
-    const end = event.changedTouches[0];
-    const dx = end.clientX - start.clientX;
-    const dy = end.clientY - start.clientY;
-    if (window.visualViewport?.scale > 1 || end.identifier !== start.identifier) {
-      cancelSwipe();
-      return;
+    const t = event.touches;
+    if (start.pinch && t.length === 2) {
+      transform(start.scale * distance(t) / start.pinch, start.x, start.y);
+    } else if (!start.pinch && t.length === 1 && scale > 1) {
+      transform(scale, start.x + t[0].clientX - start.left, start.y + t[0].clientY - start.top);
     }
-    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy)) {
+  });
+  image.addEventListener("touchcancel", () => { start = null; });
+  image.addEventListener("touchend", event => {
+    const gesture = start;
+    start = null;
+    if (!gesture || gesture.pinch || scale > 1 || event.touches.length) return;
+    const end = event.changedTouches[0];
+    const dx = end.clientX - gesture.left;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(end.clientY - gesture.top)) {
       show(current - Math.sign(dx));
     }
-    start = null;
   });
+  image.addEventListener("pointerdown", e => {
+    if (e.pointerType === "mouse" && scale > 1) image.setPointerCapture(e.pointerId);
+  });
+  image.addEventListener("pointermove", e => {
+    if (e.pointerType === "mouse" && image.hasPointerCapture(e.pointerId)) {
+      transform(scale, x + e.movementX, y + e.movementY);
+    }
+  });
+  if (links.length && ["#view-first", "#view-last"].includes(location.hash)) {
+    viewer.showModal();
+    show(location.hash === "#view-first" ? 0 : links.length - 1);
+    history.replaceState(null, "", "#photos");
+  }
 })();
