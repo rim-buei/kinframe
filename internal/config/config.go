@@ -11,11 +11,12 @@ import (
 
 // Config holds runtime settings for app and worker.
 type Config struct {
-	HTTPAddr       string
-	DatabasePath   string
-	PublicBaseURL  string
-	MaxUploadBytes int64
-	ThemesDir      string
+	HTTPAddr           string
+	DatabasePath       string
+	PublicBaseURL      string
+	MaxUploadBytes     int64
+	TrashRetentionDays int
+	ThemesDir          string
 
 	// Session cookie sealing (AES-GCM). Required for login sessions.
 	SessionSecret string
@@ -48,7 +49,13 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("SESSION_TTL_HOURS must be >= 1")
 	}
 
+	days, err := strconv.Atoi(getenv("TRASH_RETENTION_DAYS", "0"))
+	if err != nil || days < 0 || days > 36500 {
+		return Config{}, fmt.Errorf("TRASH_RETENTION_DAYS must be between 0 and 36500")
+	}
+
 	cfg := Config{
+		TrashRetentionDays:  days,
 		HTTPAddr:            getenv("HTTP_ADDR", ":8080"),
 		DatabasePath:        getenv("DATABASE_PATH", "/data/app.db"),
 		PublicBaseURL:       strings.TrimRight(getenv("PUBLIC_BASE_URL", "http://localhost:8080"), "/"),

@@ -16,6 +16,7 @@ services:
     environment:
       HTTP_ADDR: ":8080"
       DATABASE_PATH: /data/app.db
+      TRASH_RETENTION_DAYS: ${TRASH_RETENTION_DAYS:-0}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-720}
@@ -48,6 +49,7 @@ services:
     command: ["worker"]
     environment:
       DATABASE_PATH: /data/app.db
+      TRASH_RETENTION_DAYS: ${TRASH_RETENTION_DAYS:-0}
       THEMES_DIR: /themes
       STORAGE_BACKEND: ${STORAGE_BACKEND:-fs}
       STORAGE_PATH: ${STORAGE_PATH:-/data/objects}

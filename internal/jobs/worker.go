@@ -43,6 +43,13 @@ func (w *Worker) Run(ctx context.Context) error {
 	ticker := time.NewTicker(w.interval)
 	defer ticker.Stop()
 	w.writeHeartbeat()
+	cleanupCtx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		w.runCleanup(cleanupCtx)
+	}()
+	defer func() { cancel(); <-done }()
 
 	for {
 		select {
@@ -181,4 +188,23 @@ func (w *Worker) rollbackArchive(parent context.Context, job Job) error {
 		}
 	}
 	return first
+}
+
+// Keep storage cleanup independent of long-running archive jobs.
+func (w *Worker) runCleanup(ctx context.Context) {
+	ticker := time.NewTicker(w.interval)
+	defer ticker.Stop()
+	for {
+		if err := w.media.ExpireTrash(ctx, w.cfg.TrashRetentionDays); err != nil {
+			w.logger.Warn("expire trash", "err", err)
+		}
+		if err := w.media.CleanupObjects(ctx); err != nil {
+			w.logger.Warn("clean up deleted objects", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }
