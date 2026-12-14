@@ -86,6 +86,9 @@ Routes: `/login`, auth callbacks, `/`, `/spaces/{slug}`, `/albums/{id}`, `/invit
 
 Use Go 1.27.x for development. The module supports Go 1.26.0 and later.
 The Docker builder uses Go 1.27.x with automatic toolchain switching disabled.
+For native video uploads, install FFmpeg with the `fd` input protocol and
+MJPEG encoder on the app host. Check with `ffmpeg -protocols` and
+`ffmpeg -encoders`. The Docker runtime includes FFmpeg.
 
 From the repository root, run this block in **both terminals**. The app and
 worker must use the same database and object directory.
@@ -133,6 +136,35 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
    still open, then **Restore originals** to enable downloads and uploads.
 
 Run the test suite without Google or AWS credentials with `go test ./...`.
+
+## Video playback and thumbnails
+
+Select a video to play the original inline with native playback controls.
+Use the viewer buttons to move between photos and videos on the current page.
+The filesystem backend supports byte ranges for seeking. Codec support depends
+on the browser. Use **Download** if playback fails. Kinframe does not transcode
+the original. A video-only album uses its newest video as its cover.
+
+Uploads use FFmpeg to extract the first video frame as a thumbnail and still
+preview. This requires temporary disk space for one original. Extraction has
+a 20-second timeout and a 33,554,432-pixel decoder limit. A missing decoder,
+invalid video or failure to extract a frame prevents that upload. MP4 and
+WebM are covered by integration tests. Archived video thumbnails remain
+visible while playback and original downloads require restoration.
+
+For existing videos with placeholder images, first
+[back up the data](docs/recovery.md). Stop the app and worker and use the
+updated image with the same Compose project and files as the deployment.
+
+```bash
+docker compose run --rm --no-deps app backfill-video
+```
+
+For native installs use `go run ./cmd/kinframe backfill-video` with the app's
+settings. This filesystem-only command skips archived albums and previously
+processed videos. It leaves old files in place and switches database references
+after writing both JPEGs. Allow space for the new images and repeat after
+restoring archived albums. Cached thumbnails may remain visible for an hour.
 
 ## Manage an active album
 
@@ -270,7 +302,7 @@ rolling back to such a build.
 ## Project layout
 
 ```
-cmd/kinframe/          # entrypoint: app | worker | backfill-exif | backfill-orientation | version
+cmd/kinframe/          # entrypoint: app | worker | backfill-exif | backfill-orientation | backfill-video | version
 internal/
   config/              # env-based config
   db/                  # SQLite transactions, timestamps and goose migrations

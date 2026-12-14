@@ -16,13 +16,15 @@ type AlbumCard struct {
 	Count              int
 }
 
-// ListAlbumCards uses a pinned photo or the newest visible photo.
+// ListAlbumCards uses a pinned photo or the newest visible photo, falling back to a video.
 func (s *Store) ListAlbumCards(ctx context.Context, spaceID string) ([]AlbumCard, error) {
 	rows, err := s.db.QueryContext(ctx, `
  SELECT a.id,a.title,a.archive_state,a.created_at,
  (SELECT count(*) FROM media m WHERE m.album_id=a.id AND m.deleted_at IS NULL),
  COALESCE((SELECT m.id FROM media m WHERE m.album_id=a.id AND m.deleted_at IS NULL
- AND m.kind='photo' ORDER BY m.is_cover DESC, `+newestMedia+` LIMIT 1),'')
+ AND m.kind='photo' ORDER BY m.is_cover DESC, `+newestMedia+` LIMIT 1),
+ (SELECT m.id FROM media m WHERE m.album_id=a.id AND m.deleted_at IS NULL
+ AND m.kind='video' ORDER BY `+newestMedia+` LIMIT 1),'')
  FROM albums a WHERE a.space_id=? AND a.deleted_at IS NULL ORDER BY a.created_at DESC,a.rowid DESC`, spaceID)
 	if err != nil {
 		return nil, err
