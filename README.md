@@ -171,6 +171,35 @@ compare instants. Missing or invalid offsets default to UTC. Videos and
 photos without a valid capture date use their upload date, labeled **Uploaded**.
 Original files are unchanged.
 
+### Photo dimensions and orientation
+
+Before decoding, kinframe checks the image header for a maximum of 52,000,000
+pixels and 16,384 pixels on either axis. The per-file byte limit still applies.
+The app processes one photo decode at a time per media store and scales large
+images in stages. These limits reduce peak memory usage but do not cap total
+process memory. Concurrent requests can still buffer original files.
+
+For new JPEG, PNG and WebP photos, thumbnails and previews follow all eight
+EXIF Orientation values, including mirrored images. Missing or invalid
+orientation defaults to the encoded order. Original downloads, checksums and
+original dimensions remain unchanged.
+
+To correct existing photos on filesystem storage, first [back up the data](docs/recovery.md).
+Use the updated app image and the same Compose project and files as the deployment.
+Keep app and worker stopped during this maintenance operation.
+
+```bash
+docker compose run --rm --no-deps app backfill-orientation
+```
+
+For native installs run `go run ./cmd/kinframe backfill-orientation` with the
+app's database, storage and size settings. The command scans active photos,
+skips archived albums and only rebuilds pairs that require correction.
+It writes new JPEGs before switching both database references in one
+transaction. Allow extra disk space for the retained old files. A rerun
+skips corrected pairs. Repeat after restoring an archived album. Previously
+cached previews may remain visible until the browser cache expires.
+
 ### Import dates from existing photos
 
 After backing up the database and upgrading the app, run the following
@@ -218,7 +247,7 @@ rolling back to such a build.
 ## Project layout
 
 ```
-cmd/kinframe/          # entrypoint: app | worker | backfill-exif | version
+cmd/kinframe/          # entrypoint: app | worker | backfill-exif | backfill-orientation | version
 internal/
   config/              # env-based config
   db/                  # SQLite transactions, timestamps and goose migrations

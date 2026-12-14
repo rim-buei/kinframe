@@ -93,18 +93,22 @@ func run() error {
 		}
 		logger.Info("starting app", "addr", cfg.HTTPAddr, "public_base_url", cfg.PublicBaseURL, "storage", backendLabel)
 		return srv.ListenAndServe(ctx)
-	case "backfill-exif":
+	case "backfill-exif", "backfill-orientation":
 		if _, ok := objects.(*storage.FSStore); !ok {
-			return fmt.Errorf("backfill-exif requires filesystem storage")
+			return fmt.Errorf("%s requires filesystem storage", cmd)
 		}
 		store := media.NewStore(database, objects, cfg.MaxUploadBytes)
-		updated, failed, err := store.BackfillCaptureTimes(ctx)
-		logger.Info("photo capture time backfill", "updated", updated, "failed", failed)
+		backfill := store.BackfillCaptureTimes
+		if cmd == "backfill-orientation" {
+			backfill = store.BackfillOrientation
+		}
+		updated, failed, err := backfill(ctx)
+		logger.Info(cmd, "updated", updated, "failed", failed)
 		if err != nil {
 			return err
 		}
 		if failed > 0 {
-			return fmt.Errorf("could not read %d originals", failed)
+			return fmt.Errorf("could not process %d originals", failed)
 		}
 		return nil
 	case "worker":
@@ -112,6 +116,6 @@ func run() error {
 		logger.Info("starting worker", "storage", backendLabel)
 		return w.Run(ctx)
 	default:
-		return fmt.Errorf("unknown command %q (want app|worker|backfill-exif|version)", cmd)
+		return fmt.Errorf("unknown command %q (want app|worker|backfill-exif|backfill-orientation|version)", cmd)
 	}
 }

@@ -377,6 +377,9 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 		if err != nil {
 			return MediaItem{}, err
 		}
+		if photoOrientation(raw) != 1 {
+			thumbKey, previewKey = orientedKey(thumbKey), orientedKey(previewKey)
+		}
 		capturedAt = captureTimestamp(raw)
 		width, height = &ow, &oh
 		thumb, preview = th, pr

@@ -25,11 +25,12 @@ func (s *Store) BackfillCaptureTimes(ctx context.Context) (updated, failed int, 
 			return updated, failed, err
 		}
 
-		stamp, err := s.readCaptureTime(ctx, key)
+		raw, err := s.readPhoto(ctx, key)
 		if err != nil {
 			failed++
 			continue
 		}
+		stamp := captureTimestamp(raw)
 		if stamp == nil {
 			continue
 		}
@@ -48,7 +49,7 @@ func (s *Store) BackfillCaptureTimes(ctx context.Context) (updated, failed int, 
 	}
 }
 
-func (s *Store) readCaptureTime(ctx context.Context, key string) (*string, error) {
+func (s *Store) readPhoto(ctx context.Context, key string) ([]byte, error) {
 	r, err := s.objects.Get(ctx, key)
 	if err != nil {
 		return nil, err
@@ -61,5 +62,5 @@ func (s *Store) readCaptureTime(ctx context.Context, key string) (*string, error
 	if int64(len(raw)) > s.maxBytes {
 		return nil, ErrTooLarge
 	}
-	return captureTimestamp(raw), nil
+	return raw, nil
 }
