@@ -98,11 +98,11 @@ func (s *Server) handleSpaceCreateInviteForm(w http.ResponseWriter, r *http.Requ
 	}
 	created, err := s.library.CreateInvite(r.Context(), access, space.Role(r.FormValue("role")), nil, nil)
 	if err != nil {
-		http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?error="+url.QueryEscape(s.errorMessage(r, err)), http.StatusFound)
+		http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?error="+url.QueryEscape(s.errorMessage(r, err))+"#members", http.StatusFound)
 		return
 	}
 	inviteURL := s.inviteURL(created.Token)
-	http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?flash="+url.QueryEscape("Invite created")+"&invite_url="+url.QueryEscape(inviteURL), http.StatusFound)
+	http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?flash="+url.QueryEscape("Invite created")+"&invite_url="+url.QueryEscape(inviteURL)+"#members", http.StatusFound)
 }
 
 func (s *Server) handleSpaceRevokeInviteForm(w http.ResponseWriter, r *http.Request) {
@@ -111,10 +111,10 @@ func (s *Server) handleSpaceRevokeInviteForm(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if err := s.library.Spaces.RevokeInvite(r.Context(), access.Space.ID, chi.URLParam(r, "inviteID")); err != nil {
-		http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?error="+url.QueryEscape(s.errorMessage(r, err)), http.StatusFound)
+		http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?error="+url.QueryEscape(s.errorMessage(r, err))+"#members", http.StatusFound)
 		return
 	}
-	http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?flash="+url.QueryEscape("Invite revoked"), http.StatusFound)
+	http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?flash="+url.QueryEscape("Invite revoked")+"#members", http.StatusFound)
 }
 
 func (s *Server) handleInvitePage(w http.ResponseWriter, r *http.Request) {

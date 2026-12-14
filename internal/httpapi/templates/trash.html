@@ -7,21 +7,13 @@
   <link rel="stylesheet" href="/themes/default/static/styles.css">
 </head>
 <body>
-<main class="shell">
-  <header class="topbar">
-    <a class="brand-lockup" href="/">kinframe</a>
-    <div class="topbar-meta">
-      <a class="crumb" href="/spaces/{{.Space.Slug}}">{{.Space.Name}}</a>
-      <span>{{.DisplayName}}</span>
-      <form action="/auth/logout" method="post"><button class="ghost">Log out</button></form>
-    </div>
-  </header>
+{{template "header" .}}
+<main class="wrap trash">
   {{$base := printf "/spaces/%s/trash" .Space.Slug}}
-  <h1 class="page-title">Trash</h1>
-  <p class="meta">Restore albums, photos and videos to their original locations in {{.Space.Name}}.</p>
+  <a class="back" href="/spaces/{{.Space.Slug}}">{{.Space.Name}}</a>
+  <h1>Trash</h1>
   <p class="meta">{{if .RetentionDays}}Items are permanently deleted after {{.RetentionDays}} day{{if ne .RetentionDays 1}}s{{end}} in Trash.{{else}}Automatic deletion is off.{{end}}</p>
-  {{if .Flash}}<p class="flash" role="status">{{.Flash}}</p>{{end}}
-  {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
+  {{template "flash" .}}
   {{if .Entries}}
   <ul class="album-grid trash-grid">
     {{range .Entries}}

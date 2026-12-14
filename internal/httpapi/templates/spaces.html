@@ -7,27 +7,30 @@
   <link rel="stylesheet" href="/themes/default/static/styles.css">
 </head>
 <body>
-<main class="shell">
-  <header class="topbar">
-    <a class="brand-lockup" href="/">kinframe</a>
-    <div class="topbar-meta">
-      <span>{{.DisplayName}}</span>
-      <form action="/auth/logout" method="post"><button class="ghost">Log out</button></form>
-    </div>
-  </header>
-  <h1 class="page-title">Your spaces</h1>
-  <p class="page-lead">Shared places for family albums.</p>
-  {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
-  <form class="stack" method="post" action="/spaces">
-    <input type="text" name="name" placeholder="New space name" required aria-label="New space name">
-    <button type="submit">Create space</button>
-  </form>
+{{template "header" .}}
+<main class="wrap spaces">
+  <div class="heading">
+    <h1>Your spaces</h1>
+    <details class="create" {{if not .Spaces}}open{{end}}>
+      <summary class="primary">New space</summary>
+      <form class="stack" method="post" action="/spaces">
+        <input type="text" name="name" placeholder="New space name" required aria-label="New space name">
+        <button type="submit">Create space</button>
+      </form>
+    </details>
+  </div>
+  {{template "flash" .}}
   {{if .Spaces}}
-  <ul class="list">
+  <ul class="space-list">
     {{range .Spaces}}
     <li class="list-item">
-      <a href="/spaces/{{.Space.Slug}}">{{.Space.Name}}</a>
-      <span class="role-tag">{{.Role}}</span>
+      <a href="/spaces/{{.Space.Slug}}">
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+          <path d="M2 6a2 2 0 0 1 2-2h6l2.5 3H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/>
+        </svg>
+        <strong>{{.Space.Name}}</strong>
+        <span class="role-tag">{{.Role}}</span>
+      </a>
     </li>
     {{end}}
   </ul>
@@ -38,8 +41,8 @@
   <h2 class="section-title">Deleted spaces</h2>
   <p class="meta">Kept until you permanently delete them. Restoring returns access to existing members. Old invites stay revoked.</p>
   {{range .Deleted}}
-  <section class="stack">
-    <h3 class="page-title">{{.Name}}</h3>
+  <section class="removed">
+    <h3>{{.Name}}</h3>
     <span class="meta">Deleted {{.DeletedAt.Format "02 Jan 2006 · 15:04 UTC"}}</span>
     <form method="post" action="/spaces/{{.ID}}/restore">
       <button>Restore space</button>

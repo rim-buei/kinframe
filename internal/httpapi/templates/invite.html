@@ -6,9 +6,9 @@
   <title>Join {{.SpaceName}} · kinframe</title>
   <link rel="stylesheet" href="/themes/default/static/styles.css">
 </head>
-<body>
-<main class="shell shell-narrow">
-  <p class="invite-kicker">kinframe</p>
+<body class="centered">
+<main class="welcome">
+  {{template "brand"}}
   <h1 class="page-title">Join {{.SpaceName}}</h1>
   <p class="page-lead">You will join as <strong>{{.Role}}</strong>.</p>
   {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}

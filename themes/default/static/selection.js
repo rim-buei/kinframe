@@ -39,6 +39,13 @@
       toggle.focus();
     }
   });
+  const mode = form.closest(".select-mode");
+  mode.addEventListener("toggle", () => {
+    if (!mode.open) {
+      for (const box of boxes) box.checked = false;
+      refresh();
+    }
+  });
   toggle.hidden = false;
   all.parentElement.hidden = false;
   all.addEventListener("change", () => {

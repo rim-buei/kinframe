@@ -7,112 +7,116 @@
   <link rel="stylesheet" href="/themes/default/static/styles.css">
 </head>
 <body>
-<main class="shell">
-  <header class="topbar">
-    <a class="brand-lockup" href="/">kinframe</a>
-    <div class="topbar-meta">
-      <a class="crumb" href="/">Spaces</a>
-      <span>{{.DisplayName}}</span>
-      <form action="/auth/logout" method="post"><button class="ghost">Log out</button></form>
-    </div>
-  </header>
-  <h1 class="page-title">{{.Space.Name}}</h1>
-  <p class="meta">slug <code>{{.Space.Slug}}</code> · your role <strong>{{.Role}}</strong>{{if .CanEdit}} · <a href="/spaces/{{.Space.Slug}}/trash">Trash</a>{{end}}</p>
-  {{if .Flash}}<p class="flash">{{.Flash}}</p>{{end}}
-  {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
-  {{if and .CanInvite .NewInviteURL}}
-  <div data-invite>
-    <p class="meta">Save this link before leaving the page.</p>
-    <p class="token"><a href="{{.NewInviteURL}}">{{.NewInviteURL}}</a></p>
-    <div class="stack"></div>
-    <p role="status"></p>
+{{template "header" .}}
+<main class="wrap space">
+  <a class="back" href="/">Spaces</a>
+  <div class="heading">
+    <h1>{{.Space.Name}}</h1>
+    {{if .CanEdit}}
+    <details class="create" {{if not .Albums}}open{{end}}>
+      <summary class="primary">New album</summary>
+      <form class="stack" method="post" action="/spaces/{{.Space.Slug}}/albums">
+        <input type="text" name="title" placeholder="Album title" required aria-label="New album title">
+        <button type="submit">Create album</button>
+      </form>
+    </details>
+    {{end}}
   </div>
-  <script defer src="/themes/default/static/invite.js"></script>
-  {{end}}
-
-  <h2 class="section-title">Albums</h2>
-  {{if .CanEdit}}
-  <form class="stack" method="post" action="/spaces/{{.Space.Slug}}/albums">
-    <input type="text" name="title" placeholder="New album title" required aria-label="New album title">
-    <button type="submit">Create album</button>
-  </form>
-  {{end}}
-  {{if .Albums}}
-  <ul class="album-grid">
-    {{range .Albums}}
-    <li>
-      <a class="album-card" href="/albums/{{.ID}}">
-        {{if .CoverID}}
-        <img loading="lazy" src="/api/media/{{.CoverID}}/file?kind=thumb" alt="">
-        {{else}}
-        <span class="cover-placeholder">{{if .Count}}Videos only{{else}}Empty album{{end}}</span>
-        {{end}}
-        <strong>{{.Title}}</strong>
-        <span class="album-info">{{.Count}} {{if eq .Count 1}}item{{else}}items{{end}} · Created {{.CreatedAt.Format "Jan 2, 2006"}}</span>
-        {{if ne .ArchiveState "hot"}}<span class="state state-{{.ArchiveState}}">{{archiveLabel .ArchiveState}}</span>{{end}}
-      </a>
-    </li>
+  {{template "flash" .}}
+  <nav class="tabs" aria-label="Space sections">
+    <a href="#albums">Albums <span>{{if .Albums}}{{len .Albums}}{{else}}0{{end}}</span></a>
+    <a href="#members">Members{{if .Members}} <span>{{len .Members}}</span>{{end}}</a>
+    {{if .CanEdit}}<a href="/spaces/{{.Space.Slug}}/trash">Trash</a>{{end}}
+  </nav>
+  <section id="albums">
+    {{if .Albums}}
+    <ul class="album-grid">
+      {{range .Albums}}
+      <li>
+        <a class="album-card" href="/albums/{{.ID}}">
+          {{if .CoverID}}
+          <img loading="lazy" src="/api/media/{{.CoverID}}/file?kind=thumb" alt="">
+          {{else}}
+          <span class="cover-placeholder">{{if .Count}}Videos only{{else}}Empty album{{end}}</span>
+          {{end}}
+          <strong>{{.Title}}</strong>
+          <span class="album-info">{{.Count}} {{if eq .Count 1}}item{{else}}items{{end}} · Created {{.CreatedAt.Format "Jan 2, 2006"}}</span>
+          {{if ne .ArchiveState "hot"}}<span class="state state-{{.ArchiveState}}">{{archiveLabel .ArchiveState}}</span>{{end}}
+        </a>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="empty">No albums yet.</p>
     {{end}}
-  </ul>
-  {{else}}
-  <p class="empty">No albums yet.</p>
-  {{end}}
-
-  <h2 class="section-title">Members</h2>
-  <table class="table">
-    <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
-    <tbody>
-    {{range .Members}}
-    <tr><td>{{.DisplayName}}</td><td>{{.Email}}</td><td>{{.Role}}</td></tr>
+  </section>
+  <section id="members">
+    {{if and .CanInvite .NewInviteURL}}
+    <div data-invite>
+      <p class="meta">Save this link before leaving the page.</p>
+      <p class="token"><a href="{{.NewInviteURL}}">{{.NewInviteURL}}</a></p>
+      <div class="stack"></div>
+      <p role="status"></p>
+    </div>
+    <script defer src="/themes/default/static/invite.js"></script>
     {{end}}
-    </tbody>
-  </table>
 
-  {{if .CanInvite}}
-  <h2 class="section-title">Invite link</h2>
-  <form class="stack" method="post" action="/spaces/{{.Space.Slug}}/invites">
-    <label class="field">Role
-      <select name="role">
-        <option value="viewer">viewer</option>
-        <option value="editor">editor</option>
-        <option value="admin">admin</option>
-      </select>
-    </label>
-    <button type="submit">Create invite</button>
-  </form>
-  {{if .Invites}}
-  <h2 class="section-title">Invites</h2>
-  <table class="table">
-    <thead><tr><th>Role</th><th>Uses</th><th>Status</th><th></th></tr></thead>
-    <tbody>
-    {{range .Invites}}
-    {{$status := .Status}}
-    <tr>
-      <td>{{.DefaultRole}}</td>
-      <td>{{.UseCount}}{{if .MaxUses}} / {{.MaxUses}}{{end}}</td>
-      <td>{{$status}}</td>
-      <td>
-        {{if eq $status "active"}}
-        <form method="post" action="/spaces/{{$.Space.Slug}}/invites/{{.ID}}/revoke">
-          <button class="ghost" type="submit">Revoke</button>
-        </form>
-        {{end}}
-      </td>
-    </tr>
-    {{end}}
-    </tbody>
-  </table>
-  {{end}}
-  {{end}}
-  {{if eq .Role "owner"}}
-  <details>
-    <summary>Delete space</summary>
-    <p>Members will lose access and invite links will be revoked. You can restore the space from Your spaces.</p>
-    <form method="post" action="/spaces/{{.Space.ID}}/delete">
-      <button class="danger" name="confirm" value="delete">Move space to Deleted spaces</button>
+    <p class="meta">Your role · {{.Role}}</p>
+    <table class="table">
+      <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+      <tbody>
+      {{range .Members}}
+      <tr><td>{{.DisplayName}}</td><td>{{.Email}}</td><td>{{.Role}}</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+
+    {{if .CanInvite}}
+    <h2 class="section-title">Invite link</h2>
+    <form class="stack" method="post" action="/spaces/{{.Space.Slug}}/invites">
+      <label class="field">Role
+        <select name="role">
+          <option value="viewer">viewer</option>
+          <option value="editor">editor</option>
+          <option value="admin">admin</option>
+        </select>
+      </label>
+      <button type="submit">Create invite</button>
     </form>
-  </details>
-  {{end}}
+    {{if .Invites}}
+    <h2 class="section-title">Invites</h2>
+    <table class="table">
+      <thead><tr><th>Role</th><th>Uses</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {{range .Invites}}
+      {{$status := .Status}}
+      <tr>
+        <td>{{.DefaultRole}}</td>
+        <td>{{.UseCount}}{{if .MaxUses}} / {{.MaxUses}}{{end}}</td>
+        <td>{{$status}}</td>
+        <td>
+          {{if eq $status "active"}}
+          <form method="post" action="/spaces/{{$.Space.Slug}}/invites/{{.ID}}/revoke">
+            <button class="ghost" type="submit">Revoke</button>
+          </form>
+          {{end}}
+        </td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{end}}
+    {{end}}
+    {{if eq .Role "owner"}}
+    <details class="danger-zone">
+      <summary>Delete space</summary>
+      <p>Members will lose access and invite links will be revoked. You can restore the space from Your spaces.</p>
+      <form method="post" action="/spaces/{{.Space.ID}}/delete">
+        <button class="danger" name="confirm" value="delete">Move space to Deleted spaces</button>
+      </form>
+    </details>
+    {{end}}
+  </section>
 </main>
 </body>
 </html>
