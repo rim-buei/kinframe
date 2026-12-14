@@ -73,7 +73,18 @@ python3 scripts/backup.py verify "$SNAP"
 
 Verification checks the archive digest, SQLite integrity and foreign keys,
 original sizes and available SHA-256 values, both derivative sizes and
-stable archive markers for visible media. It does not decode every file.
+stable archive markers for active originals. File checks include Trash and
+deleted spaces. Trashed originals can have a different storage class because
+album archive jobs skip them. Verification does not decode every file.
+
+Cleanup entries survive restoration. Missing files for queued keys are valid
+after an interrupted delete. A queued key pointing at retained media blocks
+verification. Keep the worker stopped while reviewing a restored snapshot.
+Set `TRASH_RETENTION_DAYS=0` for recovery drills. Starting the worker
+resumes previously queued permanent deletions even with expiry disabled.
+Use isolated storage for drills. Restoring an older backup can also bring
+back data deleted after the snapshot.
+
 A missing marker on an archived album needs investigation before relying
 on the snapshot.
 

@@ -30,26 +30,36 @@ def check_database(path, objects, markers):
                 "SQLite integrity check failed")
         require(db.execute("PRAGMA foreign_key_check").fetchone() is None,
                 "Broken database references")
+        # Older snapshots predate the persistent cleanup queue.
+        pending = set()
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='object_cleanup'").fetchone():
+            pending = {key for key, in db.execute("SELECT object_key FROM object_cleanup")}
+        referenced = set()
         count = 0
-        for mid, key, size, checksum, state in db.execute("""
-            SELECT m.id, m.original_key, m.byte_size, m.checksum, a.archive_state
+        for mid, key, size, checksum, state, deleted in db.execute("""
+            SELECT m.id, m.original_key, m.byte_size, m.checksum, a.archive_state, m.deleted_at
             FROM media m JOIN albums a ON a.id=m.album_id
-            WHERE m.deleted_at IS NULL AND a.deleted_at IS NULL
         """):
             count += 1
+            referenced.add(key)
             length, actual = objects.get(key, (None, None))
             require(length == size and (not checksum or checksum == actual),
                     f"Missing or damaged original for {mid}")
-            if state in ("hot", "glacier"):
+            # Archive jobs skip independently trashed originals.
+            if not deleted and state in ("hot", "glacier"):
                 require((key in markers) == (state == "glacier"),
                         f"Archive state mismatch for {mid}")
             rows = db.execute("""
                 SELECT kind, object_key, byte_size FROM media_derivatives
                 WHERE media_id=? AND kind IN ('thumb','preview')
             """, (mid,)).fetchall()
+            referenced.update(k for _, k, _ in rows)
             require(len(rows) == 2 and all(objects.get(k, (None,))[0] == n for _, k, n in rows),
                     f"Missing or damaged derivatives for {mid}")
-        print(f"Verified SQLite and {count} visible media items.")
+        require(not pending.intersection(referenced),
+                "Cleanup queue contains a referenced object")
+        print(f"Verified SQLite and {count} media items, including Trash. "
+              f"Pending cleanup: {len(pending)} objects.")
     finally:
         db.close()
 

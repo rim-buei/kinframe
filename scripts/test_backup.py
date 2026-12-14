@@ -53,6 +53,36 @@ class RecoveryTest(unittest.TestCase):
         for path in (self.data / "objects").iterdir():
             self.assertEqual(path.read_bytes(), (self.restore / "objects" / path.name).read_bytes())
 
+    def test_recover_trash_and_cleanup_queue(self):
+        self.db.executescript("""
+            UPDATE spaces SET deleted_at=datetime('now');
+            UPDATE albums SET deleted_at=datetime('now'), archive_state='hot';
+            UPDATE media SET deleted_at=datetime('now'), deleted_with_album=1;
+            INSERT INTO object_cleanup(object_key) VALUES ('pending'), ('already-gone');
+        """)
+        (self.data / "objects/pending").write_bytes(b"pending")
+        (self.data / "objects/original.storage_class").unlink()
+        backup("create", self.snapshot, self.data)
+        backup("restore", self.snapshot, self.restore)
+        restored = sqlite3.connect(self.restore / "app.db")
+        self.addCleanup(restored.close)
+        self.assertEqual(restored.execute("SELECT deleted_with_album FROM media").fetchone(), (1,))
+        self.assertEqual(restored.execute("SELECT object_key FROM object_cleanup ORDER BY 1").fetchall(),
+                         [("already-gone",), ("pending",)])
+        self.assertTrue((self.restore / "objects/pending").exists())
+        self.assertEqual((self.restore / "objects/original").read_bytes(), b"original")
+
+    def test_damaged_trashed_original(self):
+        self.db.executescript("UPDATE media SET deleted_at=datetime('now');")
+        (self.data / "objects/original").write_bytes(b"modified")
+        with self.assertRaisesRegex(ValueError, "original"):
+            backup("create", self.snapshot, self.data)
+
+    def test_cleanup_must_not_target_referenced_object(self):
+        self.db.executescript("INSERT INTO object_cleanup(object_key) VALUES ('preview');")
+        with self.assertRaisesRegex(ValueError, "Cleanup queue"):
+            backup("create", self.snapshot, self.data)
+
     def test_no_overwrite(self):
         backup("create", self.snapshot, self.data)
         with self.assertRaises(FileExistsError):
