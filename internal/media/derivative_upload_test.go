@@ -35,7 +35,7 @@ func checkDerivativeDigests(t *testing.T, st *Store, item MediaItem) {
 	t.Helper()
 	for _, key := range []string{item.ThumbKey, item.PreviewKey} {
 		var digest string
-		if err := st.db.QueryRow("SELECT checksum FROM media_derivatives WHERE object_key=?", key).Scan(&digest); err != nil {
+		if err := st.db.QueryRow("SELECT sha256_hex FROM media_derivatives WHERE object_key=?", key).Scan(&digest); err != nil {
 			t.Fatal(err)
 		}
 		r, err := st.objects.Get(t.Context(), key)

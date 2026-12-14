@@ -15,7 +15,7 @@ func TestVideoRangesAndArchive(t *testing.T) {
 	s := albumServer(t)
 	ctx := auth.ContextWithAccount(t.Context(), auth.Account{ID: "u"})
 	raw := testutil.Video(t, "webm")
-	item, err := s.library.Media.UploadMedia(ctx, media.UploadOptions{AlbumID: "b", UploadedBy: "u", Filename: "clip.webm", ContentType: "video/webm", Body: bytes.NewReader(raw)})
+	item, err := s.library.Media.UploadMedia(ctx, media.UploadOptions{AlbumID: "b", UploadedByAccountID: "u", Filename: "clip.webm", ContentType: "video/webm", Body: bytes.NewReader(raw)})
 	if err != nil {
 		t.Fatal(err)
 	}

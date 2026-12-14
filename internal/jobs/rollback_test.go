@@ -31,7 +31,7 @@ func TestPartialArchiveRestoresOriginals(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		_, err = m.UploadMedia(ctx, media.UploadOptions{AlbumID: a.ID, UploadedBy: "a1", Filename: "x.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
+		_, err = m.UploadMedia(ctx, media.UploadOptions{AlbumID: a.ID, UploadedByAccountID: "a1", Filename: "x.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
 		if err != nil {
 			t.Fatal(err)
 		}

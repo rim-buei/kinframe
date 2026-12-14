@@ -9,8 +9,8 @@ func pagedAlbum(t *testing.T) *Server {
 	t.Helper()
 	s := albumServer(t)
 	_, err := s.db.Exec(`WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<50)
- INSERT INTO media(id,album_id,space_id,kind,original_key,byte_size,content_type,uploaded_by,created_at)
- SELECT n,'b','s','photo','photo-'||n,1,'image/jpeg','u','2021-01-01 00:00:00' FROM seq`)
+ INSERT INTO media(id,album_id,space_id,kind,sha256_hex,object_key,byte_size,content_type,uploaded_by_account_id,created_at)
+ SELECT n,'b','s','photo',lower(hex(zeroblob(32))),'photo-'||n,1,'image/jpeg','u','2021-01-01 00:00:00' FROM seq`)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -23,8 +23,8 @@ func TestManageAlbum(t *testing.T) {
 	s := albumServer(t)
 	ctx := t.Context()
 	if _, err := s.db.Exec(`UPDATE memberships SET role='editor';
- INSERT INTO media(id,album_id,space_id,kind,original_key,byte_size,content_type,uploaded_by)
- VALUES ('q','a','s','photo','q.jpg',10,'image/jpeg','u'), ('v','a','s','video','v.mp4',10,'video/mp4','u')`); err != nil {
+ INSERT INTO media(id,album_id,space_id,kind,sha256_hex,object_key,byte_size,content_type,uploaded_by_account_id)
+ VALUES ('q','a','s','photo',lower(hex(zeroblob(32))),'q.jpg',10,'image/jpeg','u'), ('v','a','s','video',lower(hex(zeroblob(32))),'v.mp4',10,'video/mp4','u')`); err != nil {
 		t.Fatal(err)
 	}
 	edit := url.Values{"title": {" New title "}, "description": {"Family"}}
@@ -76,11 +76,11 @@ func TestSelectionForm(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec(`INSERT INTO media(id,album_id,space_id,kind,original_key,byte_size,content_type,uploaded_by)
- VALUES ('q','a','s','photo','q.jpg',10,'image/jpeg','u');
- UPDATE media SET is_cover=1,upload_key='key' WHERE id='p';
+	exec(`INSERT INTO media(id,album_id,space_id,kind,sha256_hex,object_key,byte_size,content_type,uploaded_by_account_id)
+ VALUES ('q','a','s','photo',lower(hex(zeroblob(32))),'q.jpg',10,'image/jpeg','u');
+ UPDATE media SET is_cover=1,upload_key='key',upload_album_id='a' WHERE id='p';
  INSERT INTO spaces(id,name,slug,created_by_account_id) VALUES ('other','Other','other','u');
- INSERT INTO albums(id,space_id,title,created_by) VALUES ('c','other','Other','u');
+ INSERT INTO albums(id,space_id,title,created_by_account_id) VALUES ('c','other','Other','u');
  UPDATE memberships SET role='viewer';`)
 	if w := submit("delete", "", "p"); w.Code != 403 {
 		t.Fatal(w.Code)
@@ -101,9 +101,9 @@ func TestSelectionForm(t *testing.T) {
 	checkRejected(submit("delete", "", "q", "q"))
 	exec("UPDATE albums SET max_items=1 WHERE id='b'")
 	checkRejected(submit("move", "b", "p", "q"))
-	exec("UPDATE albums SET max_items=NULL,max_bytes=50 WHERE id='b'")
+	exec("UPDATE albums SET max_items=NULL,max_upload_bytes=50 WHERE id='b'")
 	checkRejected(submit("move", "b", "p", "q"))
-	exec("UPDATE albums SET max_bytes=NULL,archive_state='glacier' WHERE id='b'")
+	exec("UPDATE albums SET max_upload_bytes=NULL,archive_state='glacier' WHERE id='b'")
 	checkRejected(submit("move", "b", "p", "q"))
 	exec("UPDATE albums SET archive_state='hot'")
 	if w := submit("move", "b", "p", "q"); !strings.Contains(w.Header().Get("Location"), "flash=") {

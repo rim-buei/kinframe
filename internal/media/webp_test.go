@@ -20,7 +20,7 @@ func TestWebPUpload(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, ct := range []string{"image/webp", "application/octet-stream"} {
-		item, err := st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedBy: user, Filename: "photo.WEBP", ContentType: ct, Body: bytes.NewReader(raw)})
+		item, err := st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedByAccountID: user, Filename: "photo.WEBP", ContentType: ct, Body: bytes.NewReader(raw)})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -25,7 +25,7 @@ func TestUploadRetry(t *testing.T) {
 	}
 	photo := testutil.JPEG(t)
 	upload := func(key string, data []byte) (MediaItem, error) {
-		return st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedBy: user, UploadKey: key, Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(data)})
+		return st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedByAccountID: user, UploadKey: key, Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(data)})
 	}
 	first, err := upload("one", photo)
 	if err != nil {
@@ -80,7 +80,7 @@ func TestOverlappingUploadRetry(t *testing.T) {
 	}
 	photo := testutil.JPEG(t)
 	upload := func() (MediaItem, error) {
-		return st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedBy: user, UploadKey: "same", Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(photo)})
+		return st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedByAccountID: user, UploadKey: "same", Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(photo)})
 	}
 	var winner MediaItem
 	st.objects = &afterWriteStore{ObjectStore: st.objects, after: func() error {
@@ -107,7 +107,7 @@ func TestCleanupAfterLostWriteResponse(t *testing.T) {
 	objects := st.objects
 	failure := errors.New("lost write response")
 	st.objects = &afterWriteStore{ObjectStore: objects, after: func() error { return failure }}
-	_, err = st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedBy: user, Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
+	_, err = st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedByAccountID: user, Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
 	if !errors.Is(err, failure) {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestUploadRechecksSpaceAccessAtCommit(t *testing.T) {
 			}
 			obj := &afterWriteStore{ObjectStore: st.objects, after: func() error { _, err := st.db.Exec(change); return err }}
 			st.objects = obj
-			_, err = st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedBy: user, Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
+			_, err = st.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedByAccountID: user, Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
 			if !errors.Is(err, ErrForbiddenEdit) {
 				t.Fatal(err)
 			}
@@ -157,7 +157,7 @@ func TestSkipDuplicates(t *testing.T) {
 	}
 	photo := testutil.JPEG(t)
 	upload := func(skip bool) (MediaItem, error) {
-		return st.UploadMedia(ctx, UploadOptions{AlbumID: a.ID, UploadedBy: user, SkipDuplicates: skip, ContentType: "image/jpeg", Body: bytes.NewReader(photo)})
+		return st.UploadMedia(ctx, UploadOptions{AlbumID: a.ID, UploadedByAccountID: user, SkipDuplicates: skip, ContentType: "image/jpeg", Body: bytes.NewReader(photo)})
 	}
 	first, err := upload(true)
 	if err != nil {
@@ -192,12 +192,12 @@ func TestStagedUploadUsesWholeFileAndEnforcesLimit(t *testing.T) {
 	if _, err = f.Write(data); err != nil {
 		t.Fatal(err)
 	}
-	opt := UploadOptions{AlbumID: a.ID, UploadedBy: user, Staged: f, ContentType: "image/jpeg"}
-	st.maxBytes = int64(len(data) - 1)
+	opt := UploadOptions{AlbumID: a.ID, UploadedByAccountID: user, Staged: f, ContentType: "image/jpeg"}
+	st.maxUploadBytes = int64(len(data) - 1)
 	if _, err = st.UploadMedia(t.Context(), opt); err != ErrTooLarge {
 		t.Fatal(err)
 	}
-	st.maxBytes++
+	st.maxUploadBytes++
 	if _, err = st.UploadMedia(t.Context(), opt); err != nil {
 		t.Fatal(err)
 	}

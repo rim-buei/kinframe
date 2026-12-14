@@ -18,7 +18,7 @@ func TestVideoDerivatives(t *testing.T) {
 	}
 	for _, format := range []string{"mp4", "webm"} {
 		raw := testutil.Video(t, format)
-		item, err := s.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedBy: user, Filename: "clip." + format, ContentType: "video/" + format, Body: bytes.NewReader(raw)})
+		item, err := s.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedByAccountID: user, Filename: "clip." + format, ContentType: "video/" + format, Body: bytes.NewReader(raw)})
 		if err != nil {
 			t.Fatal(format, err)
 		}
@@ -50,7 +50,7 @@ func TestVideoDerivatives(t *testing.T) {
 			t.Fatal("original changed", err)
 		}
 	}
-	_, err = s.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedBy: user, ContentType: "video/mp4", Body: bytes.NewReader([]byte("not a movie"))})
+	_, err = s.UploadMedia(ctx, UploadOptions{AlbumID: album.ID, UploadedByAccountID: user, ContentType: "video/mp4", Body: bytes.NewReader([]byte("not a movie"))})
 	if err == nil {
 		t.Fatal("accepted invalid video")
 	}

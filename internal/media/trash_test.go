@@ -71,8 +71,8 @@ func TestTrashPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = s.db.Exec(`WITH RECURSIVE nums(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM nums WHERE i<?)
- INSERT INTO media(id,album_id,space_id,kind,original_key,byte_size,content_type,uploaded_by,deleted_at)
- SELECT i,?,?,'video',i,10,'video/mp4',?,datetime('now') FROM nums`, DefaultPageSize+1, a.ID, sp, user)
+ INSERT INTO media(id,album_id,space_id,kind,sha256_hex,object_key,byte_size,content_type,uploaded_by_account_id,deleted_at)
+ SELECT i,?,?,'video',lower(hex(zeroblob(32))),i,10,'video/mp4',?,datetime('now') FROM nums`, DefaultPageSize+1, a.ID, sp, user)
 	if err != nil {
 		t.Fatal(err)
 	}

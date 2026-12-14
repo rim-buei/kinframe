@@ -17,7 +17,7 @@ func TestDownloadSelection(t *testing.T) {
 	photo := testutil.JPEG(t)
 	var ids []string
 	for range 2 {
-		item, err := s.library.Media.UploadMedia(t.Context(), media.UploadOptions{AlbumID: "b", UploadedBy: "u", Filename: "photo.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(photo)})
+		item, err := s.library.Media.UploadMedia(t.Context(), media.UploadOptions{AlbumID: "b", UploadedByAccountID: "u", Filename: "photo.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(photo)})
 		if err != nil {
 			t.Fatal(err)
 		}

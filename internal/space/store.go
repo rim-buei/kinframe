@@ -46,14 +46,14 @@ type Membership struct {
 
 // InviteLink is a hashed invite token for joining a space.
 type InviteLink struct {
-	ID          string
-	SpaceID     string
-	DefaultRole Role
-	CreatedBy   string
-	ExpiresAt   *time.Time
-	RevokedAt   *time.Time
-	MaxUses     *int
-	UseCount    int
+	ID                 string
+	SpaceID            string
+	DefaultRole        Role
+	CreatedByAccountID string
+	ExpiresAt          *time.Time
+	RevokedAt          *time.Time
+	MaxUses            *int
+	UseCount           int
 }
 
 // Status is shared by invite listings and acceptance checks.
@@ -93,7 +93,7 @@ func NewStore(db *sql.DB) *Store {
 }
 
 // CreateSpace inserts a space, owner membership, and default space_settings.
-func (s *Store) CreateSpace(ctx context.Context, name, createdBy string) (SpaceWithRole, error) {
+func (s *Store) CreateSpace(ctx context.Context, name, createdByAccountID string) (SpaceWithRole, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return SpaceWithRole{}, validation.Error("name required")
@@ -112,13 +112,13 @@ func (s *Store) CreateSpace(ctx context.Context, name, createdBy string) (SpaceW
 	err = database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `
 INSERT INTO spaces (id, name, slug, created_by_account_id) VALUES (?, ?, ?, ?)
-`, spaceID, name, slug, createdBy)
+`, spaceID, name, slug, createdByAccountID)
 		if err != nil {
 			return fmt.Errorf("insert space: %w", err)
 		}
 		_, err = tx.ExecContext(ctx, `
 INSERT INTO memberships (id, space_id, account_id, role) VALUES (?, ?, ?, ?)
-`, memberID, spaceID, createdBy, string(RoleOwner))
+`, memberID, spaceID, createdByAccountID, string(RoleOwner))
 		if err != nil {
 			return fmt.Errorf("insert owner membership: %w", err)
 		}
@@ -327,7 +327,7 @@ func (s *Store) RemoveMember(ctx context.Context, spaceID, targetID, actorID str
 }
 
 // CreateInvite issues a new invite link; returns plaintext token once.
-func (s *Store) CreateInvite(ctx context.Context, spaceID, createdBy string, role Role, expiresAt *time.Time, maxUses *int) (CreatedInvite, error) {
+func (s *Store) CreateInvite(ctx context.Context, spaceID, createdByAccountID string, role Role, expiresAt *time.Time, maxUses *int) (CreatedInvite, error) {
 	role, err := ParseInviteRole(string(role))
 	if err != nil {
 		return CreatedInvite{}, err
@@ -346,10 +346,10 @@ func (s *Store) CreateInvite(ctx context.Context, spaceID, createdBy string, rol
 		max = *maxUses
 	}
 	result, err := s.db.ExecContext(ctx, `
-INSERT INTO invite_links (id, space_id, token_hash, default_role, created_by, expires_at, max_uses)
+INSERT INTO invite_links (id, space_id, token_hash, default_role, created_by_account_id, expires_at, max_uses)
 SELECT ?,s.id,?,?,m.account_id,?,? FROM spaces s JOIN memberships m ON m.space_id=s.id
 WHERE s.id=? AND s.deleted_at IS NULL AND m.account_id=? AND m.role IN ('owner','admin')
-`, id, hashToken(raw), string(role), exp, max, spaceID, createdBy)
+`, id, hashToken(raw), string(role), exp, max, spaceID, createdByAccountID)
 	if err != nil {
 		return CreatedInvite{}, err
 	}
@@ -368,7 +368,7 @@ WHERE s.id=? AND s.deleted_at IS NULL AND m.account_id=? AND m.role IN ('owner',
 // ListInvites returns invites for a space (including revoked).
 func (s *Store) ListInvites(ctx context.Context, spaceID string) ([]InviteLink, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT id, space_id, default_role, created_by, expires_at, revoked_at, max_uses, use_count
+SELECT id, space_id, default_role, created_by_account_id, expires_at, revoked_at, max_uses, use_count
 FROM invite_links WHERE space_id = ? ORDER BY id DESC
 `, spaceID)
 	if err != nil {
@@ -493,7 +493,7 @@ func (s *Store) LookupInviteByToken(ctx context.Context, token string) (InviteLi
 
 func (s *Store) getInviteByID(ctx context.Context, id string) (InviteLink, error) {
 	row := s.db.QueryRowContext(ctx, `
-SELECT id, space_id, default_role, created_by, expires_at, revoked_at, max_uses, use_count
+SELECT id, space_id, default_role, created_by_account_id, expires_at, revoked_at, max_uses, use_count
 FROM invite_links WHERE id = ?
 `, id)
 	return scanInvite(row)
@@ -501,7 +501,7 @@ FROM invite_links WHERE id = ?
 
 func (s *Store) getInviteByHash(ctx context.Context, hash string) (InviteLink, error) {
 	row := s.db.QueryRowContext(ctx, `
-SELECT id, space_id, default_role, created_by, expires_at, revoked_at, max_uses, use_count
+SELECT id, space_id, default_role, created_by_account_id, expires_at, revoked_at, max_uses, use_count
 FROM invite_links WHERE token_hash = ?
 `, hash)
 	return scanInvite(row)
@@ -516,7 +516,7 @@ func scanInvite(row scanner) (InviteLink, error) {
 	var role string
 
 	var max sql.NullInt64
-	err := row.Scan(&inv.ID, &inv.SpaceID, &role, &inv.CreatedBy, database.OptionalTime(&inv.ExpiresAt), database.OptionalTime(&inv.RevokedAt), &max, &inv.UseCount)
+	err := row.Scan(&inv.ID, &inv.SpaceID, &role, &inv.CreatedByAccountID, database.OptionalTime(&inv.ExpiresAt), database.OptionalTime(&inv.RevokedAt), &max, &inv.UseCount)
 	if errors.Is(err, sql.ErrNoRows) {
 		return InviteLink{}, ErrNotFound
 	}

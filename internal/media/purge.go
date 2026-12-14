@@ -15,7 +15,7 @@ import (
 func removeMedia(ctx context.Context, tx *sql.Tx, where string, args ...any) error {
 	ids := "SELECT id FROM media WHERE " + where
 	for _, query := range []string{
-		"INSERT INTO object_cleanup(object_key) SELECT original_key FROM media WHERE " + where,
+		"INSERT INTO object_cleanup(object_key) SELECT object_key FROM media WHERE " + where,
 		"INSERT INTO object_cleanup(object_key) SELECT object_key FROM media_derivatives WHERE media_id IN (" + ids + ")",
 		"DELETE FROM media_derivatives WHERE media_id IN (" + ids + ")",
 		"DELETE FROM media WHERE " + where,

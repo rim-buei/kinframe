@@ -46,7 +46,7 @@ func TestArchiveRestoreKeepsDerivatives(t *testing.T) {
 	}
 	raw := testutil.JPEG(t)
 	item, err := ms.UploadMedia(ctx, media.UploadOptions{
-		AlbumID: al.ID, UploadedBy: "a1", Filename: "a.jpg",
+		AlbumID: al.ID, UploadedByAccountID: "a1", Filename: "a.jpg",
 		ContentType: "image/jpeg", Size: int64(len(raw)), Body: bytes.NewReader(raw),
 	})
 	if err != nil {
@@ -185,7 +185,7 @@ func TestRestoreFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw := testutil.JPEG(t)
-	_, err = ms.UploadMedia(ctx, media.UploadOptions{AlbumID: al.ID, UploadedBy: "a1", Filename: "x.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(raw)})
+	_, err = ms.UploadMedia(ctx, media.UploadOptions{AlbumID: al.ID, UploadedByAccountID: "a1", Filename: "x.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(raw)})
 	if err != nil {
 		t.Fatal(err)
 	}

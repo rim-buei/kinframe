@@ -21,7 +21,7 @@ func TestHEIFUpload(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"test.HEIC", "test.heif"} {
-		item, err := st.UploadMedia(t.Context(), UploadOptions{AlbumID: a.ID, UploadedBy: user, Filename: name, ContentType: "application/octet-stream", Body: bytes.NewReader(raw)})
+		item, err := st.UploadMedia(t.Context(), UploadOptions{AlbumID: a.ID, UploadedByAccountID: user, Filename: name, ContentType: "application/octet-stream", Body: bytes.NewReader(raw)})
 		if err != nil {
 			t.Fatal(err)
 		}

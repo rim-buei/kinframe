@@ -17,8 +17,8 @@ func TestMediaPage(t *testing.T) {
 		t.Fatal(p, err)
 	}
 	_, err = st.db.Exec(`WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<10001)
- INSERT INTO media(id,album_id,space_id,kind,original_key,byte_size,content_type,uploaded_by,created_at)
- SELECT n,?,?,'photo','photo-'||n,10,'image/jpeg',?,'2020-01-01 00:00:00' FROM seq`, al.ID, space, user)
+ INSERT INTO media(id,album_id,space_id,kind,sha256_hex,object_key,byte_size,content_type,uploaded_by_account_id,created_at)
+ SELECT n,?,?,'photo',lower(hex(zeroblob(32))),'photo-'||n,10,'image/jpeg',?,'2020-01-01 00:00:00' FROM seq`, al.ID, space, user)
 	if err != nil {
 		t.Fatal(err)
 	}

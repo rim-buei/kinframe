@@ -203,7 +203,7 @@ func (s *Server) handleListInvites(w http.ResponseWriter, r *http.Request) {
 			"expires_at": formatOptTime(inv.ExpiresAt),
 			"revoked_at": formatOptTime(inv.RevokedAt),
 			"status":     inv.Status(),
-			"created_by": inv.CreatedBy,
+			"created_by": inv.CreatedByAccountID,
 		})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"invites": out})

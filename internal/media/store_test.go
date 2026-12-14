@@ -33,12 +33,12 @@ func TestAlbumUploadDelete(t *testing.T) {
 	}
 	raw := testutil.JPEG(t)
 	item, err := st.UploadMedia(ctx, UploadOptions{
-		AlbumID:     al.ID,
-		UploadedBy:  accountID,
-		Filename:    "shot.jpg",
-		ContentType: "image/jpeg",
-		Size:        int64(len(raw)),
-		Body:        bytes.NewReader(raw),
+		AlbumID:             al.ID,
+		UploadedByAccountID: accountID,
+		Filename:            "shot.jpg",
+		ContentType:         "image/jpeg",
+		Size:                int64(len(raw)),
+		Body:                bytes.NewReader(raw),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestAlbumUploadDelete(t *testing.T) {
 	}
 	checkCard(1, item.ID)
 	newer, err := st.UploadMedia(ctx, UploadOptions{
-		AlbumID: al.ID, UploadedBy: accountID, Filename: "newer.jpg", ContentType: "image/jpeg",
+		AlbumID: al.ID, UploadedByAccountID: accountID, Filename: "newer.jpg", ContentType: "image/jpeg",
 		Size: int64(len(raw)), Body: bytes.NewReader(raw),
 	})
 	if err != nil {
@@ -100,14 +100,14 @@ func TestAlbumUploadDelete(t *testing.T) {
 func TestUploadRejectsOversize(t *testing.T) {
 	ctx := context.Background()
 	st, spaceID, accountID := setupMedia(t)
-	st.maxBytes = 100
+	st.maxUploadBytes = 100
 	al, err := st.CreateAlbum(ctx, spaceID, "Tiny", "", accountID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	raw := testutil.JPEG(t)
 	_, err = st.UploadMedia(ctx, UploadOptions{
-		AlbumID: al.ID, UploadedBy: accountID, Filename: "x.jpg",
+		AlbumID: al.ID, UploadedByAccountID: accountID, Filename: "x.jpg",
 		ContentType: "image/jpeg", Size: int64(len(raw)), Body: bytes.NewReader(raw),
 	})
 	if err != ErrTooLarge {
@@ -134,7 +134,7 @@ func TestUploadRollbackAndAlbumDeletion(t *testing.T) {
 		t.Fatal(err)
 	}
 	upload := func(user string) (MediaItem, error) {
-		return st.UploadMedia(ctx, UploadOptions{AlbumID: al.ID, UploadedBy: user, Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
+		return st.UploadMedia(ctx, UploadOptions{AlbumID: al.ID, UploadedByAccountID: user, Filename: "a.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
 	}
 	if _, err := upload("missing"); err == nil {
 		t.Fatal("expected foreign key error")

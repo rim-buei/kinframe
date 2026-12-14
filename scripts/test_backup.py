@@ -24,16 +24,16 @@ class RecoveryTest(unittest.TestCase):
         self.db.executescript("""
             INSERT INTO accounts(id,provider,provider_subject,email) VALUES ('u','google','u','test@example.org');
             INSERT INTO spaces(id,name,slug,created_by_account_id) VALUES ('s','Space','space','u');
-            INSERT INTO albums(id,space_id,title,archive_state,created_by) VALUES ('a','s','Album','glacier','u');
+            INSERT INTO albums(id,space_id,title,archive_state,created_by_account_id) VALUES ('a','s','Album','glacier','u');
         """)
         self.db.execute("""
-            INSERT INTO media(id,album_id,space_id,kind,original_key,byte_size,content_type,uploaded_by,checksum)
+            INSERT INTO media(id,album_id,space_id,kind,object_key,byte_size,content_type,uploaded_by_account_id,sha256_hex)
             VALUES ('m','a','s','photo','original',8,'image/jpeg','u',?)
         """, (hashlib.sha256(b"original").hexdigest(),))
         self.db.execute("""
-            INSERT INTO media_derivatives(id,media_id,kind,object_key,byte_size,width,height)
-            VALUES ('t','m','thumb','thumb',5,1,1),('p','m','preview','preview',7,1,1)
-        """)
+            INSERT INTO media_derivatives(id,media_id,kind,object_key,byte_size,width,height,sha256_hex)
+            VALUES ('t','m','thumb','thumb',5,1,1,?),('p','m','preview','preview',7,1,1,?)
+        """, (hashlib.sha256(b"thumb").hexdigest(), hashlib.sha256(b"preview").hexdigest()))
         self.db.commit()
         for name in ("original", "thumb", "preview"):
             (objects / name).write_text(name)
@@ -146,9 +146,6 @@ class RecoveryTest(unittest.TestCase):
         self.assertFalse((self.snapshot / "kinframe.sha256").exists())
 
     def test_same_size_derivative_damage(self):
-        self.db.execute("UPDATE media_derivatives SET checksum=? WHERE kind='preview'",
-                        (hashlib.sha256(b"preview").hexdigest(),))
-        self.db.commit()
         (self.data / "objects/preview").write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "damaged derivatives"):
             backup("create", self.snapshot, self.data)

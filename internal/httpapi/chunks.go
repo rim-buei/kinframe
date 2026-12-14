@@ -231,7 +231,7 @@ func (s *Server) handleChunk(w http.ResponseWriter, r *http.Request) {
 	offset += n
 	item, err := s.library.Media.UploadMedia(r.Context(), media.UploadOptions{
 		SkipDuplicates: r.URL.Query().Get("duplicates") == "skip",
-		AlbumID:        id.album, UploadedBy: id.account, UploadKey: id.key, Size: total,
+		AlbumID:        id.album, UploadedByAccountID: id.account, UploadKey: id.key, Size: total,
 		ContentType: ct, Staged: u.file,
 	})
 	if err == media.ErrDuplicate {

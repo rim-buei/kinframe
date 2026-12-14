@@ -18,7 +18,7 @@ func TestWorkerExpiresTrashAndRemovesFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, err := ms.UploadMedia(ctx, media.UploadOptions{AlbumID: a.ID, UploadedBy: "a1", Filename: "photo.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
+	item, err := ms.UploadMedia(ctx, media.UploadOptions{AlbumID: a.ID, UploadedByAccountID: "a1", Filename: "photo.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
 	if err != nil {
 		t.Fatal(err)
 	}

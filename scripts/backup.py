@@ -54,21 +54,21 @@ def check_database(path, objects, markers, audit=False, moves=None):
 
         count = 0
         for mid, key, size, checksum, state, deleted in db.execute("""
-            SELECT m.id, m.original_key, m.byte_size, m.checksum, a.archive_state, m.deleted_at
+            SELECT m.id, m.object_key, m.byte_size, m.sha256_hex, a.archive_state, m.deleted_at
             FROM media m JOIN albums a ON a.id=m.album_id
         """):
             count += 1
             check(key not in referenced, f"Duplicate object reference: {key!r}")
             referenced.add(key)
             length, actual = objects.get(key, (None, None))
-            check(length == size and (not checksum or checksum == actual),
+            check(length == size and checksum == actual,
                     f"Missing or damaged original for {mid}")
             # Archive jobs skip independently trashed originals.
             if not deleted and state in ("hot", "glacier"):
                 check((key in markers) == (state == "glacier"),
                         f"Archive state mismatch for {mid}")
             rows = db.execute("""
-                SELECT kind, object_key, byte_size, checksum FROM media_derivatives
+                SELECT kind, object_key, byte_size, sha256_hex FROM media_derivatives
                 WHERE media_id=? AND kind IN ('thumb','preview')
             """, (mid,)).fetchall()
             check(len(rows) == 2, f"Missing derivatives for {mid}")
@@ -80,7 +80,7 @@ def check_database(path, objects, markers, audit=False, moves=None):
                 if match:
                     replaced.add(match[1] + ".jpg")
                 length, actual = objects.get(k, (None, None))
-                check(length == size and (checksum is None or checksum == actual),
+                check(length == size and checksum == actual,
                       f"Missing or damaged derivatives for {mid} ({kind})")
                 check(k not in markers, f"Unexpected archive marker for {mid} ({kind})")
         check(not pending.intersection(referenced),

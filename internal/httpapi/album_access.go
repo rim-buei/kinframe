@@ -84,7 +84,7 @@ func (s *Server) uploadPart(r *http.Request, access library.AlbumAccess, part *m
 	}
 	return s.library.Media.UploadMedia(r.Context(), media.UploadOptions{
 		SkipDuplicates: r.URL.Query().Get("duplicates") == "skip",
-		AlbumID:        access.Album.ID, UploadedBy: access.Account.ID, Filename: part.FileName(),
+		AlbumID:        access.Album.ID, UploadedByAccountID: access.Account.ID, Filename: part.FileName(),
 		ContentType: ct, Body: part, UploadKey: key,
 	})
 }

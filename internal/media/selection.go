@@ -42,10 +42,10 @@ func (s *Store) ChangeSelection(ctx context.Context, source, action, target stri
 			result, err = tx.ExecContext(ctx, `UPDATE media SET deleted_at=datetime('now'), is_cover=0
  WHERE album_id=? AND deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))`, source, string(selection))
 		} else {
-			var maxItems, maxBytes sql.NullInt64
+			var maxItems, maxUploadBytes sql.NullInt64
 			err = tx.QueryRowContext(ctx, `UPDATE albums SET updated_at=datetime('now')
  WHERE id=? AND space_id=? AND deleted_at IS NULL AND archive_state='hot'
- RETURNING max_items,max_bytes`, target, space).Scan(&maxItems, &maxBytes)
+ RETURNING max_items,max_upload_bytes`, target, space).Scan(&maxItems, &maxUploadBytes)
 			if errors.Is(err, sql.ErrNoRows) {
 				return ErrForbiddenEdit
 			}
@@ -61,17 +61,17 @@ func (s *Store) ChangeSelection(ctx context.Context, source, action, target stri
 					return ErrAlbumLimit
 				}
 			}
-			if maxBytes.Int64 > 0 {
+			if maxUploadBytes.Int64 > 0 {
 				var tooLarge bool
 				if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM media WHERE album_id=? AND deleted_at IS NULL
- AND byte_size>? AND id IN (SELECT value FROM json_each(?)))`, source, maxBytes.Int64, string(selection)).Scan(&tooLarge); err != nil {
+ AND byte_size>? AND id IN (SELECT value FROM json_each(?)))`, source, maxUploadBytes.Int64, string(selection)).Scan(&tooLarge); err != nil {
 					return err
 				}
 				if tooLarge {
 					return ErrTooLarge
 				}
 			}
-			result, err = tx.ExecContext(ctx, `UPDATE media SET album_id=?,is_cover=0,upload_album_id=COALESCE(upload_album_id,album_id)
+			result, err = tx.ExecContext(ctx, `UPDATE media SET album_id=?,is_cover=0
  WHERE album_id=? AND deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))`, target, source, string(selection))
 		}
 		if err != nil {

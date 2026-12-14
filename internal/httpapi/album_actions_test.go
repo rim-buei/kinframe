@@ -23,9 +23,9 @@ func albumServer(t *testing.T) *Server {
  INSERT INTO accounts(id,provider,provider_subject,email) VALUES ('u','google','sub','u@example.org');
  INSERT INTO spaces(id,name,slug,created_by_account_id) VALUES ('s','Family','family','u');
  INSERT INTO memberships(id,space_id,account_id,role) VALUES ('m','s','u','owner');
- INSERT INTO albums(id,space_id,title,created_by) VALUES ('a','s','Trip','u'),('b','s','Home','u');
- INSERT INTO media(id,album_id,space_id,kind,original_key,byte_size,content_type,uploaded_by)
- VALUES ('p','a','s','photo','photo.jpg',100,'image/jpeg','u');`)
+ INSERT INTO albums(id,space_id,title,created_by_account_id) VALUES ('a','s','Trip','u'),('b','s','Home','u');
+ INSERT INTO media(id,album_id,space_id,kind,sha256_hex,object_key,byte_size,content_type,uploaded_by_account_id)
+ VALUES ('p','a','s','photo',lower(hex(zeroblob(32))),'photo.jpg',100,'image/jpeg','u');`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestAlbumJPEGUpload(t *testing.T) {
 				t.Fatal(w.Header())
 			}
 			items, err := s.library.Media.ListMedia(ctx, "b")
-			if err != nil || len(items) != 1 || items[0].UploadedBy != "u" {
+			if err != nil || len(items) != 1 || items[0].UploadedByAccountID != "u" {
 				t.Fatal(items, err)
 			}
 			preview := albumRequest(s, "GET", "/api/media/"+items[0].ID+"/file?kind=preview", "u")

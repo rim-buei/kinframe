@@ -14,7 +14,7 @@ func TestTrashAccessAndRestore(t *testing.T) {
 	s := albumServer(t)
 	ctx := t.Context()
 	st := s.library.Media
-	item, err := st.UploadMedia(ctx, media.UploadOptions{AlbumID: "b", UploadedBy: "u", Filename: "photo.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
+	item, err := st.UploadMedia(ctx, media.UploadOptions{AlbumID: "b", UploadedByAccountID: "u", Filename: "photo.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(testutil.JPEG(t))})
 	if err != nil {
 		t.Fatal(err)
 	}

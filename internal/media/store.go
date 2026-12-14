@@ -51,70 +51,69 @@ var (
 
 // Album is a media collection inside a space.
 type Album struct {
-	ID           string
-	SpaceID      string
-	Title        string
-	Description  string
-	ArchiveState ArchiveState
-	ArchiveJobID string
-	MaxBytes     *int64
-	MaxItems     *int
-	CreatedBy    string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID                 string
+	SpaceID            string
+	Title              string
+	Description        string
+	ArchiveState       ArchiveState
+	ArchiveJobID       string
+	MaxUploadBytes     *int64
+	MaxItems           *int
+	CreatedByAccountID string
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
 }
 
 // MediaItem is an uploaded photo or video.
 type MediaItem struct {
-	ID            string
-	AlbumID       string
-	SpaceID       string
-	Kind          Kind
-	OriginalKey   string
-	ByteSize      int64
-	ContentType   string
-	Width         *int
-	Height        *int
-	DurationMS    *int
-	Checksum      string
-	UploadedBy    string
-	CreatedAt     time.Time
-	IsCover       bool
-	CapturedAt    *time.Time
-	CameraDetails string
-	DeletedAt     *time.Time
-	ThumbKey      string
-	PreviewKey    string
+	ID                  string
+	AlbumID             string
+	SpaceID             string
+	Kind                Kind
+	OriginalKey         string
+	ByteSize            int64
+	ContentType         string
+	Width               *int
+	Height              *int
+	SHA256Hex           string
+	UploadedByAccountID string
+	CreatedAt           time.Time
+	IsCover             bool
+	CapturedAt          *time.Time
+	CameraDetails       string
+	DeletedAt           *time.Time
+	ThumbKey            string
+	PreviewKey          string
 }
 
 // Store persists albums/media and writes objects via ObjectStore.
 type Store struct {
-	db          *sql.DB
-	objects     storage.ObjectStore
-	maxBytes    int64
-	decodeSlot  chan struct{}
-	uploadSlots chan struct{}
+	db             *sql.DB
+	objects        storage.ObjectStore
+	maxUploadBytes int64
+	decodeSlot     chan struct{}
+	uploadSlots    chan struct{}
 }
 
-// NewStore wires DB + object store. maxBytes is the instance default (100MiB).
-func NewStore(db *sql.DB, objects storage.ObjectStore, maxBytes int64) *Store {
-	if maxBytes <= 0 {
-		maxBytes = 100 * 1024 * 1024
+// NewStore wires DB + object store. maxUploadBytes is the instance default (100MiB).
+func NewStore(db *sql.DB, objects storage.ObjectStore, maxUploadBytes int64) *Store {
+	if maxUploadBytes <= 0 {
+		maxUploadBytes = 100 * 1024 * 1024
 	}
-	return &Store{db: db, objects: objects, maxBytes: maxBytes, uploadSlots: make(chan struct{}, 2), decodeSlot: make(chan struct{}, 1)}
+	return &Store{db: db, objects: objects, maxUploadBytes: maxUploadBytes, uploadSlots: make(chan struct{}, 2), decodeSlot: make(chan struct{}, 1)}
 }
 
 // CreateAlbum inserts an album in hot state.
-func (s *Store) CreateAlbum(ctx context.Context, spaceID, title, description, createdBy string) (Album, error) {
+func (s *Store) CreateAlbum(ctx context.Context, spaceID, title, description, createdByAccountID string) (Album, error) {
 	title = strings.TrimSpace(title)
 	if title == "" {
 		return Album{}, validation.Error("title required")
 	}
 	id := uuid.NewString()
 	res, err := s.db.ExecContext(ctx, `
-INSERT INTO albums (id, space_id, title, description, created_by)
+INSERT INTO albums (id, space_id, title, description, created_by_account_id)
 SELECT ?, id, ?, ?, ? FROM spaces WHERE id=? AND deleted_at IS NULL
-`, id, title, strings.TrimSpace(description), createdBy, spaceID)
+`, id, title, strings.TrimSpace(description), createdByAccountID, spaceID)
 	if err != nil {
 		return Album{}, err
 	}
@@ -129,8 +128,8 @@ SELECT ?, id, ?, ?, ? FROM spaces WHERE id=? AND deleted_at IS NULL
 // ListAlbums returns albums for a space.
 func (s *Store) ListAlbums(ctx context.Context, spaceID string) ([]Album, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT id, space_id, title, description, archive_state, archive_job_id, max_bytes, max_items,
-       created_by, created_at, updated_at
+SELECT id, space_id, title, description, archive_state, archive_job_id, max_upload_bytes, max_items,
+       created_by_account_id, created_at, updated_at
 FROM albums WHERE space_id = ? AND deleted_at IS NULL ORDER BY created_at DESC
 `, spaceID)
 	if err != nil {
@@ -151,8 +150,8 @@ FROM albums WHERE space_id = ? AND deleted_at IS NULL ORDER BY created_at DESC
 // GetAlbum loads by id.
 func (s *Store) GetAlbum(ctx context.Context, albumID string) (Album, error) {
 	row := s.db.QueryRowContext(ctx, `
-SELECT id, space_id, title, description, archive_state, archive_job_id, max_bytes, max_items,
-       created_by, created_at, updated_at
+SELECT id, space_id, title, description, archive_state, archive_job_id, max_upload_bytes, max_items,
+       created_by_account_id, created_at, updated_at
 FROM albums WHERE id = ? AND deleted_at IS NULL
 `, albumID)
 	a, err := scanAlbum(row)
@@ -231,8 +230,8 @@ func (s *Store) ListMediaSorted(ctx context.Context, albumID, mode string) ([]Me
 	return listMedia(ctx, s.db, albumID, mode, -1, 0)
 }
 
-const selectMedia = `SELECT m.id, m.album_id, m.space_id, m.kind, m.original_key, m.byte_size, m.content_type,
-       m.width, m.height, m.duration_ms, m.checksum, m.uploaded_by, m.created_at, m.is_cover, m.captured_at, m.deleted_at, m.camera_details,
+const selectMedia = `SELECT m.id, m.album_id, m.space_id, m.kind, m.object_key, m.byte_size, m.content_type,
+       m.width, m.height, m.sha256_hex, m.uploaded_by_account_id, m.created_at, m.is_cover, m.captured_at, m.deleted_at, m.camera_details,
        COALESCE(t.object_key, ''), COALESCE(p.object_key, '')
 FROM media m
 LEFT JOIN media_derivatives t ON t.media_id = m.id AND t.kind = 'thumb'
@@ -287,22 +286,22 @@ func (s *Store) GetMedia(ctx context.Context, mediaID string) (MediaItem, error)
 // UploadOptions configures a single upload.
 type UploadOptions struct {
 	// Staged is an exclusively held chunk file. The caller retains ownership.
-	Staged         *os.File
-	SkipDuplicates bool
-	UploadKey      string
-	AlbumID        string
-	UploadedBy     string
-	Filename       string
-	ContentType    string
-	Size           int64
-	Body           io.Reader
+	Staged              *os.File
+	SkipDuplicates      bool
+	UploadKey           string
+	AlbumID             string
+	UploadedByAccountID string
+	Filename            string
+	ContentType         string
+	Size                int64
+	Body                io.Reader
 }
 
 // UploadLimit returns the effective per-file limit in bytes.
 func (s *Store) UploadLimit(album Album) int64 {
-	limit := s.maxBytes
-	if album.MaxBytes != nil && *album.MaxBytes > 0 && *album.MaxBytes < limit {
-		limit = *album.MaxBytes
+	limit := s.maxUploadBytes
+	if album.MaxUploadBytes != nil && *album.MaxUploadBytes > 0 && *album.MaxUploadBytes < limit {
+		limit = *album.MaxUploadBytes
 	}
 	return limit
 }
@@ -311,7 +310,7 @@ func (s *Store) UploadLimit(album Album) int64 {
 func (s *Store) previousUpload(ctx context.Context, opt UploadOptions, checksum string) (MediaItem, error) {
 	var id string
 	err := s.db.QueryRowContext(ctx, `SELECT id FROM media
-WHERE COALESCE(upload_album_id,album_id)=? AND uploaded_by=? AND upload_key=?`, opt.AlbumID, opt.UploadedBy, opt.UploadKey).Scan(&id)
+WHERE upload_album_id=? AND uploaded_by_account_id=? AND upload_key=?`, opt.AlbumID, opt.UploadedByAccountID, opt.UploadKey).Scan(&id)
 	if err != nil {
 		return MediaItem{}, err
 	}
@@ -319,7 +318,7 @@ WHERE COALESCE(upload_album_id,album_id)=? AND uploaded_by=? AND upload_key=?`, 
 	if err != nil {
 		return MediaItem{}, err
 	}
-	if item.AlbumID != opt.AlbumID || item.DeletedAt != nil || item.Checksum != checksum {
+	if item.AlbumID != opt.AlbumID || item.DeletedAt != nil || item.SHA256Hex != checksum {
 		return MediaItem{}, ErrUploadConflict
 	}
 	return item, nil
@@ -411,7 +410,7 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 		}
 	}
 
-	const duplicates = "SELECT EXISTS(SELECT 1 FROM media WHERE album_id=? AND checksum=? AND deleted_at IS NULL)"
+	const duplicates = "SELECT EXISTS(SELECT 1 FROM media WHERE album_id=? AND sha256_hex=? AND deleted_at IS NULL)"
 	checkDuplicate := func(row *sql.Row) error {
 		var exists bool
 		if err := row.Scan(&exists); err != nil {
@@ -509,7 +508,7 @@ UPDATE albums SET updated_at=datetime('now')
 WHERE id=? AND archive_state='hot' AND deleted_at IS NULL
 AND EXISTS (SELECT 1 FROM spaces s JOIN memberships m ON m.space_id=s.id
  WHERE s.id=albums.space_id AND s.deleted_at IS NULL AND m.account_id=? AND m.role IN ('owner','admin','editor'))
-RETURNING max_items`, album.ID, opt.UploadedBy).Scan(&maxItems)
+RETURNING max_items`, album.ID, opt.UploadedByAccountID).Scan(&maxItems)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrForbiddenEdit
 		}
@@ -532,14 +531,14 @@ RETURNING max_items`, album.ID, opt.UploadedBy).Scan(&maxItems)
 			}
 		}
 		_, err = tx.ExecContext(ctx, `
-INSERT INTO media (id, album_id, space_id, kind, original_key, byte_size, content_type, width, height, checksum, uploaded_by, upload_key, captured_at,camera_details)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?,?)
-`, mediaID, album.ID, album.SpaceID, string(kind), origKey, size, opt.ContentType, width, height, checksum, opt.UploadedBy, opt.UploadKey, capturedAt, details)
+INSERT INTO media (id, album_id, space_id, kind, object_key, byte_size, content_type, width, height, sha256_hex, uploaded_by_account_id, upload_key, upload_album_id, captured_at, camera_details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?)
+`, mediaID, album.ID, album.SpaceID, string(kind), origKey, size, opt.ContentType, width, height, checksum, opt.UploadedByAccountID, opt.UploadKey, sql.NullString{String: album.ID, Valid: opt.UploadKey != ""}, capturedAt, details)
 		if err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `
-INSERT INTO media_derivatives (id, media_id, kind, object_key, byte_size, width, height, checksum)
+INSERT INTO media_derivatives (id, media_id, kind, object_key, byte_size, width, height, sha256_hex)
 VALUES (?, ?, 'thumb', ?, ?, ?, ?, ?), (?, ?, 'preview', ?, ?, ?, ?, ?)
 `, uuid.NewString(), mediaID, thumbKey, len(thumb.JPEG), thumb.Width, thumb.Height, fileDigest(thumb.JPEG),
 			uuid.NewString(), mediaID, previewKey, len(preview.JPEG), preview.Width, preview.Height, fileDigest(preview.JPEG))
@@ -598,7 +597,7 @@ SELECT deleted_at IS NOT NULL FROM media WHERE id = ? AND album_id = ?
 // ListOriginalKeys returns object keys for non-deleted originals in an album.
 func (s *Store) ListOriginalKeys(ctx context.Context, albumID string) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, `
-SELECT original_key FROM media WHERE album_id = ? AND deleted_at IS NULL ORDER BY created_at ASC
+SELECT object_key FROM media WHERE album_id = ? AND deleted_at IS NULL ORDER BY created_at ASC
 `, albumID)
 	if err != nil {
 		return nil, err
@@ -657,58 +656,29 @@ type scannable interface {
 }
 
 func scanAlbum(row scannable) (Album, error) {
-	var a Album
-	var desc, job sql.NullString
-	var state string
-	var maxBytes sql.NullInt64
-	var maxItems sql.NullInt64
-	err := row.Scan(&a.ID, &a.SpaceID, &a.Title, &desc, &state, &job, &maxBytes, &maxItems, &a.CreatedBy, database.Time(&a.CreatedAt), database.Time(&a.UpdatedAt))
+	var album Album
+	var jobID sql.NullString
+	err := row.Scan(&album.ID, &album.SpaceID, &album.Title, &album.Description,
+		&album.ArchiveState, &jobID, &album.MaxUploadBytes, &album.MaxItems,
+		&album.CreatedByAccountID, database.Time(&album.CreatedAt), database.Time(&album.UpdatedAt))
 	if err != nil {
 		return Album{}, err
 	}
-	a.Description = desc.String
-	a.ArchiveState = ArchiveState(state)
-	a.ArchiveJobID = job.String
-	if maxBytes.Valid {
-		v := maxBytes.Int64
-		a.MaxBytes = &v
-	}
-	if maxItems.Valid {
-		v := int(maxItems.Int64)
-		a.MaxItems = &v
-	}
-	return a, nil
+	album.ArchiveJobID = jobID.String
+	return album, nil
 }
 
 func scanMedia(row scannable) (MediaItem, error) {
-	var m MediaItem
-	var kind string
-	var w, h, dur sql.NullInt64
-	var checksum sql.NullString
-
-	err := row.Scan(
-		&m.ID, &m.AlbumID, &m.SpaceID, &kind, &m.OriginalKey, &m.ByteSize, &m.ContentType,
-		&w, &h, &dur, &checksum, &m.UploadedBy, database.Time(&m.CreatedAt), &m.IsCover, database.OptionalTime(&m.CapturedAt), database.OptionalTime(&m.DeletedAt), &m.CameraDetails, &m.ThumbKey, &m.PreviewKey,
-	)
+	var item MediaItem
+	err := row.Scan(&item.ID, &item.AlbumID, &item.SpaceID, &item.Kind, &item.OriginalKey,
+		&item.ByteSize, &item.ContentType, &item.Width, &item.Height, &item.SHA256Hex,
+		&item.UploadedByAccountID, database.Time(&item.CreatedAt), &item.IsCover,
+		database.OptionalTime(&item.CapturedAt), database.OptionalTime(&item.DeletedAt),
+		&item.CameraDetails, &item.ThumbKey, &item.PreviewKey)
 	if err != nil {
 		return MediaItem{}, err
 	}
-	m.Kind = Kind(kind)
-	if w.Valid {
-		v := int(w.Int64)
-		m.Width = &v
-	}
-	if h.Valid {
-		v := int(h.Int64)
-		m.Height = &v
-	}
-	if dur.Valid {
-		v := int(dur.Int64)
-		m.DurationMS = &v
-	}
-	m.Checksum = checksum.String
-
-	return m, nil
+	return item, nil
 }
 
 func fileDigest(data []byte) string {

@@ -11,7 +11,7 @@ import (
 
 func uploadPhoto(t *testing.T, s *Store, album, user string, raw []byte) MediaItem {
 	t.Helper()
-	item, err := s.UploadMedia(t.Context(), UploadOptions{AlbumID: album, UploadedBy: user, Filename: "photo.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(raw)})
+	item, err := s.UploadMedia(t.Context(), UploadOptions{AlbumID: album, UploadedByAccountID: user, Filename: "photo.jpg", ContentType: "image/jpeg", Body: bytes.NewReader(raw)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -37,7 +37,7 @@ func TestImageLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = st.UploadMedia(t.Context(), UploadOptions{AlbumID: al.ID, UploadedBy: user, ContentType: "image/gif", Body: bytes.NewReader(gifHeader(8000, 6501))})
+	_, err = st.UploadMedia(t.Context(), UploadOptions{AlbumID: al.ID, UploadedByAccountID: user, ContentType: "image/gif", Body: bytes.NewReader(gifHeader(8000, 6501))})
 	if err != largeImage {
 		t.Fatal(err)
 	}

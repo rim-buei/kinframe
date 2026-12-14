@@ -16,7 +16,7 @@ func (s *Store) CompatibleVideo(ctx context.Context, item MediaItem) ([]byte, er
 	if item.Kind != KindVideo || item.DeletedAt != nil {
 		return nil, ErrNotFound
 	}
-	if item.ByteSize > s.maxBytes {
+	if item.ByteSize > s.maxUploadBytes {
 		return nil, ErrTooLarge
 	}
 	select {

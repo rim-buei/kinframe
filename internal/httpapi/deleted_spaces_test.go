@@ -60,7 +60,7 @@ func TestDeletedSpaceLifecycle(t *testing.T) {
 	post("purge", url.Values{"confirm": {"purge"}, "slug": {"wrong"}}, 404)
 	exec(`INSERT INTO jobs(id,type,album_id,space_id) VALUES('j','album_archive','a','s');
  INSERT INTO space_settings(space_id) VALUES ('s');
- INSERT INTO media_derivatives(id,media_id,kind,object_key,byte_size,width,height) VALUES('t','p','thumb','t.jpg',5,1,1)`)
+ INSERT INTO media_derivatives(id,media_id,kind,sha256_hex,object_key,byte_size,width,height) VALUES('t','p','thumb',lower(hex(zeroblob(32))),'t.jpg',5,1,1)`)
 	post("purge", purge, 400)
 	exec("UPDATE jobs SET status='succeeded'")
 	post("purge", purge, 303)

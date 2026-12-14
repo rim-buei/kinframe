@@ -7,7 +7,7 @@ import (
 
 func TestStorageBreakdown(t *testing.T) {
 	s := albumServer(t)
-	if _, err := s.db.Exec(`INSERT INTO media_derivatives(id,media_id,kind,object_key,byte_size,width,height) VALUES('t','p','thumb','t',5,1,1),('v','p','preview','v',10,1,1);
+	if _, err := s.db.Exec(`INSERT INTO media_derivatives(id,media_id,kind,sha256_hex,object_key,byte_size,width,height) VALUES('t','p','thumb',lower(hex(zeroblob(32))),'t',5,1,1),('v','p','preview',lower(hex(zeroblob(32))),'v',10,1,1);
  UPDATE memberships SET role='admin'`); err != nil {
 		t.Fatal(err)
 	}
