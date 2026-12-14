@@ -31,17 +31,19 @@ def check_database(path, objects, markers, audit=False, moves=None):
     # SQLite sees a private copy of the database and any uncheckpointed WAL.
     db = sqlite3.connect(path)
     try:
+        definitions = "SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY type,name"
+        reference = sqlite3.connect(":memory:")
+        try:
+            reference.executescript((Path(__file__).resolve().parents[1] / "internal/db/schema.sql").read_text())
+            require(db.execute(definitions).fetchall() == reference.execute(definitions).fetchall(),
+                    "Incompatible database schema. Use the matching kinframe build.")
+        finally:
+            reference.close()
         require(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)],
                 "SQLite integrity check failed")
         require(db.execute("PRAGMA foreign_key_check").fetchone() is None,
                 "Broken database references")
-        # Older snapshots predate the persistent cleanup queue.
-        pending = set()
-        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='object_cleanup'").fetchone():
-            pending = {key for key, in db.execute("SELECT object_key FROM object_cleanup")}
-        # Pre-00011 snapshots only have byte counts for derivatives.
-        columns = {row[1] for row in db.execute("PRAGMA table_info(media_derivatives)")}
-        digest_column = "checksum" if "checksum" in columns else "NULL"
+        pending = {key for key, in db.execute("SELECT object_key FROM object_cleanup")}
         referenced = set()
         replaced = set()
         findings = []
@@ -65,8 +67,8 @@ def check_database(path, objects, markers, audit=False, moves=None):
             if not deleted and state in ("hot", "glacier"):
                 check((key in markers) == (state == "glacier"),
                         f"Archive state mismatch for {mid}")
-            rows = db.execute(f"""
-                SELECT kind, object_key, byte_size, {digest_column} FROM media_derivatives
+            rows = db.execute("""
+                SELECT kind, object_key, byte_size, checksum FROM media_derivatives
                 WHERE media_id=? AND kind IN ('thumb','preview')
             """, (mid,)).fetchall()
             check(len(rows) == 2, f"Missing derivatives for {mid}")

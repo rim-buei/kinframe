@@ -92,8 +92,8 @@ on the snapshot.
 
 1. Keep the original volume intact. **Do not run `docker compose down -v`
    on the original project.** Stop the original deployment for a cutover.
-   Use the backed-up revision and matching configuration. Startup runs
-   migrations, so restore with the matching release first.
+   Use the backed-up revision and matching configuration. Startup rejects
+   incompatible schemas. Restore with the matching release.
 2. Choose a new, unused project name. The supplied Compose files create
    project-scoped volumes. Confirm no local override maps the new project
    to existing data. Set `SNAP` to the directory containing both files.

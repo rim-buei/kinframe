@@ -16,7 +16,7 @@ AWS restores to finish, and the AWS workflow has not been validated in productio
 |-------|--------|
 | Language | Go (single binary: `app` / `worker`) |
 | HTTP | chi |
-| DB | SQLite (WAL) + goose migrations |
+| DB | SQLite (WAL) |
 | Proxy | Caddy |
 | Storage | `ObjectStore` — local filesystem (archive simulated) or S3 (Glacier Flexible Retrieval) |
 | Jobs | SQLite `jobs` + worker (`album_archive` / `album_restore`) |
@@ -39,7 +39,7 @@ curl -fsS http://localhost:8080/healthz
 Services:
 
 - caddy — reverse proxy on `127.0.0.1:8080`
-- app — HTTP + login; runs migrations on start
+- app — HTTP + login; initializes an empty database on first start
 - worker — processes archive/restore jobs and reclaims jobs after five minutes without a lease renewal
 
 ## Production HTTPS
@@ -324,10 +324,6 @@ items or a page of up to 48 items and choose **Restore selected**.
 The entire selection must fit in its original albums. If an album is
 archived, an owner or admin must first restore it from archive storage.
 
-For albums deleted before migration 00009, the database cannot distinguish
-earlier deletions. Restore the album first, then choose the photos and videos
-to recover separately in Trash.
-
 ### Permanent deletion and retention
 
 Owners and admins can expand the permanent deletion action and confirm it
@@ -362,9 +358,7 @@ copy of SQLite. It reports missing files, original and derivative checksum misma
 incorrect file sizes, archive marker problems, duplicate references
 and unreferenced files. It exits nonzero on findings. It does not repair
 or delete files. Investigate findings before removing anything. Files
-queued for cleanup are expected. New and regenerated thumbnails and previews
-have SHA-256 digests starting with migration 00011. For older files without
-stored digests, size checks cannot detect same-size changes.
+queued for cleanup are expected. Thumbnails and previews are checked against stored SHA-256 digests.
 
 When the only findings are superseded derivatives, take a backup and keep both
 services stopped. Run `python3 scripts/backup.py quarantine --compose` (or
@@ -374,7 +368,7 @@ beside `objects`, preserving relative paths. Other findings block the move.
 Run `check` again. To undo, move files back to matching paths under `objects`
 while stopped, without overwriting files. Snapshots exclude quarantine folders.
 
-## Backups and database upgrades
+## Backups and database initialization
 
 Follow the [backup and recovery guide](docs/recovery.md) before upgrading.
 For default filesystem storage, `python3 scripts/backup.py` can create,
@@ -383,11 +377,13 @@ thumbnails and archive markers. Stop both writers before creating a snapshot.
 Store secrets separately and test the restore in an empty destination.
 The procedure does not back up S3 objects.
 
-After verifying the backup, keep both processes stopped, start the new
-app to run migrations, then start the matching worker. Album deletion now marks
-the album and its media as deleted together. Files and job history remain until permanent deletion.
-Older builds do not filter deleted albums. Restore the pre-upgrade backup if
-rolling back to such a build.
+### Fresh installation only
+
+Both app and worker can initialize an empty SQLite database using
+[`internal/db/schema.sql`](internal/db/schema.sql). Startup rejects a different
+schema without changing its tables. Use a new, empty data volume for this
+release. Keep earlier databases and object directories together with their
+matching build. Restore snapshots with the build that created them.
 
 ## Project layout
 
@@ -395,7 +391,7 @@ rolling back to such a build.
 cmd/kinframe/          # entrypoint: app | worker | version
 internal/
   config/              # env-based config
-  db/                  # SQLite transactions, timestamps and goose migrations
+  db/                  # SQLite transactions, timestamps and the embedded schema
   httpapi/             # chi handlers, error responses and embedded pages
   library/             # membership checks and cross-store operations
   space/               # spaces, members and invites
@@ -406,7 +402,6 @@ internal/
   testutil/            # shared database and image fixtures
   validation/          # client-safe input errors
   theme/               # theme pack helpers
-migrations/            # goose SQL (core tables)
 themes/default/        # default styles and browser scripts
 deploy/caddy/          # Caddyfile
 docker-compose.yml

@@ -1,8 +1,6 @@
--- +goose Up
--- +goose StatementBegin
 CREATE TABLE accounts (
     id TEXT PRIMARY KEY,
-    provider TEXT NOT NULL CHECK (provider IN ('google', 'apple')),
+    provider TEXT NOT NULL CHECK (provider = 'google'),
     provider_subject TEXT NOT NULL,
     email TEXT NOT NULL,
     display_name TEXT NOT NULL DEFAULT '',
@@ -53,7 +51,8 @@ CREATE TABLE albums (
     max_items INTEGER,
     created_by TEXT NOT NULL REFERENCES accounts(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    deleted_at TEXT
 );
 
 CREATE TABLE media (
@@ -70,7 +69,13 @@ CREATE TABLE media (
     checksum TEXT,
     uploaded_by TEXT NOT NULL REFERENCES accounts(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    deleted_at TEXT
+    deleted_at TEXT,
+    upload_key TEXT,
+    captured_at TEXT,
+    is_cover INTEGER NOT NULL DEFAULT 0 CHECK (is_cover IN (0,1)),
+    upload_album_id TEXT,
+    deleted_with_album INTEGER NOT NULL DEFAULT 0 CHECK (deleted_with_album IN (0,1)),
+    camera_details TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE media_derivatives (
@@ -81,6 +86,7 @@ CREATE TABLE media_derivatives (
     byte_size INTEGER NOT NULL,
     width INTEGER NOT NULL,
     height INTEGER NOT NULL,
+    checksum TEXT CHECK (length(checksum) = 64),
     UNIQUE (media_id, kind)
 );
 
@@ -118,18 +124,31 @@ CREATE INDEX idx_memberships_account ON memberships(account_id);
 CREATE INDEX idx_albums_space ON albums(space_id);
 CREATE INDEX idx_media_album ON media(album_id);
 CREATE INDEX idx_jobs_status_run_after ON jobs(status, run_after);
--- +goose StatementEnd
 
--- +goose Down
--- +goose StatementBegin
-DROP TABLE IF EXISTS space_settings;
-DROP TABLE IF EXISTS sessions;
-DROP TABLE IF EXISTS jobs;
-DROP TABLE IF EXISTS media_derivatives;
-DROP TABLE IF EXISTS media;
-DROP TABLE IF EXISTS albums;
-DROP TABLE IF EXISTS invite_links;
-DROP TABLE IF EXISTS memberships;
-DROP TABLE IF EXISTS spaces;
-DROP TABLE IF EXISTS accounts;
--- +goose StatementEnd
+-- SQLite appends rowid as the last ascending key. Reverse scans preserve
+-- the gallery's descending tie-breaker without sorting the whole album.
+CREATE INDEX media_capture_order ON media(album_id, COALESCE(datetime(captured_at), created_at), created_at)
+    WHERE deleted_at IS NULL;
+CREATE INDEX media_upload_order ON media(album_id, created_at)
+    WHERE deleted_at IS NULL;
+CREATE INDEX media_cover_order ON media(album_id, is_cover, COALESCE(datetime(captured_at), created_at), created_at)
+    WHERE deleted_at IS NULL AND kind='photo';
+
+CREATE TABLE object_cleanup (
+    object_key TEXT PRIMARY KEY NOT NULL,
+    retry_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX cleanup_due ON object_cleanup(retry_at);
+CREATE INDEX expired_albums ON albums(deleted_at) WHERE deleted_at IS NOT NULL;
+CREATE INDEX expired_media ON media(deleted_at) WHERE deleted_at IS NOT NULL AND deleted_with_album=0;
+
+CREATE INDEX media_active_checksum ON media(album_id, checksum) WHERE deleted_at IS NULL;
+
+CREATE UNIQUE INDEX media_cover ON media(album_id) WHERE is_cover=1 AND deleted_at IS NULL;
+-- Retries remain scoped to the original album after media moves.
+CREATE UNIQUE INDEX media_upload_key ON media(COALESCE(upload_album_id,album_id), uploaded_by, upload_key)
+    WHERE upload_key IS NOT NULL;
+CREATE INDEX trash_media ON media(space_id, deleted_at DESC, id)
+    WHERE deleted_at IS NOT NULL AND deleted_with_album=0;
+CREATE INDEX trash_albums ON albums(space_id, deleted_at DESC, id)
+    WHERE deleted_at IS NOT NULL;

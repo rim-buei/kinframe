@@ -68,10 +68,6 @@ func run() error {
 	}
 	defer database.Close()
 
-	if err := db.Migrate(ctx, database); err != nil {
-		return fmt.Errorf("migrate: %w", err)
-	}
-
 	objects, backendLabel, err := storage.NewFromConfig(cfg)
 	if err != nil {
 		return fmt.Errorf("storage: %w", err)

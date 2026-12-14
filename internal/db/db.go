@@ -1,19 +1,19 @@
-// Package db opens SQLite (WAL) and runs goose migrations.
+// Package db opens SQLite (WAL) and initializes empty databases.
 package db
 
 import (
-	"context"
 	"database/sql"
+	_ "embed"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
-	"time"
-
-	"github.com/pressly/goose/v3"
-	"github.com/rim-buei/kinframe/migrations"
 
 	_ "modernc.org/sqlite"
 )
+
+//go:embed schema.sql
+var schema string
 
 // Open opens a SQLite database with WAL and a busy timeout.
 func Open(path string) (*sql.DB, error) {
@@ -21,36 +21,63 @@ func Open(path string) (*sql.DB, error) {
 		return nil, fmt.Errorf("create db dir: %w", err)
 	}
 	// modernc driver; _pragma query params apply on connect.
-	dsn := fmt.Sprintf("file:%s?_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(ON)", path)
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	uri := url.URL{Scheme: "file", Path: absolute}
+	dsn := uri.String() + "?_pragma=busy_timeout(10000)&_pragma=foreign_keys(ON)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1) // single writer per process; app + worker share volume carefully
-	if err := db.Ping(); err != nil {
-		_ = db.Close()
+	if err := initialize(db); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("initialize SQLite: %w", err)
+	}
+	if _, err := db.Exec("PRAGMA journal_mode=WAL"); err != nil {
+		db.Close()
 		return nil, err
 	}
 	return db, nil
 }
 
-// Migrate applies embedded goose SQL migrations (retries briefly on SQLITE_BUSY).
-func Migrate(ctx context.Context, db *sql.DB) error {
-	goose.SetBaseFS(migrations.FS)
-	if err := goose.SetDialect("sqlite3"); err != nil {
+// Serialize first startup across the app and worker. Never apply DDL to an
+// existing installation, even if a table or index is missing.
+func initialize(db *sql.DB) error {
+	if _, err := db.Exec("BEGIN IMMEDIATE"); err != nil {
 		return err
 	}
-	var err error
-	for i := 0; i < 10; i++ {
-		err = goose.UpContext(ctx, db, ".")
-		if err == nil {
-			return nil
+	defer db.Exec("ROLLBACK")
+	const definitions = `SELECT coalesce(group_concat(sql, char(10)), '') FROM
+ (SELECT sql FROM sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY type,name)`
+	var actual string
+	if err := db.QueryRow(definitions).Scan(&actual); err != nil {
+		return err
+	}
+	if actual == "" {
+		if _, err := db.Exec(schema); err != nil {
+			return err
 		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(200 * time.Millisecond):
+	} else {
+		// Compare SQLite's own normalized definitions with a clean installation.
+		reference, err := sql.Open("sqlite", ":memory:")
+		if err != nil {
+			return err
+		}
+		defer reference.Close()
+		if _, err = reference.Exec(schema); err != nil {
+			return err
+		}
+		var expected string
+		if err = reference.QueryRow(definitions).Scan(&expected); err != nil {
+			return err
+		}
+		if actual != expected {
+			return fmt.Errorf("incompatible database schema: use a fresh database or the matching kinframe build")
 		}
 	}
+	_, err := db.Exec("COMMIT")
 	return err
 }

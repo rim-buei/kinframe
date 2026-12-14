@@ -18,9 +18,8 @@ class RecoveryTest(unittest.TestCase):
         objects.mkdir(parents=True)
         self.db = sqlite3.connect(self.data / "app.db")
         self.addCleanup(self.db.close)
-        migrations = Path(__file__).resolve().parents[1] / "migrations"
-        for schema in sorted(migrations.glob("*.sql")):
-            self.db.executescript(schema.read_text().split("-- +goose Down")[0])
+        schema = Path(__file__).resolve().parents[1] / "internal/db/schema.sql"
+        self.db.executescript(schema.read_text())
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript("""
             INSERT INTO accounts(id,provider,provider_subject,email) VALUES ('u','google','u','test@example.org');
@@ -156,11 +155,17 @@ class RecoveryTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "damaged derivatives"):
             transfer(self.data, None, False)
 
-    def test_legacy_snapshot(self):
-        self.db.executescript("ALTER TABLE media_derivatives DROP COLUMN checksum;")
-        backup("create", self.snapshot, self.data)
-        backup("restore", self.snapshot, self.restore)
-        self.assertEqual((self.restore / "objects/preview").read_bytes(), b"preview")
+    def test_incompatible_snapshot(self):
+        self.db.executescript("DROP INDEX media_cover;")
+        self.snapshot.mkdir()
+        archive = self.snapshot / "kinframe.tar"
+        with archive.open("wb") as dst:
+            transfer(self.data, dst, False)
+        checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
+        (self.snapshot / "kinframe.sha256").write_text(checksum + "  kinframe.tar\n")
+        with self.assertRaisesRegex(ValueError, "Incompatible database schema"):
+            backup("restore", self.snapshot, self.restore)
+        self.assertFalse(self.restore.exists())
 
     def test_derivatives_must_stay_available(self):
         (self.data / "objects/thumb.storage_class").write_text("GLACIER")

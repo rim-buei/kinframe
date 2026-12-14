@@ -20,9 +20,7 @@ func Database(t testing.TB, dir string) *sql.DB {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { database.Close() })
-	if err := db.Migrate(t.Context(), database); err != nil {
-		t.Fatal(err)
-	}
+
 	return database
 }
 
