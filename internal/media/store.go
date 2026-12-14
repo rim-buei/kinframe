@@ -391,7 +391,8 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 		width, height = &ow, &oh
 		thumb, preview = th, pr
 	case KindVideo:
-		th, pr, err := BuildVideoStubDerivatives()
+		thumbKey, previewKey = videoKey(thumbKey), videoKey(previewKey)
+		th, pr, err := s.videoDerivatives(ctx, raw)
 		if err != nil {
 			return MediaItem{}, err
 		}

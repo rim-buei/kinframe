@@ -3,7 +3,6 @@ package media
 import (
 	"bytes"
 	"image"
-	"image/color"
 	"image/draw"
 	_ "image/gif"
 	"image/jpeg"
@@ -61,16 +60,6 @@ func BuildImageDerivatives(raw []byte) (origW, origH int, thumb, preview Derivat
 	return origW, origH, thumb, preview, nil
 }
 
-// BuildVideoStubDerivatives returns placeholder thumb/preview JPEGs for videos.
-func BuildVideoStubDerivatives() (thumb, preview Derivative, err error) {
-	thumb, err = solidJPEG(thumbMaxEdge, thumbMaxEdge*3/4, color.RGBA{R: 40, G: 50, B: 55, A: 255})
-	if err != nil {
-		return Derivative{}, Derivative{}, err
-	}
-	preview, err = solidJPEG(previewMaxEdge, previewMaxEdge*3/4, color.RGBA{R: 40, G: 50, B: 55, A: 255})
-	return thumb, preview, err
-}
-
 func resize(src image.Image, maxEdge int, scaler xdraw.Scaler) *image.RGBA {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
@@ -86,12 +75,6 @@ func encodeJPEG(dst *image.RGBA) (Derivative, error) {
 		return Derivative{}, err
 	}
 	return Derivative{JPEG: buf.Bytes(), Width: dst.Rect.Dx(), Height: dst.Rect.Dy()}, nil
-}
-
-func solidJPEG(w, h int, c color.Color) (Derivative, error) {
-	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.Draw(img, img.Bounds(), &image.Uniform{C: c}, image.Point{}, draw.Src)
-	return encodeJPEG(img)
 }
 
 func fit(w, h, maxEdge int) (int, int) {

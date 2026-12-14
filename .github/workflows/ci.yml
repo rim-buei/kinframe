@@ -41,6 +41,10 @@ jobs:
           git ls-files -z '*.go' | xargs -0 gofmt -l -w
           git diff --exit-code -- go.mod go.sum '*.go'
       - run: go vet ./...
+      - name: Install FFmpeg for video tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
       - run: go test -race ./...
 
   docker:
