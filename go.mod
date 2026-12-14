@@ -13,7 +13,7 @@ require (
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/google/uuid v1.6.0
 	github.com/pressly/goose/v3 v3.30.2
-	golang.org/x/image v0.31.0
+	golang.org/x/image v0.48.0
 	golang.org/x/oauth2 v0.36.0
 	modernc.org/sqlite v1.62.0
 )
