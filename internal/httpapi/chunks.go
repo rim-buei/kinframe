@@ -183,9 +183,14 @@ func (s *Server) handleChunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item, err := s.library.Media.UploadMedia(r.Context(), media.UploadOptions{
-		AlbumID: id.album, UploadedBy: id.account, UploadKey: id.key, Size: total,
+		SkipDuplicates: r.URL.Query().Get("duplicates") == "skip",
+		AlbumID:        id.album, UploadedBy: id.account, UploadKey: id.key, Size: total,
 		ContentType: ct, Body: io.NewSectionReader(u.file, 0, total),
 	})
+	if err == media.ErrDuplicate {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if err != nil {
 		s.apiError(w, r, err)
 		return

@@ -41,6 +41,7 @@ var (
 	ErrNotFound         = errors.New("not found")
 	ErrForbiddenEdit    = errors.New("album not editable in current archive state")
 	ErrTooLarge         = errors.New("file exceeds upload limit")
+	ErrDuplicate        = errors.New("duplicate in album")
 	ErrUploadConflict   = errors.New("upload key already used for different, moved or deleted media")
 	ErrAlbumLimit       = errors.New("album capacity exceeded")
 	ErrOriginalArchived = errors.New("original is archived; use thumb or preview")
@@ -282,13 +283,14 @@ func (s *Store) GetMedia(ctx context.Context, mediaID string) (MediaItem, error)
 
 // UploadOptions configures a single upload.
 type UploadOptions struct {
-	UploadKey   string
-	AlbumID     string
-	UploadedBy  string
-	Filename    string
-	ContentType string
-	Size        int64
-	Body        io.Reader
+	SkipDuplicates bool
+	UploadKey      string
+	AlbumID        string
+	UploadedBy     string
+	Filename       string
+	ContentType    string
+	Size           int64
+	Body           io.Reader
 }
 
 // UploadLimit returns the effective per-file limit in bytes.
@@ -373,6 +375,22 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 		}
 	}
 
+	const duplicates = "SELECT EXISTS(SELECT 1 FROM media WHERE album_id=? AND checksum=? AND deleted_at IS NULL)"
+	checkDuplicate := func(row *sql.Row) error {
+		var exists bool
+		if err := row.Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			return ErrDuplicate
+		}
+		return nil
+	}
+	if opt.SkipDuplicates {
+		if err := checkDuplicate(s.db.QueryRowContext(ctx, duplicates, album.ID, checksum)); err != nil {
+			return MediaItem{}, err
+		}
+	}
 	if full {
 		return MediaItem{}, ErrAlbumLimit
 	}
@@ -455,6 +473,12 @@ RETURNING max_items`, album.ID, opt.UploadedBy).Scan(&maxItems)
 		}
 		if err != nil {
 			return err
+		}
+		// The album update serializes this check against concurrent inserts.
+		if opt.SkipDuplicates {
+			if err := checkDuplicate(tx.QueryRowContext(ctx, duplicates, album.ID, checksum)); err != nil {
+				return err
+			}
 		}
 		if maxItems.Valid {
 			var count int64

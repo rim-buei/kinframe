@@ -136,6 +136,9 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
    **Retry failed files** in the same queue. The server recognizes the
    retry even if it saved the original before the response was lost.
    Selecting a completed file again starts a separate upload.
+   Select **Skip identical files** to compare SHA-256 hashes against active
+   files in this album. API clients can use `?duplicates=skip` on POST or the
+   final chunk PUT and receive HTTP 204 for a skipped duplicate.
 4. Without JavaScript, submit the same selection in one form. The page
    reports the result and keeps successful uploads even if another file
    fails. API clients should send one multipart `file` per request to

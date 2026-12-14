@@ -2,6 +2,9 @@
   const form = document.querySelector(".upload-panel");
   if (!form || !window.XMLHttpRequest || !window.FormData) return;
 
+  const skip = form.querySelector("[data-skip]");
+  skip.parentElement.hidden = false;
+  const policy = () => skip.checked ? "?duplicates=skip" : "";
   const input = form.querySelector("input");
   const submit = form.querySelector("[type=submit]");
   const summary = form.querySelector("[data-summary]");
@@ -176,17 +179,21 @@
         const end = Math.min(file.size, offset + chunkSize);
         status(entry, "sending", Math.floor(100 * offset / file.size) + "%");
         update(offset / file.size);
-        const response = await fetch(url, {
+        const response = await fetch(url + policy(), {
           method: "PUT",
           headers: { "Content-Type": type, "Upload-Offset": String(offset), "Upload-Length": String(file.size) },
           body: file.slice(offset, end)
         });
         if (!response.ok) throw new Error((await response.json()).error);
+        if (response.status === 204) {
+          status(entry, "skipped", "Skipped duplicate");
+          break;
+        }
         if (end === file.size && response.status !== 201) throw new Error("Upload incomplete.");
         offset = end;
       }
       update(1);
-      status(entry, "saved", "Saved");
+      if (entry.state !== "skipped") status(entry, "saved", "Saved");
       try {
         if (entry.resumeKey) sessionStorage.removeItem(entry.resumeKey);
       } catch {}
@@ -200,7 +207,7 @@
     if (type) return sendChunks(entry, update, type);
     return new Promise(resolve => {
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", form.dataset.endpoint);
+      xhr.open("POST", form.dataset.endpoint + policy());
       xhr.setRequestHeader("Idempotency-Key", entry.key);
       xhr.responseType = "json";
       // Leave time for the server to report an upload deadline.
@@ -212,7 +219,8 @@
         update(fraction);
       };
       xhr.onloadend = () => {
-        if (xhr.status === 201) status(entry, "saved", "Saved");
+        if (xhr.status === 204) status(entry, "skipped", "Skipped duplicate");
+        else if (xhr.status === 201) status(entry, "saved", "Saved");
         else status(entry, "failed", xhr.response?.error ||
           (xhr.status ? "Upload failed" : "Connection lost or timed out. Retry here."));
         resolve();
@@ -233,7 +241,7 @@
     if (busy) return;
     const batch = entries.filter(e => e.state === state);
     if (!batch.length) return;
-    busy = input.disabled = submit.disabled = true;
+    busy = skip.disabled = input.disabled = submit.disabled = true;
     for (const button of list.querySelectorAll("button")) button.remove();
     results.hidden = true;
     paused = false;
@@ -255,14 +263,16 @@
       });
       done += size;
     }
-    busy = input.disabled = false;
+    busy = skip.disabled = input.disabled = false;
     pause.hidden = true;
     for (const button of actions) button.disabled = false;
     const saved = entries.filter(e => e.state === "saved").length;
-    if (saved === entries.length) {
+    const skipped = entries.filter(e => e.state === "skipped").length;
+    const note = skipped ? ` · Skipped ${skipped} duplicate(s)` : "";
+    if (saved + skipped === entries.length) {
       progress.value = 100;
       const url = new URL(results.querySelector("a").href);
-      url.searchParams.set("flash", `Uploaded ${saved} ${saved === 1 ? "file" : "files"}`);
+      url.searchParams.set("flash", `Uploaded ${saved} ${saved === 1 ? "file" : "files"}` + note);
       location.replace(url);
       return;
     }
@@ -270,8 +280,8 @@
     const pending = entries.filter(e => e.state === "ready").length;
     submit.disabled = pending === 0;
     submit.textContent = pending ? "Resume" : "Upload";
-    summary.textContent = `${saved} of ${entries.length} saved.` +
-      (pending ? ` ${pending} waiting.` : ` ${entries.length - saved} not saved.`);
+    summary.textContent = `${saved} of ${entries.length} saved.` + note +
+      (pending ? ` ${pending} waiting.` : ` ${entries.length - saved - skipped} not saved.`);
     retry.hidden = !entries.some(e => e.state === "failed");
     results.hidden = false;
   }

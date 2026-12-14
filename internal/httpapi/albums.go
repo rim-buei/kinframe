@@ -171,6 +171,10 @@ func (s *Server) handleUploadMedia(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	item, err := s.uploadAlbumMedia(r, access)
+	if err == media.ErrDuplicate {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	if err != nil {
 		s.apiError(w, r, err)
 		return

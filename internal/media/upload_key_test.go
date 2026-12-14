@@ -146,3 +146,32 @@ func TestUploadRechecksSpaceAccessAtCommit(t *testing.T) {
 		})
 	}
 }
+
+func TestSkipDuplicates(t *testing.T) {
+	ctx := t.Context()
+	st, sp, user := setupMedia(t)
+	a, err := st.CreateAlbum(ctx, sp, "Trip", "", user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	photo := testutil.JPEG(t)
+	upload := func(skip bool) (MediaItem, error) {
+		return st.UploadMedia(ctx, UploadOptions{AlbumID: a.ID, UploadedBy: user, SkipDuplicates: skip, ContentType: "image/jpeg", Body: bytes.NewReader(photo)})
+	}
+	first, err := upload(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := upload(true); err != ErrDuplicate {
+		t.Fatal(err)
+	}
+	if err := st.SoftDeleteMedia(ctx, a.ID, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := upload(true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := upload(false); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -83,7 +83,8 @@ func (s *Server) uploadPart(r *http.Request, access library.AlbumAccess, part *m
 		ct = "application/octet-stream"
 	}
 	return s.library.Media.UploadMedia(r.Context(), media.UploadOptions{
-		AlbumID: access.Album.ID, UploadedBy: access.Account.ID, Filename: part.FileName(),
+		SkipDuplicates: r.URL.Query().Get("duplicates") == "skip",
+		AlbumID:        access.Album.ID, UploadedBy: access.Account.ID, Filename: part.FileName(),
 		ContentType: ct, Body: part, UploadKey: key,
 	})
 }
