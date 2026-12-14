@@ -755,7 +755,7 @@ label.field {
   margin-bottom: 0.4rem;
 }
 
-.cover-placeholder, .video-tile {
+.cover-placeholder {
   display: grid;
   place-items: center;
   background: linear-gradient(135deg, #d3e2d9, #f2ead7);
@@ -763,7 +763,21 @@ label.field {
   text-align: center;
 }
 
-.video-tile { aspect-ratio: 1; border-radius: var(--radius); }
+.video-tile {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+.video-tile span {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  background: rgba(16, 32, 28, 0.85);
+  color: white;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.85rem;
+  border-radius: 1rem;
+}
 
 @media (max-width: 30rem) {
   .album-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -791,6 +805,7 @@ html:has(.viewer[open]) { overflow: hidden; }
   gap: 0.75rem;
 }
 
+.viewer video { width: 100%; height: 100%; min-height: 0; background: black; }
 .viewer img {
   width: 100%;
   height: 100%;

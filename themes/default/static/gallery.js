@@ -2,25 +2,47 @@
   const viewer = document.querySelector(".viewer");
   if (!viewer?.showModal) return;
 
-  const links = [...document.querySelectorAll("[data-photo]")];
+  const links = [...document.querySelectorAll("[data-photo], [data-video]")];
   const image = viewer.querySelector("img");
+  const video = viewer.querySelector("video");
   const error = viewer.querySelector("[role=alert]");
   const count = viewer.querySelector("[aria-live]");
   const download = viewer.querySelector("[data-download]");
   const steps = viewer.querySelectorAll("[data-step]");
   let current = 0;
 
-  function show(index) {
+  function stopVideo() {
+    if (!video.hasAttribute("src")) return;
+    video.pause();
+    video.removeAttribute("src");
+    video.removeAttribute("poster");
+    video.load();
+  }
+
+  function show(index, play = false) {
     if (index < 0 || index >= links.length) return;
+    stopVideo();
     current = index;
-    count.textContent = `Photo ${index + 1} of ${links.length}`;
+    const link = links[index];
+    const movie = link.hasAttribute("data-video");
+    count.textContent = `${movie ? "Video" : "Photo"} ${index + 1} of ${links.length}`;
     error.hidden = true;
-    image.hidden = false;
-    image.alt = count.textContent;
-    image.src = links[index].href;
+    image.hidden = movie;
+    video.hidden = !movie;
+    if (movie) {
+      video.poster = link.dataset.poster;
+      video.src = link.href;
+      video.setAttribute("aria-label", count.textContent);
+      if (play) video.play().catch(() => {
+        // Native controls remain available if the browser blocks autoplay.
+      });
+    } else {
+      image.alt = count.textContent;
+      image.src = link.href;
+    }
     if (download) {
-      download.href = links[index].dataset.original;
-      download.download = links[index].dataset.filename;
+      download.href = movie ? link.href : link.dataset.original;
+      download.download = link.dataset.filename;
     }
     for (const button of steps) {
       const target = index + Number(button.dataset.step);
@@ -32,11 +54,20 @@
     link.addEventListener("click", event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      show(index);
       viewer.showModal();
+      show(index, true);
     });
   });
+  viewer.addEventListener("close", stopVideo);
+  video.addEventListener("error", () => {
+    if (video.hidden || !video.hasAttribute("src")) return;
+    video.hidden = true;
+    error.textContent = "Cannot play this video. Try downloading the original.";
+    error.hidden = false;
+  });
   image.addEventListener("error", () => {
+    if (image.hidden) return;
+    error.textContent = "Could not load this preview.";
     image.hidden = true;
     error.hidden = false;
   });
@@ -45,7 +76,7 @@
     button.onclick = () => show(current + Number(button.dataset.step));
   }
   viewer.addEventListener("keydown", event => {
-    if (event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.target === video || event.altKey || event.metaKey || event.ctrlKey) return;
     if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
       show(event.key === "Home" ? 0 : links.length - 1);

@@ -225,6 +225,13 @@ func (s *Server) handleMediaFile(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", ct)
 	w.Header().Set("Cache-Control", "private, max-age=3600")
 	if kind == "original" {
+		if item.Kind == media.KindVideo {
+			w.Header().Set("Cache-Control", "private, no-store")
+			if file, ok := rc.(io.ReadSeeker); ok {
+				http.ServeContent(w, r, "", time.Time{}, file)
+				return
+			}
+		}
 		w.Header().Set("Content-Length", strconv.FormatInt(item.ByteSize, 10))
 	}
 	_, _ = io.Copy(w, rc)

@@ -107,9 +107,15 @@
       {{if eq .Kind "photo"}}
       <a data-photo {{if eq $.Album.ArchiveState "hot"}}data-original="/api/media/{{.ID}}/file?kind=original" data-filename="kinframe-{{.ID}}"{{end}} href="/api/media/{{.ID}}/file?kind=preview"><img loading="lazy" src="/api/media/{{.ID}}/file?kind=thumb" alt="View photo {{itemNumber $i}}"></a>
       {{else if eq $.Album.ArchiveState "hot"}}
-      <a href="/api/media/{{.ID}}/file?kind=original"><span class="video-tile">▶ Open video</span></a>
+      <a class="video-tile" data-video data-poster="/api/media/{{.ID}}/file?kind=preview" data-filename="kinframe-{{.ID}}" href="/api/media/{{.ID}}/file?kind=original">
+        <img loading="lazy" src="/api/media/{{.ID}}/file?kind=thumb" alt="Play video {{itemNumber $i}}">
+        <span aria-hidden="true">▶ Video</span>
+      </a>
       {{else}}
-      <span class="video-tile">Video unavailable until restored</span>
+      <div class="video-tile">
+        <img loading="lazy" src="/api/media/{{.ID}}/file?kind=thumb" alt="Video unavailable until restored">
+        <span>Archived video</span>
+      </div>
       {{end}}
       <figcaption>
         {{if .IsCover}}<strong>Cover</strong>{{end}}
@@ -138,13 +144,14 @@
   <p class="empty">No media yet.</p>
   {{end}}
 
-  <dialog class="viewer" aria-label="Photo viewer">
+  <dialog class="viewer" aria-label="Media viewer">
     <div class="viewer-bar">
       <span aria-live="polite"></span>
       {{if eq .Album.ArchiveState "hot"}}<a data-download download>Download</a>{{end}}
       <button type="button" data-close autofocus>Close</button>
     </div>
     <img alt="">
+    <video controls playsinline preload="metadata" hidden></video>
     <p role="alert" hidden>Could not load this preview.</p>
     <div class="viewer-bar">
       <button type="button" data-step="-1">← Previous</button>
