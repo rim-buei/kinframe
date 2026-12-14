@@ -8,7 +8,6 @@ import (
 	_ "image/gif"
 	"image/jpeg"
 	_ "image/png"
-	"io"
 	"strings"
 
 	"github.com/rim-buei/kinframe/internal/validation"
@@ -30,18 +29,31 @@ type Derivative struct {
 }
 
 // BuildImageDerivatives decodes an image and produces thumb + preview JPEGs.
-func BuildImageDerivatives(r io.Reader) (origW, origH int, thumb, preview Derivative, err error) {
-	img, _, err := image.Decode(r)
+func BuildImageDerivatives(raw []byte) (origW, origH int, thumb, preview Derivative, err error) {
+	if err = checkImage(raw); err != nil {
+		return
+	}
+	img, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
-		return 0, 0, Derivative{}, Derivative{}, validation.Error("invalid image")
+		return 0, 0, Derivative{}, Derivative{}, invalidImage
 	}
 	b := img.Bounds()
 	origW, origH = b.Dx(), b.Dy()
-	thumb, err = resizeJPEG(img, thumbMaxEdge)
+	if origW <= 0 || origH <= 0 {
+		return 0, 0, Derivative{}, Derivative{}, invalidImage
+	}
+	// CatmullRom allocates scratch space proportional to source height times
+	// destination width. Bound that intermediate even for tall panoramas.
+	var src image.Image = img
+	if max(origW, origH) > 2*previewMaxEdge {
+		src = resize(img, 2*previewMaxEdge, xdraw.ApproxBiLinear)
+	}
+	small := resize(src, previewMaxEdge, xdraw.CatmullRom)
+	thumb, err = encodeJPEG(resize(small, thumbMaxEdge, xdraw.CatmullRom))
 	if err != nil {
 		return 0, 0, Derivative{}, Derivative{}, err
 	}
-	preview, err = resizeJPEG(img, previewMaxEdge)
+	preview, err = encodeJPEG(small)
 	if err != nil {
 		return 0, 0, Derivative{}, Derivative{}, err
 	}
@@ -58,27 +70,27 @@ func BuildVideoStubDerivatives() (thumb, preview Derivative, err error) {
 	return thumb, preview, err
 }
 
-func resizeJPEG(src image.Image, maxEdge int) (Derivative, error) {
+func resize(src image.Image, maxEdge int, scaler xdraw.Scaler) *image.RGBA {
 	b := src.Bounds()
 	w, h := b.Dx(), b.Dy()
 	nw, nh := fit(w, h, maxEdge)
 	dst := image.NewRGBA(image.Rect(0, 0, nw, nh))
-	xdraw.CatmullRom.Scale(dst, dst.Bounds(), src, b, draw.Over, nil)
+	scaler.Scale(dst, dst.Bounds(), src, b, draw.Src, nil)
+	return dst
+}
+
+func encodeJPEG(dst *image.RGBA) (Derivative, error) {
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: jpegQuality}); err != nil {
 		return Derivative{}, err
 	}
-	return Derivative{JPEG: buf.Bytes(), Width: nw, Height: nh}, nil
+	return Derivative{JPEG: buf.Bytes(), Width: dst.Rect.Dx(), Height: dst.Rect.Dy()}, nil
 }
 
 func solidJPEG(w, h int, c color.Color) (Derivative, error) {
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.Draw(img, img.Bounds(), &image.Uniform{C: c}, image.Point{}, draw.Src)
-	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 80}); err != nil {
-		return Derivative{}, err
-	}
-	return Derivative{JPEG: buf.Bytes(), Width: w, Height: h}, nil
+	return encodeJPEG(img)
 }
 
 func fit(w, h, maxEdge int) (int, int) {

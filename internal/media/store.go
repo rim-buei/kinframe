@@ -85,9 +85,10 @@ type MediaItem struct {
 
 // Store persists albums/media and writes objects via ObjectStore.
 type Store struct {
-	db       *sql.DB
-	objects  storage.ObjectStore
-	maxBytes int64
+	db         *sql.DB
+	objects    storage.ObjectStore
+	maxBytes   int64
+	decodeSlot chan struct{}
 }
 
 // NewStore wires DB + object store. maxBytes is the instance default (100MiB).
@@ -95,7 +96,7 @@ func NewStore(db *sql.DB, objects storage.ObjectStore, maxBytes int64) *Store {
 	if maxBytes <= 0 {
 		maxBytes = 100 * 1024 * 1024
 	}
-	return &Store{db: db, objects: objects, maxBytes: maxBytes}
+	return &Store{db: db, objects: objects, maxBytes: maxBytes, decodeSlot: make(chan struct{}, 1)}
 }
 
 // CreateAlbum inserts an album in hot state.
@@ -302,6 +303,18 @@ WHERE COALESCE(upload_album_id,album_id)=? AND uploaded_by=? AND upload_key=?`, 
 	return item, nil
 }
 
+// Serialize memory-intensive image work without holding the slot during
+// network reads, object writes or database transactions.
+func (s *Store) photoDerivatives(ctx context.Context, raw []byte) (int, int, Derivative, Derivative, error) {
+	select {
+	case s.decodeSlot <- struct{}{}:
+		defer func() { <-s.decodeSlot }()
+	case <-ctx.Done():
+		return 0, 0, Derivative{}, Derivative{}, ctx.Err()
+	}
+	return BuildImageDerivatives(raw)
+}
+
 // UploadMedia stores original + derivatives and inserts DB rows.
 func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, error) {
 	album, err := s.GetAlbum(ctx, opt.AlbumID)
@@ -360,7 +373,7 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 
 	switch kind {
 	case KindPhoto:
-		ow, oh, th, pr, err := BuildImageDerivatives(bytes.NewReader(raw))
+		ow, oh, th, pr, err := s.photoDerivatives(ctx, raw)
 		if err != nil {
 			return MediaItem{}, err
 		}

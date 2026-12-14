@@ -117,7 +117,7 @@ func TestUploadRejectsOversize(t *testing.T) {
 
 func TestBuildImageDerivatives(t *testing.T) {
 	raw := testutil.JPEG(t)
-	w, h, th, pr, err := BuildImageDerivatives(bytes.NewReader(raw))
+	w, h, th, pr, err := BuildImageDerivatives(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
