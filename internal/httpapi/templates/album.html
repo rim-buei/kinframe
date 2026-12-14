@@ -53,7 +53,7 @@
       <button type="submit">Upload</button>
       <button type="button" class="ghost" data-pause hidden>Pause after this file</button>
     </div>
-    <p id="upload-help">Choose photos (including HEIC and HEIF) or videos. Up to {{fileSize .UploadLimit}} each. Photos up to 52 MP and 16,384 pixels per side.</p>
+    <p id="upload-help">Choose photos (including HEIC and HEIF) or videos. Up to {{fileSize .UploadLimit}} each. Photos up to 52 MP and 16,384 pixels per side. Large files transfer in 4 MiB chunks.</p>
     <p role="status" data-summary></p>
     <progress hidden aria-label="Upload progress" max="100" value="0"></progress>
     <ol hidden aria-label="Selected files"></ol>

@@ -122,7 +122,82 @@
     summary.textContent = entries.length ? `${ready} of ${entries.length} ready to upload` : "";
   }
 
+  const chunkSize = 4 * 1024 * 1024;
+  const types = {
+    jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif",
+    webp: "image/webp", heic: "image/heic", heif: "image/heif", mp4: "video/mp4",
+    webm: "video/webm", mov: "video/quicktime", m4v: "video/x-m4v"
+  };
+  function chunkType(file) {
+    if (file.size <= chunkSize) return "";
+    if (Object.values(types).includes(file.type)) return file.type;
+    const ext = file.name.split(".").pop().toLowerCase();
+    return Object.hasOwn(types, ext) ? types[ext] : "";
+  }
+
+  // Hash fixed-size pieces so a reselected file cannot accidentally append
+  // to another file with an identical name, length and modification time.
+  async function remember(entry) {
+    if (entry.resumeKey || !crypto.subtle) return;
+    const hashes = [];
+    const hash = async blob => new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
+    for (let i = 0; i < entry.file.size; i += chunkSize) {
+      if (paused) return;
+      hashes.push(await hash(entry.file.slice(i, i + chunkSize)));
+    }
+    const fingerprint = await hash(new Blob(hashes));
+    const name = "kinframe:" + form.dataset.endpoint + ":" + fingerprint.join("-");
+    try {
+      const previous = sessionStorage.getItem(name);
+      if (previous && entries.some(e => e !== entry && e.key === previous)) return;
+      if (previous) entry.key = previous;
+      sessionStorage.setItem(name, entry.key);
+      entry.resumeKey = name;
+    } catch {
+      // In-memory retries still work when storage is disabled.
+    }
+  }
+
+  async function sendChunks(entry, update, type) {
+    const file = entry.file;
+    try {
+      status(entry, "sending", "Checking resume point…");
+      await remember(entry);
+      const url = form.dataset.endpoint + "/chunks/" + entry.key;
+      const state = await fetch(url);
+      const result = await state.json();
+      if (!state.ok) throw new Error(result.error);
+      let offset = result.offset;
+      while (offset < file.size) {
+        if (paused) {
+          status(entry, "ready", "Paused at " + Math.floor(100 * offset / file.size) + "%");
+          return;
+        }
+        const end = Math.min(file.size, offset + chunkSize);
+        status(entry, "sending", Math.floor(100 * offset / file.size) + "%");
+        update(offset / file.size);
+        const response = await fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": type, "Upload-Offset": String(offset), "Upload-Length": String(file.size) },
+          body: file.slice(offset, end)
+        });
+        if (!response.ok) throw new Error((await response.json()).error);
+        if (end === file.size && response.status !== 201) throw new Error("Upload incomplete.");
+        offset = end;
+      }
+      update(1);
+      status(entry, "saved", "Saved");
+      try {
+        if (entry.resumeKey) sessionStorage.removeItem(entry.resumeKey);
+      } catch {}
+    } catch (err) {
+      status(entry, "failed", err.message || "Connection lost. Retry to resume.");
+    }
+  }
+
   function send(entry, update) {
+    const type = chunkType(entry.file);
+    if (type) return sendChunks(entry, update, type);
     return new Promise(resolve => {
       const xhr = new XMLHttpRequest();
       xhr.open("POST", form.dataset.endpoint);
@@ -170,7 +245,9 @@
     let done = 0;
     for (const [i, entry] of batch.entries()) {
       if (paused) break;
-      pause.hidden = i === batch.length - 1;
+      const chunked = Boolean(chunkType(entry.file));
+      pause.hidden = !chunked && i === batch.length - 1;
+      pause.textContent = chunked ? "Pause after this chunk" : "Pause after this file";
       summary.textContent = `Uploading ${i + 1} of ${batch.length} · ${entry.file.name}`;
       const size = Math.max(entry.file.size, 1);
       await send(entry, fraction => {
@@ -206,7 +283,7 @@
   pause.addEventListener("click", () => {
     paused = true;
     pause.hidden = true;
-    summary.textContent = "Finishing this file before pausing…";
+    summary.textContent = "Pausing after the current transfer…";
   });
   function guardNavigation(event) {
     if (event.type === "click" && (!event.target.closest("a") || event.ctrlKey || event.metaKey || event.shiftKey)) return;

@@ -132,7 +132,7 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
    the page open to retain the queue. If the connection drops, use
    **Retry failed files** in the same queue. The server recognizes the
    retry even if it saved the original before the response was lost.
-   Selecting the file again starts a separate upload.
+   Selecting a completed file again starts a separate upload.
 4. Without JavaScript, submit the same selection in one form. The page
    reports the result and keeps successful uploads even if another file
    fails. API clients should send one multipart `file` per request to
@@ -300,8 +300,31 @@ exceed the current upload limit count as failures. Missing EXIF is normal.
 ## Upload timeouts and retries
 
 The app allows 30 minutes per upload request. With JavaScript this applies
-to each file. Without JavaScript it applies to the whole form. A reverse
-proxy may impose a shorter timeout. Retries send the whole file again.
+to each request, including each chunk. Without JavaScript it applies to
+the whole form. A reverse proxy may impose a shorter timeout.
+
+The browser sends supported files larger than 4 MiB in 4 MiB chunks.
+**Pause** stops after the current chunk. **Resume** or **Retry failed files**
+continues from the last acknowledged offset. On HTTPS or localhost with
+Web Crypto and session storage, reselecting the same unfinished file in
+the same tab after a reload also resumes it. This checks the entire file
+in small pieces. No filenames or file bytes are stored in session storage.
+
+Partial transfers use temporary disk space on a single app instance and
+expire after one idle hour or an app restart. Limits are four pending
+transfers per account and sixteen per instance. A lost final response may
+require retransmission, with the original upload key preventing duplicates.
+Smaller files and other formats use multipart retries. The configured file
+limit (100 MiB by default) still applies. Final validation and processing
+still buffer the full file in memory. Plan memory and temporary disk before
+increasing the limit.
+
+For chunked API uploads use a fresh UUID at
+`/api/albums/{id}/media/chunks/{uuid}`. GET returns the next byte offset.
+PUT one raw chunk with Content-Type, Upload-Length (whole file size) and
+Upload-Offset (start byte). The response is HTTP 200 with the next offset,
+or HTTP 201 with the saved media on completion. Query the offset after a
+connection failure. Use a new UUID for different content.
 
 API clients can send an optional UUID in the `Idempotency-Key` header.
 Reuse it for retries of the same bytes by the same account in the same

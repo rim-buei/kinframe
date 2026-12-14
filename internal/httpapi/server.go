@@ -26,6 +26,7 @@ import (
 
 // Server is the HTTP app.
 type Server struct {
+	chunks   chunkStore
 	cfg      config.Config
 	db       *sql.DB
 	logger   *slog.Logger
@@ -130,6 +131,8 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 		r.Patch("/albums/{albumID}", s.handleUpdateAlbum)
 		r.Delete("/albums/{albumID}", s.handleDeleteAlbum)
 		r.Get("/albums/{albumID}/media", s.handleListMedia)
+		r.Get("/albums/{albumID}/media/chunks/{key}", s.handleChunk)
+		api.With(uploadTimeout).Put("/albums/{albumID}/media/chunks/{key}", s.handleChunk)
 		api.With(uploadTimeout).Post("/albums/{albumID}/media", s.handleUploadMedia)
 		r.Post("/albums/{albumID}/archive", s.albumJobAPI(s.jobs.EnqueueArchive))
 		r.Post("/albums/{albumID}/restore", s.albumJobAPI(s.jobs.EnqueueRestore))
