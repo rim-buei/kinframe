@@ -94,7 +94,7 @@ func TestRevokeAndAuthz(t *testing.T) {
 		t.Fatalf("want gone, got %v", err)
 	}
 
-	if err := st.SoftDeleteSpace(ctx, sw.Space.ID); err != nil {
+	if err := st.SoftDeleteSpace(ctx, sw.Space.ID, owner); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := st.RequireMembership(ctx, sw.Space.ID, owner, RoleOwner); err != ErrNotFound {

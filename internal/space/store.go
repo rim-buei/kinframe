@@ -211,24 +211,6 @@ UPDATE spaces SET name = ? WHERE id = ? AND deleted_at IS NULL
 	return s.GetSpace(ctx, spaceID)
 }
 
-// SoftDeleteSpace sets deleted_at (owner-only at handler layer).
-func (s *Store) SoftDeleteSpace(ctx context.Context, spaceID string) error {
-	res, err := s.db.ExecContext(ctx, `
-UPDATE spaces SET deleted_at = datetime('now') WHERE id = ? AND deleted_at IS NULL
-`, spaceID)
-	if err != nil {
-		return err
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
-}
-
 // GetMembership returns membership for account in space.
 func (s *Store) GetMembership(ctx context.Context, spaceID, accountID string) (Membership, error) {
 	const q = `

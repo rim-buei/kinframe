@@ -135,3 +135,33 @@ func (s *Store) CleanupObjects(ctx context.Context) error {
 	}
 	return nil
 }
+
+// PurgeSpace keeps ownership, typed confirmation and object cleanup in the
+// same transaction. Queued archive jobs must finish before permanent removal.
+func (s *Store) PurgeSpace(ctx context.Context, id, account, slug string) error {
+	return database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
+		var allowed, busy bool
+		err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM spaces s JOIN memberships m ON s.id=m.space_id
+ WHERE s.id=? AND s.slug=? AND s.deleted_at IS NOT NULL AND m.account_id=? AND m.role='owner'),
+ EXISTS(SELECT 1 FROM jobs WHERE space_id=? AND status IN ('queued','running'))`, id, slug, account, id).Scan(&allowed, &busy)
+		if err != nil {
+			return err
+		}
+		if !allowed {
+			return ErrNotFound
+		}
+		if busy {
+			return validation.Error("Wait for archive and restore jobs to finish before deleting this space.")
+		}
+		if err := removeMedia(ctx, tx, "space_id=? AND album_id IN (SELECT id FROM albums WHERE space_id=?)", id, id); err != nil {
+			return err
+		}
+		for _, table := range []string{"jobs", "albums", "invite_links", "memberships", "space_settings"} {
+			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE space_id=?", id); err != nil {
+				return err
+			}
+		}
+		_, err = tx.ExecContext(ctx, "DELETE FROM spaces WHERE id=?", id)
+		return err
+	})
+}

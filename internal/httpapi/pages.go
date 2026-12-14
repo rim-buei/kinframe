@@ -20,25 +20,30 @@ func (s *Server) handleSpacesHome(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimSpace(r.FormValue("name"))
 		sw, err := s.library.Spaces.CreateSpace(r.Context(), name, a.ID)
 		if err != nil {
-			s.renderSpacesHome(w, a, nil, s.errorMessage(r, err))
+			s.renderSpacesHome(w, r, a, s.errorMessage(r, err))
 			return
 		}
 		http.Redirect(w, r, "/spaces/"+sw.Space.Slug, http.StatusFound)
 		return
 	}
+	s.renderSpacesHome(w, r, a, "")
+}
+
+func (s *Server) renderSpacesHome(w http.ResponseWriter, r *http.Request, a auth.Account, errMsg string) {
 	list, err := s.library.Spaces.ListSpacesForAccount(r.Context(), a.ID)
 	if err != nil {
 		s.pageError(w, r, err)
 		return
 	}
-	s.renderSpacesHome(w, a, list, "")
-}
-
-func (s *Server) renderSpacesHome(w http.ResponseWriter, a auth.Account, list []space.SpaceWithRole, errMsg string) {
+	deleted, err := s.library.Spaces.DeletedSpaces(r.Context(), a.ID)
+	if err != nil {
+		s.pageError(w, r, err)
+		return
+	}
 	s.renderPage(w, "spaces", map[string]any{
 		"DisplayName": a.DisplayName,
-		"Spaces":      list,
-		"Error":       errMsg,
+		"Spaces":      list, "Deleted": deleted,
+		"Error": errMsg,
 	})
 }
 

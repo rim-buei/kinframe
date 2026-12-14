@@ -284,6 +284,23 @@ Reusing a key for different bytes, moved media or deleted media returns HTTP 409
 Use a fresh key for each intentional copy. The HTML form without JavaScript
 does not send keys, so check the album before resubmitting it.
 
+## Delete or restore a space
+
+Only the owner can delete a space. Expand **Delete space** on its page.
+Members lose access immediately. Existing invite links are revoked.
+The owner can restore it from **Your spaces → Deleted spaces**. Memberships,
+album states and Trash are retained. Restoring reopens access to members.
+Original Trash timestamps still apply, so older items may expire immediately
+when the worker sees the restored space.
+
+Deleted spaces are retained indefinitely, independent of
+`TRASH_RETENTION_DAYS`. For permanent removal, wait for queued and running
+archive or restore jobs to finish. Type the space slug and confirm deletion
+under **Deleted spaces**. This removes all albums (including archived ones),
+Trash, job history, invites, settings and memberships in that space. Account
+records remain. The worker removes the files using the same cleanup queue
+as permanent deletion from Trash.
+
 ## Recover deleted albums and media
 
 Owners, admins and editors can open **Trash** from a space or album.

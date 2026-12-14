@@ -98,6 +98,7 @@ func (q *Queue) enqueue(ctx context.Context, album media.Album, typ JobType) (Jo
 		if err := updateOne(ctx, tx, `
 UPDATE albums SET archive_state=?, archive_job_id=?, updated_at=datetime('now')
 WHERE id=? AND space_id=? AND archive_state=? AND deleted_at IS NULL
+AND EXISTS (SELECT 1 FROM spaces WHERE id=albums.space_id AND deleted_at IS NULL)
 AND NOT EXISTS (SELECT 1 FROM jobs WHERE album_id=albums.id AND status IN ('queued','running'))
 `, tr.running, id, album.ID, album.SpaceID, tr.from); err != nil {
 			return err

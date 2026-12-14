@@ -104,6 +104,15 @@
   </table>
   {{end}}
   {{end}}
+  {{if eq .Role "owner"}}
+  <details>
+    <summary>Delete space</summary>
+    <p>Members will lose access and invite links will be revoked. You can restore the space from Your spaces.</p>
+    <form method="post" action="/spaces/{{.Space.ID}}/delete">
+      <button class="danger" name="confirm" value="delete">Move space to Deleted spaces</button>
+    </form>
+  </details>
+  {{end}}
 </main>
 </body>
 </html>

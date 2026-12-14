@@ -34,6 +34,29 @@
   {{else}}
   <p class="empty">No spaces yet. Create one to invite family.</p>
   {{end}}
+  {{if .Deleted}}
+  <h2 class="section-title">Deleted spaces</h2>
+  <p class="meta">Kept until you permanently delete them. Restoring returns access to existing members. Old invites stay revoked.</p>
+  {{range .Deleted}}
+  <section class="stack">
+    <h3 class="page-title">{{.Name}}</h3>
+    <span class="meta">Deleted {{.DeletedAt.Format "02 Jan 2006 · 15:04 UTC"}}</span>
+    <form method="post" action="/spaces/{{.ID}}/restore">
+      <button>Restore space</button>
+    </form>
+    <details>
+      <summary>Delete space permanently</summary>
+      <p>All albums, archived files, Trash, memberships and invites in this space will be removed. This cannot be undone.</p>
+      <form class="stack" method="post" action="/spaces/{{.ID}}/purge">
+        <label>Type <code>{{.Slug}}</code> to confirm
+          <input name="slug" required autocomplete="off" autocapitalize="none" spellcheck="false">
+        </label>
+        <button class="danger" name="confirm" value="purge">Delete space forever</button>
+      </form>
+    </details>
+  </section>
+  {{end}}
+  {{end}}
 </main>
 </body>
 </html>

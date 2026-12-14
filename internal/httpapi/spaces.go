@@ -100,7 +100,7 @@ func (s *Server) handleDeleteSpace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if err := s.library.Spaces.SoftDeleteSpace(r.Context(), access.Space.ID); err != nil {
+	if err := s.library.Spaces.SoftDeleteSpace(r.Context(), access.Space.ID, access.Account.ID); err != nil {
 		s.apiError(w, r, err)
 		return
 	}
