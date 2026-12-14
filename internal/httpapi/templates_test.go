@@ -88,3 +88,36 @@ func TestAlbumCaptureDate(t *testing.T) {
 		}
 	}
 }
+
+func TestGalleryNavigationByRole(t *testing.T) {
+	s := albumServer(t)
+	for _, role := range []string{"owner", "viewer"} {
+		if _, err := s.db.Exec("UPDATE memberships SET role=?", role); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{"/", "/spaces/family", "/albums/a"} {
+			w := albumRequest(s, "GET", path, "u")
+			page := w.Body.String()
+			if w.Code != 200 || !strings.Contains(page, `action="/auth/logout" method="post"`) {
+				t.Fatal(role, path, w.Code)
+			}
+			if path == "/spaces/family" {
+				for _, id := range []string{"albums", "members"} {
+					if !strings.Contains(page, `href="#`+id+`"`) || !strings.Contains(page, `id="`+id+`"`) {
+						t.Fatal("missing section", id)
+					}
+				}
+			}
+			if path == "/albums/a" {
+				if !strings.Contains(page, `class="select-mode"`) {
+					t.Fatal("selection unavailable", role)
+				}
+				for _, control := range []string{"Add media", "Edit album", "Album storage", "Set cover"} {
+					if strings.Contains(page, control) != (role == "owner") {
+						t.Fatal(role, control)
+					}
+				}
+			}
+		}
+	}
+}

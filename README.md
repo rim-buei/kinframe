@@ -117,10 +117,11 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
 
 ## Try the album workflow
 
-1. Create a Space and an album. Copy the invite link when it appears or use
+1. Choose **New space**, then **New album** in that space. To invite someone,
+   open **Members** and create an invite. Copy the link when it appears or use
    **Share** on supported devices. Keep the link private.
-2. Owners, admins and editors can select multiple photos or videos in an
-   active album. The form shows the per-file limit (100 MiB by default).
+2. Owners, admins and editors can open **Add media** and select multiple
+   photos or videos in an active album. The form shows the per-file limit (100 MiB by default).
    A lower album limit takes precedence.
 3. With JavaScript, review file sizes and local photo previews before
    uploading. On supported browsers, drop files onto the upload panel
@@ -140,7 +141,7 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
 5. Open a photo to browse previews. Swipe or use the arrow keys to move
    between photos. **Home** and **End** jump to the first and last photos.
    Use **Download** to save the current original while the album is active.
-6. As an owner or admin, select **Archive originals**. All members can
+6. As an owner or admin, open **Album storage** and select **Archive originals**. All members can
    follow job progress or refresh manually. Check that photo previews
    still open, then **Restore originals** to enable downloads and uploads.
 
@@ -195,11 +196,11 @@ restoring archived albums. Cached thumbnails may remain visible for an hour.
 ## Manage an active album
 
 Owners, admins and editors can change the title and description under
-**Edit album**. Choose **Set cover** on a photo to pin it. Choose **Use
+**Edit album**. Open the **•••** menu on a photo and choose **Set cover** to pin it. Choose **Use
 automatic cover** on the pinned photo to switch back. Moving or deleting
 the pinned photo also restores automatic selection.
 
-Use the checkboxes on photos and videos to select items. With JavaScript,
+Choose **Select**, then tap photos and videos to select items. With JavaScript,
 **Select page** toggles only the visible page and the toolbar shows the
 count. Single-page albums use **Select all**.
 On small screens, select items and tap **Actions** to see the available
@@ -211,7 +212,7 @@ operations. Tap **Hide** to keep browsing with the selection intact.
 - **Move** transfers the selection to another active album in the same
   Space. Editors, admins and owners can move items. The destination's
   file size and item count limits apply. Storage keys remain unchanged.
-- **Delete selected** opens a confirmation step for editors, admins and
+- **Move selected to trash** opens a confirmation step for editors, admins and
   owners. As with individual deletions, files are retained in storage.
 
 Moves and deletions apply to the entire selection or leave it unchanged.
@@ -219,9 +220,9 @@ Restore archived albums before editing them or downloading originals.
 
 ## Browse large albums
 
-The gallery shows 48 photos and videos per page. Use the links above or
-below the grid or enter a page number and choose **Go**. Changing the sort
-order starts at page 1. The photo viewer and selection controls work within
+The gallery shows 48 photos and videos per page. Use the links below
+the grid or enter a page number and choose **Go**. Changing the sort
+order starts at page 1. The viewer can cross page boundaries. Selections apply to
 the current page. Complete any bulk operation before leaving the page.
 After a move or deletion, an empty last page redirects to the last remaining
 page. Archived galleries use the same navigation.
@@ -335,7 +336,7 @@ does not send keys, so check the album before resubmitting it.
 
 ## Delete or restore a space
 
-Only the owner can delete a space. Expand **Delete space** on its page.
+Only the owner can delete a space. Open **Members** and expand **Delete space**.
 Members lose access immediately. Existing invite links are revoked.
 The owner can restore it from **Your spaces → Deleted spaces**. Memberships,
 album states and Trash are retained. Restoring reopens access to members.

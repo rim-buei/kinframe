@@ -47,7 +47,7 @@ func TestSpaceAccessAndInvites(t *testing.T) {
 				if w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Role != "viewer" || result.Token == "" {
 					t.Fatal(w.Body.String())
 				}
-			} else if !strings.Contains(w.Header().Get("Location"), "invite_url=") {
+			} else if !strings.Contains(w.Header().Get("Location"), "invite_url=") || !strings.HasSuffix(w.Header().Get("Location"), "#members") {
 				t.Fatal(w.Header())
 			}
 		}
