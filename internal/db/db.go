@@ -6,14 +6,17 @@ package db
 import (
 	"database/sql"
 	_ "embed"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"time"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 // SchemaVersion identifies the first production database format.
@@ -62,7 +65,7 @@ func openDatabase(path, bucket, endpoint string) (*sql.DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("initialize SQLite: %w", err)
 	}
-	if _, err := db.Exec("PRAGMA journal_mode=WAL"); err != nil {
+	if err := enableWAL(db); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -136,4 +139,19 @@ func initialize(db *sql.DB, bucket, endpoint string) error {
 	}
 	_, err := db.Exec("COMMIT")
 	return err
+}
+
+// Switching journal mode may report SQLITE_BUSY immediately while a second
+// process is still initializing. Retry only this operation and bound the wait.
+func enableWAL(db *sql.DB) error {
+	deadline := time.Now().Add(10 * time.Second)
+	for delay := 10 * time.Millisecond; ; {
+		_, err := db.Exec("PRAGMA journal_mode=WAL")
+		var sqlErr *sqlite.Error
+		if !errors.As(err, &sqlErr) || sqlErr.Code()&255 != sqlite3.SQLITE_BUSY || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(delay)
+		delay = min(delay*2, 250*time.Millisecond)
+	}
 }
