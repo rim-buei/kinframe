@@ -57,6 +57,7 @@ CREATE TABLE albums (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     deleted_at TEXT,
+    FOREIGN KEY (archive_job_id,id) REFERENCES jobs(id,album_id) DEFERRABLE INITIALLY DEFERRED,
     UNIQUE (id, space_id)
 );
 
@@ -115,8 +116,16 @@ CREATE TABLE jobs (
     run_after TEXT NOT NULL DEFAULT (datetime('now')),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(id,album_id),
     FOREIGN KEY (album_id, space_id) REFERENCES albums(id, space_id)
 );
+
+CREATE TABLE job_objects (
+    job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    object_key TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','succeeded','failed')),
+    PRIMARY KEY(job_id,object_key)
+) WITHOUT ROWID;
 
 CREATE TABLE sessions (
     id TEXT PRIMARY KEY NOT NULL,

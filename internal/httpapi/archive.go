@@ -17,10 +17,12 @@ func jobJSON(j jobs.Job) map[string]any {
 		j.Error = "Storage operation failed"
 	}
 	return map[string]any{
-		"id":           j.ID,
-		"type":         j.Type,
-		"album_id":     j.AlbumID,
-		"status":       j.Status,
+		"id":       j.ID,
+		"type":     j.Type,
+		"album_id": j.AlbumID,
+		"status":   j.Status,
+		"total":    j.Total, "completed": j.Completed, "failed": j.Failed,
+		"partial":      j.Status == jobs.StatusFailed && j.Completed > 0 && j.Completed < j.Total,
 		"progress_pct": j.ProgressPct,
 		"error":        nullIfEmpty(j.Error),
 		"attempts":     j.Attempts,

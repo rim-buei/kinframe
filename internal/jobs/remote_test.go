@@ -51,7 +51,8 @@ func TestRemoteCheckpoint(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err = worker.queue.EnqueueArchive(ctx, album); err != nil {
+		archive, err := worker.queue.EnqueueArchive(ctx, album)
+		if err != nil {
 			t.Fatal(err)
 		}
 		if err = worker.tick(ctx); (err != nil) != fail {
@@ -60,6 +61,10 @@ func TestRemoteCheckpoint(t *testing.T) {
 		album, err = worker.media.GetAlbum(ctx, "album")
 		if err != nil || album.ArchiveState != media.ArchiveGlacier {
 			t.Fatal(album, err)
+		}
+		archive, err = worker.queue.Get(ctx, archive.ID)
+		if err != nil || archive.Total != 2 || archive.Completed+archive.Failed != 2 || (archive.Failed == 1) != fail {
+			t.Fatal(archive, err)
 		}
 		remote.fail = false
 		job, err := worker.queue.EnqueueRestore(ctx, album)

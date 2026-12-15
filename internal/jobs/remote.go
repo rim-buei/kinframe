@@ -2,8 +2,10 @@ package jobs
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
+	database "github.com/rim-buei/kinframe/internal/db"
 	"time"
 
 	"github.com/rim-buei/kinframe/internal/storage"
@@ -77,25 +79,34 @@ func (w *Worker) runRemote(ctx context.Context, j Job, remote remoteArchive) err
 		class, opErr := remote.ReconcileOriginal(op, key, target)
 		cancel()
 		if opErr != nil {
-			return fmt.Errorf("reconcile original: %w", opErr)
+			return w.recordFailure(ctx, j, key, fmt.Errorf("reconcile original: %w", opErr))
 		}
 		var checkpoint any
 		if class == target {
 			checkpoint = j.ID
 			completed++
 		}
-		result, err := w.queue.db.ExecContext(ctx, `INSERT INTO original_storage(object_key,storage_class,completed_job_id)
+		err = database.WithTx(ctx, w.queue.db, func(tx *sql.Tx) error {
+			result, err := tx.ExecContext(ctx, `INSERT INTO original_storage(object_key,storage_class,completed_job_id)
  SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM jobs WHERE id=? AND status='running' AND attempts=?)
  ON CONFLICT(object_key) DO UPDATE SET storage_class=excluded.storage_class,completed_job_id=excluded.completed_job_id`, key, class, checkpoint, j.ID, j.Attempts)
+			if err != nil {
+				return err
+			}
+			n, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if n != 1 {
+				return ErrJobConflict
+			}
+			if checkpoint != nil {
+				return updateOne(ctx, tx, "UPDATE job_objects SET status='succeeded' WHERE job_id=? AND object_key=?", j.ID, key)
+			}
+			return nil
+		})
 		if err != nil {
 			return err
-		}
-		n, err := result.RowsAffected()
-		if err != nil {
-			return err
-		}
-		if n != 1 {
-			return ErrJobConflict
 		}
 		pct := completed * 100 / total
 		if pct > progress && pct < 100 {

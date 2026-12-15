@@ -11,7 +11,7 @@
         const job = await response.json();
         if (job.status === "succeeded" || job.status === "failed") {
           const url = new URL(panel.querySelector("a").href);
-          if (job.status === "failed") url.searchParams.set("error", "Storage operation failed.");
+          if (job.status === "failed") url.searchParams.set("error", job.partial ? "Storage operation stopped after " + job.completed + " of " + job.total + " originals. Check album storage." : "Storage operation failed.");
           location.replace(url);
           return;
         }
@@ -27,7 +27,7 @@
           message.textContent = "Waiting for the worker…";
         } else {
           progress.value = job.progress_pct;
-          message.textContent = progress.value + "% complete";
+          message.textContent = job.completed + " of " + job.total + " originals processed";
         }
       } catch {
         message.textContent = "Unable to check progress. Retrying…";

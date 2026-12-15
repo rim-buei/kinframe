@@ -32,17 +32,18 @@ const (
 
 // Job is a row from the jobs table.
 type Job struct {
-	ID          string
-	Type        JobType
-	AlbumID     string
-	SpaceID     string
-	Status      Status
-	ProgressPct int
-	Error       string
-	Attempts    int
-	RunAfter    time.Time
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID                       string
+	Type                     JobType
+	AlbumID                  string
+	SpaceID                  string
+	Status                   Status
+	ProgressPct              int
+	Total, Completed, Failed int
+	Error                    string
+	Attempts                 int
+	RunAfter                 time.Time
+	CreatedAt                time.Time
+	UpdatedAt                time.Time
 }
 
 var (
@@ -106,7 +107,16 @@ AND NOT EXISTS (SELECT 1 FROM jobs WHERE album_id=albums.id AND status IN ('queu
 		job, scanErr = scanJob(tx.QueryRowContext(ctx, `
 INSERT INTO jobs (id,type,album_id,space_id,status)
 VALUES (?,?,?,?,'queued') RETURNING `+jobColumns, id, typ, album.ID, album.SpaceID))
-		return scanErr
+		if scanErr != nil {
+			return scanErr
+		}
+		result, err := tx.ExecContext(ctx, "INSERT INTO job_objects(job_id,object_key) SELECT ?,object_key FROM media WHERE album_id=? AND deleted_at IS NULL", id, album.ID)
+		if err != nil {
+			return err
+		}
+		n, err := result.RowsAffected()
+		job.Total = int(n)
+		return err
 	})
 	if err != nil {
 		return Job{}, err
@@ -130,7 +140,12 @@ func updateOne(ctx context.Context, tx *sql.Tx, query string, args ...any) error
 }
 
 func (q *Queue) Get(ctx context.Context, id string) (Job, error) {
-	return scanJob(q.db.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM jobs WHERE id=?", id))
+	j, err := scanJob(q.db.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM jobs WHERE id=?", id))
+	if err != nil {
+		return j, err
+	}
+	err = q.db.QueryRowContext(ctx, "SELECT count(*),count(*) FILTER(WHERE status='succeeded'),count(*) FILTER(WHERE status='failed') FROM job_objects WHERE job_id=?", id).Scan(&j.Total, &j.Completed, &j.Failed)
+	return j, err
 }
 
 const leaseTimeout = 5 * time.Minute

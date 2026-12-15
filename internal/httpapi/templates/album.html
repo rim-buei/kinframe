@@ -56,6 +56,7 @@
     {{end}}
   </div>
   {{template "flash" .}}
+  {{with .StorageFailure}}<p role="alert">{{.}}</p>{{end}}
 
   {{if $pending}}
   <div class="flash" data-job-url="/api/v1/jobs/{{.Album.ArchiveJobID}}">

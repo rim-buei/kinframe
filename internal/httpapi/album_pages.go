@@ -53,26 +53,41 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	var failure string
+	if al.ArchiveJobID != "" && (al.ArchiveState == media.ArchiveHot || al.ArchiveState == media.ArchiveGlacier) && m.Role.CanArchive() {
+		j, err := s.jobs.Get(r.Context(), al.ArchiveJobID)
+		if err != nil {
+			s.pageError(w, r, err)
+			return
+		}
+		if j.Status == "failed" {
+			failure = fmt.Sprintf("Storage job stopped. %d of %d originals processed before recovery, %d failed.", j.Completed, j.Total, j.Failed)
+			if al.ArchiveState == media.ArchiveGlacier {
+				failure += " Check storage access, then restore originals to reconcile the album."
+			}
+		}
+	}
 	s.renderPage(w, "album", map[string]any{
-		"S3":          s.usesS3,
-		"DisplayName": access.Account.DisplayName,
-		"Album":       al,
-		"UploadLimit": s.library.Media.UploadLimit(al),
-		"Media":       items,
-		"Page":        page,
-		"Prev":        number - 1,
-		"Next":        number + 1,
-		"FirstItem":   (number-1)*page.Size + 1,
-		"LastItem":    (number-1)*page.Size + len(items),
-		"Sort":        mode,
-		"Targets":     targets,
-		"SpaceID":     sp.ID,
-		"SpaceName":   sp.Name,
-		"CanEdit":     m.Role.CanEditContent(),
-		"CanArchive":  m.Role.CanArchive(),
-		"StateLabel":  archiveStateLabel(al.ArchiveState),
-		"Flash":       r.URL.Query().Get("flash"),
-		"Error":       r.URL.Query().Get("error"),
+		"StorageFailure": failure,
+		"S3":             s.usesS3,
+		"DisplayName":    access.Account.DisplayName,
+		"Album":          al,
+		"UploadLimit":    s.library.Media.UploadLimit(al),
+		"Media":          items,
+		"Page":           page,
+		"Prev":           number - 1,
+		"Next":           number + 1,
+		"FirstItem":      (number-1)*page.Size + 1,
+		"LastItem":       (number-1)*page.Size + len(items),
+		"Sort":           mode,
+		"Targets":        targets,
+		"SpaceID":        sp.ID,
+		"SpaceName":      sp.Name,
+		"CanEdit":        m.Role.CanEditContent(),
+		"CanArchive":     m.Role.CanArchive(),
+		"StateLabel":     archiveStateLabel(al.ArchiveState),
+		"Flash":          r.URL.Query().Get("flash"),
+		"Error":          r.URL.Query().Get("error"),
 	})
 }
 

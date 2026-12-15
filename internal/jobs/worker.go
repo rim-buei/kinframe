@@ -146,20 +146,23 @@ func (w *Worker) runJob(ctx context.Context, job Job) error {
 		switch job.Type {
 		case TypeAlbumArchive:
 			if err := w.store.TransitionStorageClass(ctx, key, glacierClass); err != nil {
-				return fmt.Errorf("archive %s: %w", key, err)
+				return w.recordFailure(ctx, job, key, err)
 			}
 		case TypeAlbumRestore:
 			if err := w.store.RestoreObject(ctx, key, 7, "Standard"); err != nil {
-				return fmt.Errorf("restore %s: %w", key, err)
+				return w.recordFailure(ctx, job, key, err)
 			}
 			if err := w.queue.checkLease(ctx, job); err != nil {
 				return err
 			}
 			if err := w.store.TransitionStorageClass(ctx, key, storage.ClassStandard); err != nil {
-				return fmt.Errorf("reheat %s: %w", key, err)
+				return w.recordFailure(ctx, job, key, err)
 			}
 		default:
 			return fmt.Errorf("unknown job type %s", job.Type)
+		}
+		if err := w.recordObject(ctx, job, key, "succeeded"); err != nil {
+			return err
 		}
 		pct := ((i + 1) * 100) / total
 		if pct > lastProgress && pct < 100 {
@@ -223,4 +226,21 @@ func (w *Worker) runCleanup(ctx context.Context) {
 		case <-ticker.C:
 		}
 	}
+}
+
+// Record the forward operation independently of any compensating rollback.
+func (w *Worker) recordObject(ctx context.Context, j Job, key, status string) error {
+	result, err := w.queue.db.ExecContext(ctx, "UPDATE job_objects SET status=? WHERE job_id=? AND object_key=? AND EXISTS(SELECT 1 FROM jobs WHERE id=? AND attempts=? AND status='running')", status, j.ID, key, j.ID, j.Attempts)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err == nil && n != 1 {
+		return ErrJobConflict
+	}
+	return err
+}
+
+func (w *Worker) recordFailure(ctx context.Context, j Job, key string, cause error) error {
+	return errors.Join(fmt.Errorf("process %s: %w", key, cause), w.recordObject(ctx, j, key, "failed"))
 }
