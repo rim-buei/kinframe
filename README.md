@@ -85,6 +85,20 @@ API responses and media use `Cache-Control: private, no-store`. Static theme
 assets remain cacheable. JSON metadata requests accept one JSON value up to
 1 MiB. File uploads use the separate upload limit.
 
+### Request limits
+
+The app keeps separate per-IP token buckets for login and invitations (30
+each per minute), upload requests (180), chunk PUTs (600), compatible video
+conversions (12), media reads (1200) and other requests (600). Each bucket
+can burst up to its minute allowance. HTTP 429 includes `Retry-After` in
+seconds. Clients sharing a public IP share the allowance. Health probes
+and static assets are exempt. Buckets are local to one running app.
+
+The provided Compose files keep the app port private and enable
+`TRUST_CADDY=1`. Caddy overwrites `X-Kinframe-Client-IP` with its peer
+address. Leave this disabled for direct connections. Never expose the app
+port when trusting the proxy.
+
 ## Configuration
 
 | Variable | Purpose |

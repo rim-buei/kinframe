@@ -12,6 +12,7 @@ import (
 
 // Config holds runtime settings for app and worker.
 type Config struct {
+	TrustCaddy         bool
 	AdminEmail         string
 	RegistrationMode   string
 	SpaceCreationMode  string
@@ -67,7 +68,12 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 
+	trustCaddy, err := envBool("TRUST_CADDY")
+	if err != nil {
+		return Config{}, err
+	}
 	cfg := Config{
+		TrustCaddy:          trustCaddy,
 		AdminEmail:          strings.TrimSpace(os.Getenv("ADMIN_EMAIL")),
 		RegistrationMode:    getenv("REGISTRATION_MODE", "open"),
 		SpaceCreationMode:   getenv("SPACE_CREATION_MODE", "all"),

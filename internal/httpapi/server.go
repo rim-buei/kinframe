@@ -66,9 +66,10 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 	}
 	root := chi.NewRouter()
 	root.Use(middleware.RequestID)
-	root.Use(middleware.RealIP)
 	root.Use(middleware.Recoverer)
 	root.Use(privateResponses)
+	limits := &requestLimits{trustCaddy: cfg.TrustCaddy}
+	root.Use(limits.handler)
 	root.Use(http.NewCrossOriginProtection().Handler)
 	standard := middleware.Timeout(2 * time.Minute)
 	if s.sessions != nil {
