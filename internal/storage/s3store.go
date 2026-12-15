@@ -45,9 +45,6 @@ func (s *S3Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 		}
 		return nil, err
 	}
-	if out.ContentLength != nil && out.ETag != nil {
-		return &s3Reader{ctx: ctx, store: s, key: key, etag: out.ETag, body: out.Body, size: *out.ContentLength}, nil
-	}
 	return out.Body, nil
 }
 

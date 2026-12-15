@@ -162,21 +162,13 @@ func exifData(raw []byte) []byte {
 	return nil
 }
 
-// Preserve the camera wall clock. The configured zone only supplies the
-// ordering instant when EXIF did not record an offset.
-func captureMetadata(raw []byte, zone *time.Location) (*string, *string, bool) {
+func captureTimestamp(raw []byte) string {
 	t, known := captureDate(raw)
 	if t == nil {
-		return nil, nil, false
+		return ""
 	}
-	stamp := t.Format(time.RFC3339)
-	instant := *t
-	if !known {
-		stamp = t.Format(time.DateTime)
-		if zone != nil {
-			instant = time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, zone)
-		}
+	if known {
+		return t.Format(time.RFC3339)
 	}
-	order := instant.UTC().Format(time.DateTime)
-	return &stamp, &order, known
+	return t.Format(time.DateTime)
 }

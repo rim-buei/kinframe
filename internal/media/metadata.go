@@ -7,7 +7,6 @@ import (
 	"os"
 	"strings"
 	"syscall"
-	"time"
 )
 
 type Kind string
@@ -49,9 +48,7 @@ func ProcessFile(ctx context.Context, input *os.File, size int64, kind Kind, con
 		if err != nil {
 			return thumb, preview, "", "", err
 		}
-		if date, _, _ := captureMetadata(photo, time.UTC); date != nil {
-			captured = *date
-		}
+		captured = captureTimestamp(photo)
 		thumb, preview = th, pr
 	case KindVideo:
 		contentType = strings.ToLower(strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0]))

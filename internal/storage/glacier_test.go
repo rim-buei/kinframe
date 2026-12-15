@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
@@ -85,7 +84,7 @@ func TestReconcileOriginal(t *testing.T) {
 		})
 	}
 }
-func TestS3ObjectLifecycleAndSeek(t *testing.T) {
+func TestS3ObjectLifecycle(t *testing.T) {
 	const payload = "family-video"
 	store := testBucket(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/family/movie" {
@@ -98,17 +97,7 @@ func TestS3ObjectLifecycleAndSeek(t *testing.T) {
 				t.Error(string(data), err)
 			}
 		case "GET":
-			w.Header().Set("ETag", `"v1"`)
-			if r.Header.Get("Range") != "" {
-				if r.Header.Get("If-Match") != `"v1"` || r.Header.Get("Range") != "bytes=7-" {
-					t.Error("incorrect partial read")
-				}
-				w.Header().Set("Content-Range", "bytes 7-11/12")
-				w.WriteHeader(206)
-				io.WriteString(w, payload[7:])
-			} else {
-				io.WriteString(w, payload)
-			}
+			io.WriteString(w, payload)
 		case "DELETE":
 			w.WriteHeader(204)
 		default:
@@ -124,13 +113,8 @@ func TestS3ObjectLifecycleAndSeek(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer body.Close()
-	recorder := httptest.NewRecorder()
-	req := httptest.NewRequest("GET", "/movie", nil)
-	req.Header.Set("Range", "bytes=7-10")
-	recorder.Header().Set("Content-Type", "video/mp4")
-	http.ServeContent(recorder, req, "", time.Time{}, body.(io.ReadSeeker))
-	if recorder.Code != 206 || recorder.Body.String() != "vide" {
-		t.Fatal(recorder.Code, recorder.Body.String())
+	if data, err := io.ReadAll(body); err != nil || string(data) != payload {
+		t.Fatal(string(data), err)
 	}
 	if err := store.Delete(ctx, "movie"); err != nil {
 		t.Fatal(err)
