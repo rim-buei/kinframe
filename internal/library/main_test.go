@@ -42,7 +42,7 @@ func TestCloudWorkflow(t *testing.T) {
 	cfg := aws.Config{Region: "us-east-1", BaseEndpoint: &endpoint, Credentials: credentials.NewStaticCredentialsProvider("test", "test", "")}
 	client := s3.NewFromConfig(cfg, func(o *s3.Options) { o.UsePathStyle = true })
 	obj := storage.NewS3Store(client, "family")
-	a := app{db: dynamodb.NewFromConfig(cfg), objects: obj, backup: storage.NewS3Store(client, "recovery"), signer: s3.NewPresignClient(client), queue: sqs.NewFromConfig(cfg), queueURL: os.Getenv("MOTO_QUEUE"), table: "library", bucket: "family", origin: "https://family.example"}
+	a := app{db: dynamodb.NewFromConfig(cfg), objects: obj, signer: s3.NewPresignClient(client), queue: sqs.NewFromConfig(cfg), queueURL: os.Getenv("MOTO_QUEUE"), table: "library", bucket: "family", origin: "https://family.example"}
 	owner := googleLogin(t, &a, "ok", "")
 	check(a.save(ctx, session{metadata: metadata{PK: "session", SK: digest("guest")}, User: "U-guest"}))
 	request := func(path, body, who string, status int) *httptest.ResponseRecorder {
@@ -200,28 +200,10 @@ func TestCloudWorkflow(t *testing.T) {
 	run(to, signed.ID)
 	m, err = get[mediaItem](ctx, &a, to, signed.ID)
 	check(err)
-	versions, err := client.ListObjectVersions(ctx, &s3.ListObjectVersionsInput{Bucket: aws.String("recovery")})
+	remaining, err := client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: &a.bucket, Prefix: aws.String("spaces/" + m.Space + "/media/" + m.SK + "/")})
 	check(err)
-	if len(versions.Versions) != 3 || len(versions.DeleteMarkers) != 3 {
-		t.Fatal("expected three recoverable objects after purge")
-	}
-	foundOriginal := false
-	for _, v := range versions.Versions {
-		if *v.Key != storage.OriginalKey(m.Space, m.SK) {
-			continue
-		}
-		foundOriginal = true
-		restored, err := client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String("recovery"), Key: v.Key, VersionId: v.VersionId})
-		check(err)
-		raw, err := io.ReadAll(restored.Body)
-		restored.Body.Close()
-		check(err)
-		if !bytes.Equal(raw, data) {
-			t.Fatal("backup differs from uploaded original")
-		}
-	}
-	if !foundOriginal {
-		t.Fatal("missing original backup")
+	if len(remaining.Contents) != 0 {
+		t.Fatal("purge left media objects in S3")
 	}
 	if m.State != "deleted" {
 		t.Fatal(m.State)

@@ -40,8 +40,7 @@ for each environment and use separate state. Keep the name, account and
 region stable after deployment.
 
 Review the [production checklist](operations.md) and set the operations
-mailbox and account budget. Every new import also stores a full S3 Standard
-recovery copy. Review this cost before applying. Existing invitations from
+mailbox and account budget. Media is not backed up. Existing invitations from
 releases without issuer tracking must be reissued.
 
 ### Bootstrap state
@@ -93,6 +92,11 @@ identify the deployed resources.
 
 ## Updates and recovery
 
+If a previous deployment created a separate media backup bucket, stop if
+the plan proposes deleting it. Transfer that bucket and its configuration
+out of the application state before applying. Preserve its access controls
+and review retention separately. Fresh deployments need no migration.
+
 - Repeat the application init command with the same backend and repeat the plan and apply steps after updating
   the checkout. Source changes produce a new image tag. Change
   `build_revision` in the variable file to rebuild unchanged sources with
@@ -106,7 +110,7 @@ identify the deployed resources.
 - The bucket, DynamoDB table and ECR repository have Terraform
   `prevent_destroy` guards. The table also has AWS deletion protection
   and point-in-time recovery. Removing resource blocks can bypass Terraform
-  guards. Keep independent backups of originals and the matching metadata.
+  guards. Metadata recovery cannot restore deleted media.
   Do not destroy the stack to upgrade it.
 
 ## Local checks

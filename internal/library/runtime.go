@@ -26,7 +26,7 @@ import (
 type app struct {
 	db                                     *dynamodb.Client
 	queue                                  *sqs.Client
-	objects, backup                        *storage.S3Store
+	objects                                *storage.S3Store
 	signer                                 *s3.PresignClient
 	table, queueURL, bucket, origin, admin string
 	oidc                                   auth.OIDCClient
@@ -81,11 +81,6 @@ func Start() {
 		origin: os.Getenv("PUBLIC_BASE_URL"), admin: os.Getenv("ADMIN_EMAIL"),
 	}
 	if os.Getenv("MODE") == "worker" {
-		backup := os.Getenv("BACKUP_BUCKET")
-		if backup == "" || backup == bucket {
-			log.Fatal("missing or invalid backup bucket")
-		}
-		a.backup = storage.NewS3Store(client, backup)
 		lambda.Start(a.handleWork)
 		return
 	}

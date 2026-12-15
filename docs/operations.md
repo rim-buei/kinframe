@@ -19,8 +19,8 @@ family uploads until the following checks pass with disposable files.
 - Run the [acceptance checklist](serverless.md#acceptance-checklist) with
   two Google accounts, including sign-in from an invitation in a private
   window. Verify cross-space and revoked-member access is denied. Check
-  that the web role cannot access recovery data and that the worker cannot
-  read the login secret or delete backup versions. Test the real signed
+  that the web role cannot delete media and that the worker cannot
+  read the login secret. Test the real signed
   POST, CORS, EventBridge delivery and Glacier restore.
 - Perform the recovery drill below. Record the recovery point, test results,
   elapsed recovery time and the operator. Repeat after schema changes.
@@ -55,54 +55,32 @@ alerts, not spending limits. To receive daily anomaly emails for impact of
 at least USD 5, provide an existing Cost Anomaly Detection monitor ARN via
 `anomaly_monitor_arn`. Without it only budget thresholds are configured.
 
-Allow for S3 copies, backup snapshots, requests, logs, billing features,
-egress, and Glacier minimum duration and retrieval charges. Archiving the
-primary original does **not** reduce the S3 Standard recovery copy. Space
-usage excludes backups. ECR expires untagged images 14 days after push.
+Allow for media storage, metadata snapshots, requests, logs, billing features,
+egress, and Glacier minimum duration and retrieval charges.
+ECR expires untagged images 14 days after push.
 Release tags are immutable. Periodically compare tagged digests with both
 deployed functions, other environments and rollback records. Remove only
 confirmed unused releases. Never untag a live digest.
 
 ## Recovery drill
 
-The worker saves the original, thumbnail and preview to a separate private,
-versioned S3 bucket before marking the row ready. A permanent purge places
-delete markers there. Noncurrent versions become eligible for removal after
-45 days. This protects new imports only and does not backfill an existing
-library. Both buckets and the vault share the account and region. Keep an
-additional independent copy for account loss or a regional disaster.
+Only DynamoDB metadata and Terraform state have recovery protection.
+Glacier changes the storage class of the original. It does not create a
+second copy. Once media is purged, restoring metadata cannot recover it.
 
-1. Choose a known-good time before the incident. Pause uploads and background
-   processing before any cutover. Restore DynamoDB using PITR or the backup
-   vault to a **new isolated table**. Do not connect production queues or the
-   public app to it. For a drill, take the snapshot after an upload completes
-   and before purging the disposable photo.
-2. From the repository root, use a dedicated read-only recovery identity
-   with `dynamodb:GetItem` on the restored table, `s3:ListBucketVersions` on
-   the recovery bucket and `s3:GetObjectVersion` for its media. Supply the
-   album and media IDs from the restored row. Use a private local directory.
-
-   ```sh
-   python3 -m venv /tmp/kinframe-recovery
-   . /tmp/kinframe-recovery/bin/activate
-   python -m pip install boto3
-   python scripts/recover_original.py --table "$RESTORED_TABLE" \
-     --bucket "$RECOVERY_BUCKET" --album "$ALBUM_ID" --media "$MEDIA_ID" \
-     ./verified-original
-   ```
-
-   The tool searches historical versions, checks size and SHA-256 and
-   refuses to overwrite a file. A mismatch stops recovery. Compare the
-   recovered bytes to the pre-upload test file. For one lost photo, reimport
-   the verified file through the application after checking access.
-3. For full recovery, reconcile every accounted row against its original
-   and matching derivatives under `spaces/<space>/media/<media>/`. Restore
-   to isolated storage, preserving keys and content types. Reconcile Glacier
-   class and album status, pending tasks, trash deadlines, member revocations
-   and totals. Do not replay stale deletions. Remove restored sessions and
-   invitations before allowing sign-in.
+1. Upload a disposable photo, wait for processing and record the album ID,
+   media ID, size and SHA-256. Keep the object in the library during the drill.
+2. Restore DynamoDB to a **new isolated table** using PITR or a recovery
+   point taken after the upload. Do not connect queues or the public app.
+   Compare the restored row with the recorded values and confirm that the
+   primary S3 original and derivatives still exist. Verify the checksum of
+   the test original.
+3. Before a real cutover, pause writes and workers. Reconcile restored rows
+   against current S3 objects, storage classes and usage. Flag missing media.
+   Review pending jobs, trash deadlines and access revocations. Remove
+   restored sessions and invitations before allowing sign-in.
 4. Verify the DueWork index, TTL, PITR, backup plan, IAM, alarms and queue
    targets on the replacement resources. Review Terraform state and plan
    with the replacement identifiers before switching traffic. Keep the old
    resources and state until rollback is no longer needed. Full environment
-   cutover is a manual operation, not part of the single-file tool.
+   cutover is a manual operation.

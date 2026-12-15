@@ -11,7 +11,6 @@ locals {
       { Action = ["s3:GetObject"], Resource = ["${local.bucket}/spaces/*", "${local.bucket}/exports/*"] }
     ]
     worker = [
-      { Action = ["s3:PutObject", "s3:DeleteObject"], Resource = ["${aws_s3_bucket.recovery.arn}/spaces/*"] },
       { Action = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource = [local.table, "${local.table}/index/DueWork"] },
       { Action = ["sqs:SendMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage", "sqs:DeleteMessage"], Resource = [aws_sqs_queue.tasks.arn] },
       { Action = ["s3:GetObject"], Resource = ["${local.bucket}/incoming/*"] },
@@ -55,16 +54,16 @@ resource "aws_lambda_function" "service" {
   memory_size   = each.key == "web" ? 512 : 2048
   environment {
     variables = merge({
-      TABLE_NAME                                = aws_dynamodb_table.library.name
-      QUEUE_URL                                 = aws_sqs_queue.tasks.url
-      BUCKET_NAME                               = aws_s3_bucket.media.id
-      MODE                                      = each.key
-      }, each.key == "worker" ? { BACKUP_BUCKET = aws_s3_bucket.recovery.id } : {}, each.key == "web" ? {
-      ADMIN_EMAIL                               = var.admin_email
-      LOGIN_SECRET_ARN                          = data.aws_secretsmanager_secret.login.arn
-      LOGIN_REVISION                            = var.login_revision
-      PUBLIC_BASE_URL                           = local.site
+      TABLE_NAME  = aws_dynamodb_table.library.name
+      QUEUE_URL   = aws_sqs_queue.tasks.url
+      BUCKET_NAME = aws_s3_bucket.media.id
+      MODE        = each.key
+      }, each.key == "web" ? {
+      ADMIN_EMAIL      = var.admin_email
+      LOGIN_SECRET_ARN = data.aws_secretsmanager_secret.login.arn
+      LOGIN_REVISION   = var.login_revision
+      PUBLIC_BASE_URL  = local.site
     } : {})
   }
-  depends_on = [aws_s3_bucket_versioning.recovery, aws_iam_role_policy.service, aws_ecr_repository_policy.lambda]
+  depends_on = [aws_iam_role_policy.service, aws_ecr_repository_policy.lambda]
 }

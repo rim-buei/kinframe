@@ -13,7 +13,7 @@ flowchart TD
     Web <-->|Sessions and library| DB[(DynamoDB)]
     Browser <-->|Signed uploads and downloads| S3[("Private S3 bucket")]
     Web -->|Album and media jobs| Queue["SQS"]
-    Worker -->|Recovery copies| Backup[("Versioned S3 backup")]
+    DB -->|Daily metadata snapshots| Vault["AWS Backup"]
     S3 -->|New uploads| Events["EventBridge"] --> Queue
     Queue --> Worker["Worker Lambda"]
     Schedule["EventBridge schedule"] -->|Every 5 minutes| Worker

@@ -28,8 +28,8 @@ run "operational_guards" {
     anomaly_monitor_arn = "arn:aws:ce::123456789012:anomalymonitor/11111111-1111-4111-8111-111111111111"
   }
   assert {
-    condition     = one(aws_s3_bucket_versioning.recovery.versioning_configuration).status == "Enabled" && aws_s3_bucket_public_access_block.recovery.block_public_acls && one(one(aws_s3_bucket_lifecycle_configuration.recovery.rule).noncurrent_version_expiration).noncurrent_days == 45 && one(one(aws_backup_plan.library.rule).lifecycle).delete_after == 35
-    error_message = "Maintain media versions beyond the metadata recovery window."
+    condition     = one(one(aws_backup_plan.library.rule).lifecycle).delete_after == 35
+    error_message = "Retain daily metadata backups for 35 days."
   }
   assert {
     condition     = length(aws_cloudwatch_metric_alarm.operations) == 8 && aws_cloudwatch_metric_alarm.operations["dead"].threshold == 1 && aws_cloudwatch_metric_alarm.operations["exhausted"].metric_name == aws_cloudwatch_log_metric_filter.failed.metric_transformation[0].name && aws_sns_topic_subscription.operations.endpoint == "ops@example.com"
@@ -41,7 +41,7 @@ run "operational_guards" {
   }
   assert {
     condition     = !contains(flatten([for p in local.permissions.worker : p.Action]), "s3:DeleteObjectVersion") && !contains(flatten([for p in local.permissions.worker : p.Action]), "secretsmanager:GetSecretValue") && !contains(flatten([for p in local.permissions.web : p.Action]), "s3:DeleteObject")
-    error_message = "Keep backup versions and credentials isolated."
+    error_message = "Keep worker and web permissions separate."
   }
 }
 run "reject_bad_budget" {

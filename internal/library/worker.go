@@ -189,10 +189,6 @@ func (a *app) mediaStep(ctx context.Context, r *mediaItem) error {
 		return a.ingest(ctx, r)
 	case stateTrash, statePurging:
 		for _, key := range []string{storage.OriginalKey(r.Space, r.SK), storage.ThumbKey(r.Space, r.SK), storage.PreviewKey(r.Space, r.SK)} {
-			// Backup deletes create markers. The worker cannot delete versions.
-			if err := a.backup.Delete(ctx, key); err != nil {
-				return err
-			}
 			if err := a.objects.Delete(ctx, key); err != nil {
 				return err
 			}
@@ -229,20 +225,17 @@ func (a *app) ingest(ctx context.Context, r *mediaItem) error {
 	if err != nil {
 		return err
 	}
-	// Never publish a ready item until both stores have all three objects.
-	for _, store := range []*storage.S3Store{a.backup, a.objects} {
-		if _, err = f.Seek(0, 0); err != nil {
-			return err
-		}
-		if err = store.Put(ctx, storage.OriginalKey(r.Space, r.SK), f, mime); err != nil {
-			return err
-		}
-		if err = store.Put(ctx, storage.ThumbKey(r.Space, r.SK), bytes.NewReader(th.JPEG), "image/jpeg"); err != nil {
-			return err
-		}
-		if err = store.Put(ctx, storage.PreviewKey(r.Space, r.SK), bytes.NewReader(pr.JPEG), "image/jpeg"); err != nil {
-			return err
-		}
+	if _, err = f.Seek(0, 0); err != nil {
+		return err
+	}
+	if err = a.objects.Put(ctx, storage.OriginalKey(r.Space, r.SK), f, mime); err != nil {
+		return err
+	}
+	if err = a.objects.Put(ctx, storage.ThumbKey(r.Space, r.SK), bytes.NewReader(th.JPEG), "image/jpeg"); err != nil {
+		return err
+	}
+	if err = a.objects.Put(ctx, storage.PreviewKey(r.Space, r.SK), bytes.NewReader(pr.JPEG), "image/jpeg"); err != nil {
+		return err
 	}
 	r.Accounted = true
 	r.PreviewBytes = int64(len(th.JPEG) + len(pr.JPEG))
