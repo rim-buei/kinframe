@@ -72,11 +72,6 @@ func photoOrientation(raw []byte) uint16 {
 	return 1
 }
 
-func captureTime(raw []byte) *time.Time {
-	t, _ := captureDate(raw)
-	return t
-}
-
 func captureDate(raw []byte) (*time.Time, bool) {
 	d := readEXIF(raw)
 	if d == nil {

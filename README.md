@@ -12,7 +12,7 @@ The new runtime uses CloudFront, API Gateway, Go Lambda, DynamoDB, S3,
 EventBridge and SQS. Start with a fresh stack and disposable photos.
 Real AWS deployment and recovery testing are still pending.
 
-Choose one deployment method. For Terraform, create the login secret and
+Create the login secret and
 set the administrator address as described in the [setup guide](docs/terraform.md).
 Then run the following from the repository root to preview the deployment.
 

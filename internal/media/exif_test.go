@@ -70,3 +70,8 @@ func TestCaptureContainers(t *testing.T) {
 		}
 	}
 }
+
+func captureTime(raw []byte) *time.Time {
+	t, _ := captureDate(raw)
+	return t
+}

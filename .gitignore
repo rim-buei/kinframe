@@ -34,7 +34,6 @@ vendor/
 .docker/
 
 # Serverless build output
-samconfig.toml
 
 # Local recovery snapshots
 /backups/
