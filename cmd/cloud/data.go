@@ -16,15 +16,18 @@ import (
 )
 
 type record struct {
-	PK, SK                                                              string
-	Rev                                                                 int64
-	Name, Role, State, Space, Album, User, Kind, MIME, Captured, SHA256 string
-	Size                                                                int64
-	Expires                                                             int64  `dynamodbav:",omitempty"`
-	Work                                                                string `dynamodbav:",omitempty"`
-	Due                                                                 int64  `dynamodbav:",omitempty"`
-	Attempts                                                            int
-	Cursor                                                              string
+	PK, SK                       string
+	Rev                          int64
+	Name, Role, State            string
+	Space, Album, User           string
+	Kind, MIME, Captured, SHA256 string
+	remove                       bool
+	Size                         int64
+	Expires                      int64  `dynamodbav:",omitempty"`
+	Work                         string `dynamodbav:",omitempty"`
+	Due                          int64  `dynamodbav:",omitempty"`
+	Attempts                     int
+	Cursor                       string
 }
 
 type attrs = map[string]d.AttributeValue
@@ -61,6 +64,10 @@ func (a *app) get(ctx context.Context, pk, sk string) (record, error) {
 func (a *app) save(ctx context.Context, rows ...record) error {
 	var writes []d.TransactWriteItem
 	for _, r := range rows {
+		if r.remove {
+			writes = append(writes, d.TransactWriteItem{Delete: &d.Delete{TableName: &a.table, Key: key(r.PK, r.SK), ConditionExpression: aws.String("Rev = :old"), ExpressionAttributeValues: attrs{":old": number(r.Rev)}}})
+			continue
+		}
 		old := r.Rev
 		r.Rev++
 		item, err := av.MarshalMap(r)

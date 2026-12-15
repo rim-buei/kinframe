@@ -26,6 +26,10 @@ small{display:block;color:#586461}p{overflow-wrap:anywhere}
 <section>{{range .Rows}}<article><a href="/?space={{.SK}}">{{.Name}}</a><small>{{.Role}}</small></article>{{end}}</section>
 {{else if not .Album.SK}}
 <h1>{{.Space.Name}}</h1>
+{{if .Members}}<details><summary>Manage members</summary>
+{{range .Members}}<form method="post"><input type="hidden" name="user" value="{{.User}}">{{.Name}} · {{.Role}}
+<select name="role" required><option value="">Choose role</option><option>viewer</option><option>editor</option><option>admin</option><option>remove</option></select>
+<button name="action" value="membership">Apply</button></form>{{end}}</details>{{end}}
 {{if .Edit}}<form method="post"><input required name="name" placeholder="Album title"><button name="action" value="album">Create album</button></form>{{end}}
 {{if .Manage}}<form method="post"><select name="role"><option>viewer</option><option>editor</option>{{if eq .Space.Role "owner"}}<option>admin</option>{{end}}</select><button name="action" value="invite">Create single-use invite</button></form>
 {{if .Link}}<p>Copy this link within seven days<br>{{.Link}}</p>{{end}}{{end}}
@@ -34,7 +38,8 @@ small{display:block;color:#586461}p{overflow-wrap:anywhere}
 <nav><a href="/?space={{.Space.SK}}">{{.Space.Name}}</a> / {{.Album.Name}}</nav>
 <h1>{{.Album.Name}}</h1>
 {{if eq .Album.State "hot"}}
-{{if .Edit}}<form id="upload"><input type="file" multiple required accept="image/*,video/*"><button>Upload</button><output></output></form><script defer src="/upload.js"></script>{{end}}
+{{if .Edit}}<details><summary>Rename album</summary><form method="post"><input name="name" required value="{{.Album.Name}}"><button name="action" value="rename">Save</button></form></details>
+<form id="upload"><input type="file" multiple required accept="image/*,video/*"><button>Upload</button><output></output></form><script defer src="/upload.js"></script>{{end}}
 {{if .Manage}}<details><summary>Archive storage</summary><form method="post"><button name="action" value="archive">Archive originals in Glacier</button></form></details>{{end}}
 {{else}}<p>Storage status · {{.Album.State}}</p>
 {{if and .Manage (not .Busy)}}<form method="post"><button name="action" value="restore">Restore originals</button></form>{{end}}
@@ -47,7 +52,8 @@ small{display:block;color:#586461}p{overflow-wrap:anywhere}
 {{else}}<a href="{{$.Path}}&amp;file={{.SK}}&amp;view=preview"><img loading="lazy" alt="{{.Name}}" src="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb"></a>{{end}}
 <small>{{.Name}} {{.Captured}}</small>
 {{if eq $.Album.State "hot"}}<a href="{{$.Path}}&amp;file={{.SK}}&amp;view=original">Original</a>
-{{if $.Edit}}<form method="post"><input type="hidden" name="item" value="{{.SK}}"><button name="action" value="trash">Move to trash</button></form>{{end}}{{end}}</article>
+{{if $.Edit}}<form method="post"><input type="hidden" name="item" value="{{.SK}}"><button name="action" value="trash">Move to trash</button></form>
+{{if $.Targets}}<details><summary>Move to another album</summary><form method="post"><input type="hidden" name="item" value="{{.SK}}"><select name="target">{{range $.Targets}}<option value="{{.SK}}">{{.Name}}</option>{{end}}</select><button name="action" value="move">Move</button></form></details>{{end}}{{end}}{{end}}</article>
 {{else if and $.Edit (eq .State "trash")}}<article>{{.Name}} · Trash
 <form method="post"><input type="hidden" name="item" value="{{.SK}}"><button name="action" value="undo">Recover</button>
 {{if $.Manage}}<details><summary>Delete forever</summary><button name="action" value="purge">Confirm deletion</button></details>{{end}}</form></article>

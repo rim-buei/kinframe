@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -59,6 +60,17 @@ func TestCloudWorkflow(t *testing.T) {
 	}
 	space := request("/", "action=space&name=Family", "owner", 303).Header().Get("Location")
 	album := request(space, "action=album&name=Summer", "owner", 303).Header().Get("Location")
+	request(album, "", "guest", 404)
+	invitation := request(space, "action=invite&role=viewer", "owner", 200)
+	token := regexp.MustCompile("invite=([0-9a-f-]{72})").FindStringSubmatch(invitation.Body.String())
+	if len(token) != 2 {
+		t.Fatal("missing invitation")
+	}
+	request("/?invite="+token[1], "action=accept", "guest", 303)
+	request("/?invite="+token[1], "action=accept", "guest", 404)
+	request(album, "", "guest", 200)
+	request(album, "action=archive", "guest", 403)
+	request(space, "action=membership&user=U-guest&role=remove", "owner", 303)
 	request(album, "", "guest", 404)
 	data := testutil.JPEG(t)
 	out := request(album, fmt.Sprintf("action=upload&name=trip.jpg&mime=image/jpeg&size=%d", len(data)), "owner", 200)
@@ -114,5 +126,36 @@ func TestCloudWorkflow(t *testing.T) {
 	check(err)
 	if albumRow.State != "glacier" {
 		t.Fatal(albumRow)
+	}
+
+	request(album, "action=restore", "owner", 303)
+	run(u.Query().Get("space"), al)
+	albumRow, err = a.get(ctx, u.Query().Get("space"), al)
+	check(err)
+	if albumRow.State == "restoring" {
+		albumRow.Due = now() - 1
+		check(a.save(ctx, albumRow))
+		run(albumRow.PK, al)
+	}
+	albumRow, err = a.get(ctx, u.Query().Get("space"), al)
+	check(err)
+	if albumRow.State != "hot" {
+		t.Fatal(albumRow)
+	}
+	target := request(space, "action=album&name=Winter", "owner", 303).Header().Get("Location")
+	targetURL, err := url.Parse(target)
+	check(err)
+	to := targetURL.Query().Get("album")
+	request(album, "action=move&item="+signed.ID+"&target="+to, "owner", 303)
+	request(album+"&file="+signed.ID+"&view=original", "", "owner", 404)
+	request(target+"&file="+signed.ID+"&view=original", "", "owner", 302)
+	for _, action := range []string{"trash", "undo", "trash", "purge"} {
+		request(target, "action="+action+"&item="+signed.ID, "owner", 303)
+	}
+	run(to, signed.ID)
+	m, err = a.get(ctx, to, signed.ID)
+	check(err)
+	if m.State != "deleted" {
+		t.Fatal(m.State)
 	}
 }

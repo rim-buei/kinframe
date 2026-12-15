@@ -27,7 +27,7 @@ var page = template.Must(template.New("library").Parse(markup))
 
 type screen struct {
 	User, Space, Album        record
-	Rows                      []record
+	Rows, Members, Targets    []record
 	Admin, Manage, Edit, Busy bool
 	Link, Invite, Next, Path  string
 }
@@ -96,7 +96,8 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 		if action == "accept" {
 			inv.State = "used"
 			member := record{PK: uid, SK: inv.Space, Space: inv.Space, Name: inv.Name, Role: inv.Role, User: uid}
-			if err = a.save(ctx, inv, member); err != nil {
+			mirror := record{PK: inv.Space, SK: uid, Name: ui.User.Name, User: uid, Role: inv.Role}
+			if err = a.save(ctx, inv, member, mirror); err != nil {
 				return err
 			}
 			return redirect("/?space=" + inv.Space)
@@ -139,12 +140,43 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 		ui.Path = "/?space=" + sp
 		if al == "" {
 			switch action {
+			case "membership":
+				if ui.Space.Role != "owner" {
+					return denied
+				}
+				user := r.PostFormValue("user")
+				role := r.PostFormValue("role")
+				if !strings.HasPrefix(user, "U-") || user == uid {
+					return invalid
+				}
+				member, err := a.get(ctx, user, sp)
+				if err != nil {
+					return err
+				}
+				mirror, err := a.get(ctx, sp, user)
+				if err != nil {
+					return err
+				}
+				switch role {
+				case "remove":
+					member.remove = true
+					mirror.remove = true
+				case "admin", "editor", "viewer":
+					member.Role = role
+					mirror.Role = role
+				default:
+					return invalid
+				}
+				if err = a.save(ctx, member, mirror); err != nil {
+					return err
+				}
+				return redirect(ui.Path)
 			case "album":
 				if !ui.Edit || name == "" {
 					return denied
 				}
 				al = "A-" + id()
-				if err = a.save(ctx, record{PK: sp, SK: al, Album: al, Space: sp, Name: name, State: "hot"}); err != nil {
+				if err = a.save(ctx, ui.Space, record{PK: sp, SK: al, Album: al, Space: sp, Name: name, State: "hot"}); err != nil {
 					return err
 				}
 				return redirect(ui.Path + "&album=" + al)
@@ -154,13 +186,27 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 					return denied
 				}
 				token := id() + id()
-				if err = a.save(ctx, record{PK: "invite", SK: digest(token), Name: ui.Space.Name, Space: sp, Role: role, State: "open", Expires: now() + 604800}); err != nil {
+				if err = a.save(ctx, ui.Space, record{PK: "invite", SK: digest(token), Name: ui.Space.Name, Space: sp, Role: role, State: "open", Expires: now() + 604800}); err != nil {
 					return err
 				}
 				ui.Link = a.origin + "/?invite=" + token
 			case "":
 			default:
 				return invalid
+			}
+			if ui.Space.Role == "owner" {
+				cursor := ""
+				for {
+					rows, next, e := a.list(ctx, sp, "U-", cursor)
+					if e != nil {
+						return e
+					}
+					ui.Members = append(ui.Members, rows...)
+					if next == "" {
+						break
+					}
+					cursor = next
+				}
 			}
 			ui.Rows, ui.Next, err = a.list(ctx, sp, "A-", q.Get("after"))
 		} else {
@@ -177,6 +223,17 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 			}
 			if file := q.Get("file"); file != "" {
 				return a.file(w, r, ui, file)
+			}
+			if ui.Edit && ui.Album.State == "hot" {
+				choices, _, e := a.list(ctx, sp, "A-", "")
+				if e != nil {
+					return e
+				}
+				for _, choice := range choices {
+					if choice.SK != al && choice.State == "hot" {
+						ui.Targets = append(ui.Targets, choice)
+					}
+				}
 			}
 			ui.Rows, ui.Next, err = a.list(ctx, al, "M-", q.Get("after"))
 			ui.Busy = ui.Album.Work != ""
@@ -233,6 +290,14 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		return denied
 	}
 	switch action {
+	case "rename":
+		if al.State != "hot" || name == "" {
+			return invalid
+		}
+		al.Name = name
+		if err := a.save(ctx, ui.Space, al); err != nil {
+			return err
+		}
 	case "archive", "restore":
 		if !ui.Manage {
 			return denied
@@ -245,7 +310,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 			return invalid
 		}
 		al.schedule(0)
-		if err := a.save(ctx, al); err != nil {
+		if err := a.save(ctx, ui.Space, al); err != nil {
 			return err
 		}
 		a.notify(ctx, al)
@@ -273,7 +338,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		if err != nil {
 			return err
 		}
-		if err = a.save(ctx, al, m); err != nil {
+		if err = a.save(ctx, ui.Space, al, m); err != nil {
 			return err
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -299,6 +364,28 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 			a.notify(ctx, m)
 			w.WriteHeader(202)
 			return nil
+		case "move":
+			target := r.PostFormValue("target")
+			if !strings.HasPrefix(target, "A-") || target == al.SK || al.State != "hot" || m.State != "ready" {
+				return invalid
+			}
+			dest, err := a.get(ctx, al.Space, target)
+			if err != nil {
+				return err
+			}
+			if dest.State != "hot" {
+				return denied
+			}
+			moved := m
+			moved.PK = target
+			moved.Album = target
+			moved.Rev = 0
+			m.remove = true
+			if err = a.save(ctx, ui.Space, al, dest, m, moved); err != nil {
+				return err
+			}
+			http.Redirect(w, r, ui.Path, 303)
+			return nil
 		case "trash":
 			if al.State != "hot" || m.State != "ready" {
 				return denied
@@ -321,7 +408,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		default:
 			return invalid
 		}
-		if err = a.save(ctx, al, m); err != nil {
+		if err = a.save(ctx, ui.Space, al, m); err != nil {
 			return err
 		}
 		if action == "purge" {
