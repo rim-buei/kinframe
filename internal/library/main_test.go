@@ -3,6 +3,7 @@ package library
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -210,4 +211,25 @@ func TestCloudWorkflow(t *testing.T) {
 	if gone.State != "deleted" {
 		t.Fatal(gone)
 	}
+	// Simulate repeated hard timeouts and a final failed side effect.
+	for _, attempts := range []int{maxAttempts, maxAttempts - 1} {
+		stuck := mediaItem{task: task{metadata: metadata{PK: al, SK: "M-" + id()}, Space: u.Query().Get("space"), State: statePurging, Attempts: attempts}, Accounted: true, Size: 10}
+		stuck.schedule(0)
+		check(a.save(ctx, stuck))
+		calls := 0
+		step := func(_ context.Context, row *mediaItem) error {
+			calls++
+			row.Accounted = false
+			return context.DeadlineExceeded
+		}
+		for range 2 {
+			check(runTask(ctx, &a, al, stuck.SK, false, step))
+		}
+		failed, err := get[mediaItem](ctx, &a, al, stuck.SK)
+		check(err)
+		if calls != maxAttempts-attempts || failed.State != statePurgeFailed || failed.Work != "" || !failed.Accounted {
+			t.Fatalf("failed lease: %+v calls=%d", failed, calls)
+		}
+	}
+
 }

@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -68,6 +69,19 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 	return nil
 }
 
+const maxAttempts = 5
+
+func failureState(state string) string {
+	switch state {
+	case stateDeleting:
+		return stateDeleteFailed
+	case statePurging:
+		return statePurgeFailed
+	default:
+		return stateFailed
+	}
+}
+
 // Claim a revision before performing side effects. Roll back in-memory changes
 // on failure so the next attempt starts at the last committed checkpoint.
 func runTask[T item, P interface {
@@ -96,6 +110,16 @@ func runTask[T item, P interface {
 	if r.State == stateTrash {
 		r.State = statePurging
 	}
+	// A hard Lambda timeout leaves the claim in place. Count abandoned
+	// leases too, even if the previous invocation never reached commit.
+	if r.Attempts >= maxAttempts {
+		P(&row).finish(failureState(r.State))
+		if err := a.save(ctx, row); err != nil {
+			return err
+		}
+		log.Printf("task_exhausted state=%s reason=expired_lease", r.State)
+		return nil
+	}
 	r.Due = now() + 360
 	r.Attempts++
 	if err = a.save(ctx, row); err != nil {
@@ -103,17 +127,20 @@ func runTask[T item, P interface {
 	}
 	r.Rev++
 	original := row
-	if err = step(ctx, &row); err != nil {
-		log.Printf("work %s %s failed: %v", pk, sk, err)
+	// Reserve time for the final transaction after a slow AWS request.
+	timeout := 270 * time.Second
+	if deadline, ok := ctx.Deadline(); ok {
+		timeout = min(timeout, time.Until(deadline)-15*time.Second)
+	}
+	stepCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	exhausted := false
+	if err = step(stepCtx, &row); err != nil {
+		log.Printf("task_error state=%s attempt=%d type=%T", r.State, r.Attempts, err)
 		row = original
-		if r.Attempts >= 5 {
-			if r.State == stateDeleting {
-				P(&row).finish(stateDeleteFailed)
-			} else if r.State == statePurging {
-				P(&row).finish(statePurgeFailed)
-			} else {
-				P(&row).finish(stateFailed)
-			}
+		if r.Attempts >= maxAttempts {
+			P(&row).finish(failureState(r.State))
+			exhausted = true
 		} else {
 			r.schedule(120)
 		}
@@ -123,6 +150,9 @@ func runTask[T item, P interface {
 	before, after := usageOf(original), usageOf(row)
 	if err = a.commit(ctx, r.Space, after.Size-before.Size, after.PreviewBytes-before.PreviewBytes, row); err != nil {
 		return err
+	}
+	if exhausted {
+		log.Printf("task_exhausted state=%s reason=step_error", r.State)
 	}
 	if r.Work != "" && r.Due <= now() {
 		return a.send(ctx, row)
