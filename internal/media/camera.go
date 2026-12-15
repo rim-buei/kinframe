@@ -37,8 +37,6 @@ func readCamera(raw []byte) Camera {
 	return c
 }
 
-func (m MediaItem) CameraDetails() string { return m.Camera.String() }
-
 func (c Camera) String() string {
 	var parts []string
 	for _, v := range []string{strings.TrimSpace(c.Make + " " + c.Model), c.Lens} {

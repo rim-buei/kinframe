@@ -18,7 +18,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
 	"github.com/rim-buei/kinframe/internal/auth"
-	"github.com/rim-buei/kinframe/internal/config"
+
 	"github.com/rim-buei/kinframe/internal/storage"
 )
 
@@ -68,10 +68,16 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	a := &app{db: dynamodb.NewFromConfig(c), queue: sqs.NewFromConfig(c), signer: s3.NewPresignClient(s3.NewFromConfig(c)), table: os.Getenv("TABLE_NAME"), queueURL: os.Getenv("QUEUE_URL"), bucket: os.Getenv("BUCKET_NAME"), origin: os.Getenv("PUBLIC_BASE_URL"), admin: os.Getenv("ADMIN_EMAIL")}
-	a.objects, err = storage.NewS3Store(ctx, config.Config{S3Bucket: a.bucket, S3Region: c.Region})
-	if err != nil {
-		log.Fatal(err)
+	client := s3.NewFromConfig(c)
+	bucket := os.Getenv("BUCKET_NAME")
+	if bucket == "" || os.Getenv("TABLE_NAME") == "" || os.Getenv("QUEUE_URL") == "" {
+		log.Fatal("missing AWS resource configuration")
+	}
+	a := &app{
+		db: dynamodb.NewFromConfig(c), queue: sqs.NewFromConfig(c),
+		signer: s3.NewPresignClient(client), objects: storage.NewS3Store(client, bucket),
+		bucket: bucket, table: os.Getenv("TABLE_NAME"), queueURL: os.Getenv("QUEUE_URL"),
+		origin: os.Getenv("PUBLIC_BASE_URL"), admin: os.Getenv("ADMIN_EMAIL"),
 	}
 	if os.Getenv("MODE") == "worker" {
 		lambda.Start(a.handleWork)
@@ -88,7 +94,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	a.oidc, err = auth.NewOIDC(ctx, config.Config{PublicBaseURL: a.origin, GoogleClientID: settings.ClientID, GoogleClientSecret: settings.ClientSecret})
+	a.oidc, err = auth.NewOIDC(ctx, a.origin, settings.ClientID, settings.ClientSecret)
 	if err != nil {
 		log.Fatal(err)
 	}

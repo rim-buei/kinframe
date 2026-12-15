@@ -180,22 +180,3 @@ func captureMetadata(raw []byte, zone *time.Location) (*string, *string, bool) {
 	order := instant.UTC().Format(time.DateTime)
 	return &stamp, &order, known
 }
-
-func (m MediaItem) CaptureISO() string {
-	if m.CapturedAt == nil {
-		return ""
-	}
-	if m.CaptureOffsetKnown {
-		return m.CapturedAt.Format(time.RFC3339)
-	}
-	return m.CapturedAt.Format("2006-01-02T15:04:05")
-}
-func (m MediaItem) CaptureLabel() string {
-	if m.CapturedAt == nil {
-		return ""
-	}
-	if m.CaptureOffsetKnown {
-		return m.CapturedAt.Format("Jan 2, 2006 15:04:05 -07:00")
-	}
-	return m.CapturedAt.Format("Jan 2, 2006 15:04:05") + " (offset unknown)"
-}

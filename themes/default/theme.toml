@@ -1,5 +1,0 @@
-id = "default"
-name = "Default"
-version = "0.3.0"
-engine = "liquid"
-type = "css-only"

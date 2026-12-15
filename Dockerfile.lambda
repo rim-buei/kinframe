@@ -5,7 +5,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/cloud ./cmd/cloud
 COPY internal ./internal
-RUN CGO_ENABLED=0 go build -tags lambda.norpc,kinframe_cloud -trimpath -ldflags="-s -w" -o /bootstrap ./cmd/cloud
+RUN CGO_ENABLED=0 go build -tags lambda.norpc -trimpath -ldflags="-s -w" -o /bootstrap ./cmd/cloud
 
 FROM alpine:3.25
 RUN apk add --no-cache ca-certificates ffmpeg imagemagick imagemagick-heic libheif-libde265

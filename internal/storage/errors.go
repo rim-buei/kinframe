@@ -2,7 +2,7 @@ package storage
 
 import "errors"
 
-// ErrObjectArchived means the original is in Glacier (or FS-simulated archive)
+// ErrObjectArchived means the original is in Glacier
 // and is not readable until restore completes.
 var ErrObjectArchived = errors.New("object is archived")
 

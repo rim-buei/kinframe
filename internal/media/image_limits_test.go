@@ -8,8 +8,6 @@ import (
 	"image"
 	"image/png"
 	"testing"
-
-	"github.com/rim-buei/kinframe/internal/testutil"
 )
 
 // GIF logical screen descriptors are sufficient to check the dimensions.
@@ -32,20 +30,10 @@ func TestImageLimits(t *testing.T) {
 			t.Errorf("%dx%d: %v", tc.w, tc.h, err)
 		}
 	}
-	st, sp, user := setupMedia(t)
-	al, err := st.CreateAlbum(t.Context(), sp, "Trip", "", user)
-	if err != nil {
+	if _, _, _, _, err := BuildImageDerivatives(gifHeader(8000, 6501)); err != largeImage {
 		t.Fatal(err)
-	}
-	_, err = st.UploadMedia(t.Context(), UploadOptions{AlbumID: al.ID, UploadedByAccountID: user, ContentType: "image/gif", Body: bytes.NewReader(gifHeader(8000, 6501))})
-	if err != largeImage {
-		t.Fatal(err)
-	}
-	if items, err := st.ListMedia(t.Context(), al.ID); err != nil || len(items) != 0 {
-		t.Fatal(items, err)
 	}
 }
-
 func TestWebPFrameMatchesCanvas(t *testing.T) {
 	// An extended WebP canvas and a lossless frame header.
 	raw := []byte("RIFF\x24\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00" + string(make([]byte, 10)) + "VP8L\x05\x00\x00\x00\x2f\x00\x00\x00\x00\x00")
@@ -67,11 +55,9 @@ func TestPanoramaAndCancelledDecode(t *testing.T) {
 	if err != nil || preview.Width != 10 || preview.Height != 1280 || thumb.Height != 320 {
 		t.Fatal(err, preview.Width, preview.Height, thumb.Height)
 	}
-	st, _, _ := setupMedia(t)
-	st.decodeSlot <- struct{}{}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, _, _, err := st.photoDerivatives(ctx, testutil.JPEG(t)); !errors.Is(err, context.Canceled) {
+	if _, _, _, _, err := ProcessFile(ctx, nil, 0, KindPhoto, ""); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }

@@ -14,13 +14,7 @@ const videoFormats = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpeg,mpegts,flv,
 
 // FFmpeg needs a seekable input for MP4 files with metadata at the end.
 // Give it only a private file descriptor, never a user-supplied path or URL.
-func (s *Store) videoFileDerivatives(ctx context.Context, input *os.File) (Derivative, Derivative, error) {
-	select {
-	case s.decodeSlot <- struct{}{}:
-		defer func() { <-s.decodeSlot }()
-	case <-ctx.Done():
-		return Derivative{}, Derivative{}, ctx.Err()
-	}
+func videoFileDerivatives(ctx context.Context, input *os.File) (Derivative, Derivative, error) {
 	if _, err := input.Seek(0, 0); err != nil {
 		return Derivative{}, Derivative{}, err
 	}

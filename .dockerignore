@@ -1,25 +1,11 @@
-.git
-.env
-data
-*.db
-*.db-*
-*.heartbeat
-bin
-dist
-kinframe
-README.md
+# Only send Lambda build inputs to Docker.
+**
+!Dockerfile.lambda
+!go.mod
+!go.sum
+!cmd/
+!cmd/cloud/
+!cmd/cloud/**
+!internal/
+!internal/**
 **/*_test.go
-
-.env.*
-.envrc
-.aws
-.codex
-.agents
-
-# Local recovery snapshots
-/backups/
-kinframe.tar
-kinframe.sha256
-
-.aws-sam
-samconfig.toml

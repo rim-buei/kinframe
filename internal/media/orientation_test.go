@@ -6,7 +6,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
-	"io"
+
 	"testing"
 )
 
@@ -72,30 +72,9 @@ func TestOrientation(t *testing.T) {
 		}
 	}
 }
-
 func TestOrientationPreservesOriginal(t *testing.T) {
-	ctx := t.Context()
-	st, sp, user := setupMedia(t)
-	al, err := st.CreateAlbum(ctx, sp, "Trip", "", user)
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw := taggedJPEG(t, binary.LittleEndian, 6)
-	item := uploadPhoto(t, st, al.ID, user, raw)
-	if *item.Width != 96 || *item.Height != 64 {
-		t.Fatal("original size changed")
-	}
-	r, _, err := st.OpenObject(ctx, item, "original")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer r.Close()
-	got, err := io.ReadAll(r)
-	if err != nil || !bytes.Equal(got, raw) {
-		t.Fatal("original changed", err)
-	}
-	var n int
-	if err = st.db.QueryRow("SELECT count(*) FROM media_derivatives WHERE media_id=? AND width=64 AND height=96", item.ID).Scan(&n); err != nil || n != 2 {
-		t.Fatal(n, err)
+	_, pr, _ := processFixture(t, taggedJPEG(t, binary.LittleEndian, 6), KindPhoto, "image/jpeg")
+	if pr.Width != 64 || pr.Height != 96 {
+		t.Fatal(pr.Width, pr.Height)
 	}
 }

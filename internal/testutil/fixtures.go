@@ -3,39 +3,11 @@ package testutil
 
 import (
 	"bytes"
-	"database/sql"
 	"image"
 	"image/color"
 	"image/jpeg"
-	"path/filepath"
 	"testing"
-
-	"github.com/rim-buei/kinframe/internal/db"
 )
-
-func Database(t testing.TB, dir string) *sql.DB {
-	t.Helper()
-	database, err := db.Open(filepath.Join(dir, "t.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { database.Close() })
-
-	return database
-}
-
-func Family(t testing.TB, dir string) *sql.DB {
-	t.Helper()
-	database := Database(t, dir)
-	_, err := database.Exec(`
-INSERT INTO accounts (id,provider,provider_subject,email,display_name) VALUES ('a1','google','s1','a@example.com','A');
-INSERT INTO spaces (id,name,created_by_account_id) VALUES ('sp1','S','a1');
-INSERT INTO memberships (id,space_id,account_id,role) VALUES ('m1','sp1','a1','owner');`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return database
-}
 
 func JPEG(t testing.TB) []byte {
 	t.Helper()

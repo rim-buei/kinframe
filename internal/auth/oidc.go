@@ -1,4 +1,4 @@
-// Package auth implements OIDC (Google) and encrypted cookie sessions.
+// Package auth implements OIDC (Google) and sealed login state.
 package auth
 
 import (
@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
-	"github.com/rim-buei/kinframe/internal/config"
 	"golang.org/x/oauth2"
 )
 
@@ -22,7 +21,6 @@ type Provider string
 
 const (
 	ProviderGoogle Provider = "google"
-	ProviderDev    Provider = "dev" // local fake IdP only
 )
 
 // Identity is the verified subject from an ID token / userinfo response.
@@ -49,8 +47,8 @@ type RealOIDC struct {
 	http     *http.Client
 }
 
-func NewOIDC(ctx context.Context, cfg config.Config) (*RealOIDC, error) {
-	if cfg.GoogleClientID == "" || cfg.GoogleClientSecret == "" {
+func NewOIDC(ctx context.Context, baseURL, clientID, clientSecret string) (*RealOIDC, error) {
+	if clientID == "" || clientSecret == "" {
 		return &RealOIDC{}, nil
 	}
 	provider, err := oidc.NewProvider(ctx, "https://accounts.google.com")
@@ -59,13 +57,13 @@ func NewOIDC(ctx context.Context, cfg config.Config) (*RealOIDC, error) {
 	}
 	return &RealOIDC{
 		oauth: &oauth2.Config{
-			ClientID:     cfg.GoogleClientID,
-			ClientSecret: cfg.GoogleClientSecret,
-			RedirectURL:  cfg.PublicBaseURL + "/auth/callback/google",
+			ClientID:     clientID,
+			ClientSecret: clientSecret,
+			RedirectURL:  baseURL + "/auth/callback/google",
 			Endpoint:     provider.Endpoint(),
 			Scopes:       []string{oidc.ScopeOpenID, "email", "profile"},
 		},
-		verifier: provider.Verifier(&oidc.Config{ClientID: cfg.GoogleClientID}),
+		verifier: provider.Verifier(&oidc.Config{ClientID: clientID}),
 		http:     &http.Client{Timeout: 15 * time.Second},
 	}, nil
 }
@@ -124,16 +122,4 @@ func (c *RealOIDC) Exchange(ctx context.Context, state OIDCState, code string) (
 		DisplayName:     claims.Name,
 		AvatarURL:       claims.Picture,
 	}, nil
-}
-
-// ParseProvider maps a path segment to a Provider.
-func ParseProvider(s string) (Provider, error) {
-	switch Provider(strings.ToLower(s)) {
-	case ProviderGoogle:
-		return ProviderGoogle, nil
-	case ProviderDev:
-		return ProviderDev, nil
-	default:
-		return "", fmt.Errorf("unknown provider %q", s)
-	}
 }

@@ -40,7 +40,7 @@ func TestOIDCStateRejectsWrongProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := OpenState(sealer, sealed, ProviderDev); err == nil {
+	if _, err := OpenState(sealer, sealed, Provider("other")); err == nil {
 		t.Fatal("expected provider mismatch error")
 	}
 }
@@ -52,14 +52,14 @@ func TestOIDCStateRejectsExpired(t *testing.T) {
 	}
 	st := OIDCState{
 		Nonce:    "n",
-		Provider: ProviderDev,
+		Provider: Provider("other"),
 		IssuedAt: time.Now().Add(-time.Hour).Unix(),
 	}
 	sealed, err := SealState(sealer, st)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := OpenState(sealer, sealed, ProviderDev); err == nil {
+	if _, err := OpenState(sealer, sealed, Provider("other")); err == nil {
 		t.Fatal("expected expired state error")
 	}
 }

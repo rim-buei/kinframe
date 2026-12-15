@@ -26,13 +26,7 @@ func heifType(raw []byte) string {
 	return ""
 }
 
-func (s *Store) decodeHEIF(ctx context.Context, raw []byte) ([]byte, error) {
-	select {
-	case s.decodeSlot <- struct{}{}:
-		defer func() { <-s.decodeSlot }()
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
+func decodeHEIF(ctx context.Context, raw []byte) ([]byte, error) {
 	timeout, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(timeout, "magick", "-limit", "thread", "1", "-limit", "width", "16384", "-limit", "height", "16384",

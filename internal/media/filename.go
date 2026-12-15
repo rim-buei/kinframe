@@ -24,6 +24,8 @@ func safeFilename(raw string) string {
 	return strings.Trim(raw, " .")
 }
 
+type MediaItem struct{ ID, OriginalFilename, ContentType string }
+
 // DownloadName keeps the original name when its extension matches the media.
 func (m MediaItem) DownloadName() string {
 	name := safeFilename(m.OriginalFilename)

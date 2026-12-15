@@ -16,11 +16,10 @@ const stateTTL = 10 * time.Minute
 
 // OIDCState is the CSRF payload sealed into a short-lived cookie during login start.
 type OIDCState struct {
-	Nonce      string   `json:"n"`
-	Provider   Provider `json:"p"`
-	IssuedAt   int64    `json:"iat"`
-	ReturnTo   string   `json:"rt,omitempty"`
-	DevPersona string   `json:"dp,omitempty"` // DEV_FAKE_OIDC only: "dev" | "guest"
+	Nonce    string   `json:"n"`
+	Provider Provider `json:"p"`
+	IssuedAt int64    `json:"iat"`
+	ReturnTo string   `json:"rt,omitempty"`
 }
 
 // NewOIDCState creates a fresh state for provider.
@@ -64,12 +63,6 @@ func OpenState(sealer *Sealer, sealed string, want Provider) (OIDCState, error) 
 		return OIDCState{}, ErrInvalidState
 	}
 	return st, nil
-}
-
-// StateParam is the opaque value sent to the IdP as the OAuth "state" query param.
-// It is the same sealed blob stored in the cookie so start/callback can be matched.
-func StateParam(sealedCookieValue string) string {
-	return sealedCookieValue
 }
 
 func randomToken(n int) (string, error) {

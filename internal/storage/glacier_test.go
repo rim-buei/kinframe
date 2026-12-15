@@ -9,30 +9,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rim-buei/kinframe/internal/config"
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 )
-
-func TestFilesystemDefaultWithBucket(t *testing.T) {
-	store, _, err := NewFromConfig(config.Config{StoragePath: t.TempDir(), S3Bucket: "family", S3AccessKeyID: "unused"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := store.(*FSStore); !ok {
-		t.Fatalf("unexpected default %T", store)
-	}
-}
 
 func testBucket(t *testing.T, h http.HandlerFunc) *S3Store {
 	t.Helper()
 	server := httptest.NewServer(h)
 	t.Cleanup(server.Close)
-	store, err := NewS3Store(t.Context(), config.Config{S3Region: "us-east-1", S3Endpoint: server.URL, S3Bucket: "family", S3AccessKeyID: "test", S3SecretAccessKey: "test-secret", S3SessionToken: "test-token"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return store
+	c := aws.Config{Region: "us-east-1", BaseEndpoint: &server.URL, Credentials: credentials.NewStaticCredentialsProvider("test", "test-secret", "test-token")}
+	return NewS3Store(s3.NewFromConfig(c, func(o *s3.Options) { o.UsePathStyle = true }), "family")
 }
-
 func TestReconcileOriginal(t *testing.T) {
 	for _, tc := range []struct {
 		class, restore, target, method, want string
@@ -97,15 +85,6 @@ func TestReconcileOriginal(t *testing.T) {
 		})
 	}
 }
-func TestRejectInvalidS3Config(t *testing.T) {
-	for _, cfg := range []config.Config{{S3AccessKeyID: "id"}, {S3SessionToken: "token"}, {S3Endpoint: "http://example.org"}, {GlacierStorageClass: "STANDARD"}, {MaxUploadBytes: 6 << 30}} {
-		cfg.S3Bucket = "family"
-		if _, err := NewS3Store(t.Context(), cfg); err == nil {
-			t.Fatal("accepted invalid settings")
-		}
-	}
-}
-
 func TestS3ObjectLifecycleAndSeek(t *testing.T) {
 	const payload = "family-video"
 	store := testBucket(t, func(w http.ResponseWriter, r *http.Request) {
@@ -155,19 +134,5 @@ func TestS3ObjectLifecycleAndSeek(t *testing.T) {
 	}
 	if err := store.Delete(ctx, "movie"); err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestBucketProbe(t *testing.T) {
-	for _, code := range []int{200, 403} {
-		store := testBucket(t, func(w http.ResponseWriter, r *http.Request) {
-			if r.Method != "HEAD" || strings.TrimSuffix(r.URL.Path, "/") != "/family" {
-				t.Error(r.Method, r.URL.Path)
-			}
-			w.WriteHeader(code)
-		})
-		if err := store.CheckBucket(t.Context()); (err == nil) != (code == 200) {
-			t.Fatal(code, err)
-		}
 	}
 }

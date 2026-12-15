@@ -7,9 +7,7 @@ import (
 	_ "image/gif"
 	"image/jpeg"
 	_ "image/png"
-	"strings"
 
-	"github.com/rim-buei/kinframe/internal/validation"
 	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 )
@@ -88,25 +86,6 @@ func fit(w, h, maxEdge int) (int, int) {
 		return maxEdge, max(1, h*maxEdge/w)
 	}
 	return max(1, w*maxEdge/h), maxEdge
-}
-
-func classifyContentType(ct, filename string) (Kind, error) {
-	ct = strings.ToLower(strings.TrimSpace(strings.Split(ct, ";")[0]))
-	name := strings.ToLower(filename)
-	switch {
-	case ct == "image/heic", ct == "image/heif", strings.HasSuffix(name, ".heic"), strings.HasSuffix(name, ".heif"),
-		strings.HasPrefix(ct, "image/jpeg"), strings.HasPrefix(ct, "image/png"),
-		strings.HasPrefix(ct, "image/gif"), strings.HasPrefix(ct, "image/webp"),
-		strings.HasSuffix(name, ".jpg"), strings.HasSuffix(name, ".jpeg"),
-		strings.HasSuffix(name, ".png"), strings.HasSuffix(name, ".gif"), strings.HasSuffix(name, ".webp"):
-		return KindPhoto, nil
-	case strings.HasPrefix(ct, "video/"),
-		strings.HasSuffix(name, ".mp4"), strings.HasSuffix(name, ".mov"),
-		strings.HasSuffix(name, ".webm"), strings.HasSuffix(name, ".m4v"):
-		return KindVideo, nil
-	default:
-		return "", validation.Error("unsupported content type")
-	}
 }
 
 // orient works on the bounded preview, so a rotation never duplicates the

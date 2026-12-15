@@ -2,7 +2,7 @@ package media
 
 import (
 	"context"
-	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -10,40 +10,26 @@ import (
 	"time"
 )
 
-// Serialize memory-intensive image work without holding the slot during
-// network reads, object writes or database transactions.
-func (s *Store) photoDerivatives(ctx context.Context, raw []byte) (int, int, Derivative, Derivative, error) {
-	select {
-	case s.decodeSlot <- struct{}{}:
-		defer func() { <-s.decodeSlot }()
-	case <-ctx.Done():
-		return 0, 0, Derivative{}, Derivative{}, ctx.Err()
-	}
-	return BuildImageDerivatives(raw)
-}
+type Kind string
 
-type uploadMetadata struct {
-	contentType        string
-	width, height      *int
-	capturedAt, sortAt *string
-	known              bool
-	details            string
-	thumb, preview     Derivative
-}
+const (
+	KindPhoto Kind = "photo"
+	KindVideo Kind = "video"
+)
 
-func (s *Store) inspectUpload(ctx context.Context, kind Kind, input *os.File, size int64, contentType string) (uploadMetadata, error) {
-	var capturedAt, sortAt *string
-	var known bool
-	var camera Camera
-	var width, height *int
+// ProcessFile runs one bounded import per worker invocation.
+func ProcessFile(ctx context.Context, input *os.File, size int64, kind Kind, contentType string) (Derivative, Derivative, string, string, error) {
 	var thumb, preview Derivative
-
+	var captured string
+	if ctx.Err() != nil {
+		return thumb, preview, "", "", ctx.Err()
+	}
 	switch kind {
 	case KindPhoto:
 		// The image and EXIF readers use slices. Keep the original file-backed.
 		raw, err := syscall.Mmap(int(input.Fd()), 0, int(size), syscall.PROT_READ, syscall.MAP_PRIVATE)
 		if err != nil {
-			return uploadMetadata{}, err
+			return thumb, preview, "", "", err
 		}
 		defer syscall.Munmap(raw)
 		photo := raw
@@ -54,18 +40,18 @@ func (s *Store) inspectUpload(ctx context.Context, kind Kind, input *os.File, si
 		}
 		if typ := heifType(raw); typ != "" {
 			contentType = typ
-			photo, err = s.decodeHEIF(ctx, raw)
+			photo, err = decodeHEIF(ctx, raw)
 			if err != nil {
-				return uploadMetadata{}, err
+				return thumb, preview, "", "", err
 			}
 		}
-		ow, oh, th, pr, err := s.photoDerivatives(ctx, photo)
+		_, _, th, pr, err := BuildImageDerivatives(photo)
 		if err != nil {
-			return uploadMetadata{}, err
+			return thumb, preview, "", "", err
 		}
-		capturedAt, sortAt, known = captureMetadata(photo, s.Location)
-		camera = readCamera(photo)
-		width, height = &ow, &oh
+		if date, _, _ := captureMetadata(photo, time.UTC); date != nil {
+			captured = *date
+		}
 		thumb, preview = th, pr
 	case KindVideo:
 		contentType = strings.ToLower(strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0]))
@@ -74,28 +60,13 @@ func (s *Store) inspectUpload(ctx context.Context, kind Kind, input *os.File, si
 		default:
 			contentType = "application/octet-stream"
 		}
-		th, pr, err := s.videoFileDerivatives(ctx, input)
+		th, pr, err := videoFileDerivatives(ctx, input)
 		if err != nil {
-			return uploadMetadata{}, err
+			return thumb, preview, "", "", err
 		}
 		thumb, preview = th, pr
+	default:
+		return thumb, preview, "", "", fmt.Errorf("invalid media kind %q", kind)
 	}
-
-	details, err := json.Marshal(camera)
-	if err != nil {
-		return uploadMetadata{}, err
-	}
-	return uploadMetadata{contentType: contentType, width: width, height: height, capturedAt: capturedAt, sortAt: sortAt, known: known, details: string(details), thumb: thumb, preview: preview}, nil
-}
-
-// ProcessFile uses the same bounded decoders for event-driven imports.
-func ProcessFile(ctx context.Context, input *os.File, size int64, kind Kind, mime string) (Derivative, Derivative, string, string, error) {
-	s := NewStore(nil, nil, 0)
-	s.Location = time.UTC
-	m, err := s.inspectUpload(ctx, kind, input, size, mime)
-	captured := ""
-	if m.capturedAt != nil {
-		captured = *m.capturedAt
-	}
-	return m.thumb, m.preview, m.contentType, captured, err
+	return thumb, preview, contentType, captured, nil
 }

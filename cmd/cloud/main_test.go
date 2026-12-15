@@ -21,7 +21,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
-	"github.com/rim-buei/kinframe/internal/config"
+
 	"github.com/rim-buei/kinframe/internal/storage"
 	"github.com/rim-buei/kinframe/internal/testutil"
 )
@@ -39,9 +39,9 @@ func TestCloudWorkflow(t *testing.T) {
 	}
 	ctx := t.Context()
 	cfg := aws.Config{Region: "us-east-1", BaseEndpoint: &endpoint, Credentials: credentials.NewStaticCredentialsProvider("test", "test", "")}
-	obj, err := storage.NewS3Store(ctx, config.Config{S3Region: cfg.Region, S3Endpoint: endpoint, S3Bucket: "family", S3AccessKeyID: "test", S3SecretAccessKey: "test"})
-	check(err)
-	a := app{db: dynamodb.NewFromConfig(cfg), objects: obj, signer: s3.NewPresignClient(s3.NewFromConfig(cfg, func(o *s3.Options) { o.UsePathStyle = true })), queue: sqs.NewFromConfig(cfg), queueURL: os.Getenv("MOTO_QUEUE"), table: "library", bucket: "family", origin: "https://family.example"}
+	client := s3.NewFromConfig(cfg, func(o *s3.Options) { o.UsePathStyle = true })
+	obj := storage.NewS3Store(client, "family")
+	a := app{db: dynamodb.NewFromConfig(cfg), objects: obj, signer: s3.NewPresignClient(client), queue: sqs.NewFromConfig(cfg), queueURL: os.Getenv("MOTO_QUEUE"), table: "library", bucket: "family", origin: "https://family.example"}
 	owner := ownerLogin(t, &a)
 	check(a.save(ctx, record{PK: "session", SK: digest("guest"), User: "U-guest"}))
 	request := func(path, body, who string, status int) *httptest.ResponseRecorder {
