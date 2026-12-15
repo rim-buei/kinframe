@@ -132,7 +132,7 @@ func (s *Store) ListAlbums(ctx context.Context, spaceID string) ([]Album, error)
 	rows, err := s.db.QueryContext(ctx, `
 SELECT id, space_id, title, description, archive_state, archive_job_id, max_upload_bytes, max_items,
        created_by_account_id, created_at, updated_at
-FROM albums WHERE space_id = ? AND deleted_at IS NULL ORDER BY created_at DESC
+FROM albums WHERE space_id = ? AND deleted_at IS NULL ORDER BY created_at DESC,sequence DESC
 `, spaceID)
 	if err != nil {
 		return nil, err
@@ -220,7 +220,7 @@ WHERE id=? AND archive_state='hot' AND deleted_at IS NULL AND `+activeAlbumSpace
 
 // Normalize offsets for ordering while retaining the local date for display.
 const mediaDate = "COALESCE(datetime(m.captured_at), m.created_at)"
-const newestMedia = mediaDate + " DESC, m.created_at DESC, m.rowid DESC"
+const newestMedia = mediaDate + " DESC, m.created_at DESC, m.sequence DESC"
 
 // ListMedia returns visible media by capture time, newest first.
 func (s *Store) ListMedia(ctx context.Context, albumID string) ([]MediaItem, error) {
@@ -248,15 +248,15 @@ func listMedia(ctx context.Context, q mediaQuerier, albumID, mode string, limit,
 	order := newestMedia
 	switch mode {
 	case "oldest":
-		order = mediaDate + " ASC, m.created_at ASC, m.rowid ASC"
+		order = mediaDate + " ASC, m.created_at ASC, m.sequence ASC"
 	case "uploaded":
-		order = "m.created_at DESC, m.rowid DESC"
+		order = "m.created_at DESC, m.sequence DESC"
 	}
 
 	// Page through the ordering index before fetching rows and derivatives.
 	rows, err := q.QueryContext(ctx, selectMedia+`
- WHERE m.rowid IN (
-   SELECT m.rowid FROM media m WHERE m.album_id=? AND m.deleted_at IS NULL
+ WHERE m.sequence IN (
+   SELECT m.sequence FROM media m WHERE m.album_id=? AND m.deleted_at IS NULL
    ORDER BY `+order+` LIMIT ? OFFSET ?
  ) ORDER BY `+order, albumID, limit, offset)
 	if err != nil {
@@ -338,10 +338,6 @@ func (s *Store) photoDerivatives(ctx context.Context, raw []byte) (int, int, Der
 		return 0, 0, Derivative{}, Derivative{}, ctx.Err()
 	}
 	return BuildImageDerivatives(raw)
-}
-
-func derivativeKeys(thumb, preview, suffix string) (string, string) {
-	return strings.TrimSuffix(thumb, ".jpg") + suffix, strings.TrimSuffix(preview, ".jpg") + suffix
 }
 
 func (s *Store) ReserveUpload(dir string, remaining, total int64) (func(), error) {
@@ -454,9 +450,9 @@ func (s *Store) finishUpload(ctx context.Context, opt UploadOptions, album Album
 		return MediaItem{}, ErrAlbumLimit
 	}
 	mediaID := uuid.NewString()
-	origKey := storage.OriginalKey(album.SpaceID, album.ID, mediaID)
-	thumbKey := storage.ThumbKey(album.SpaceID, album.ID, mediaID)
-	previewKey := storage.PreviewKey(album.SpaceID, album.ID, mediaID)
+	origKey := storage.OriginalKey(album.SpaceID, mediaID)
+	thumbKey := storage.ThumbKey(album.SpaceID, mediaID)
+	previewKey := storage.PreviewKey(album.SpaceID, mediaID)
 
 	var capturedAt *string
 	var details string
@@ -488,9 +484,6 @@ func (s *Store) finishUpload(ctx context.Context, opt UploadOptions, album Album
 		if err != nil {
 			return MediaItem{}, err
 		}
-		if photoOrientation(photo) != 1 {
-			thumbKey, previewKey = derivativeKeys(thumbKey, previewKey, ".upright.jpg")
-		}
 		capturedAt = captureTimestamp(photo)
 		details = cameraDetails(photo)
 		width, height = &ow, &oh
@@ -502,7 +495,6 @@ func (s *Store) finishUpload(ctx context.Context, opt UploadOptions, album Album
 		default:
 			opt.ContentType = "application/octet-stream"
 		}
-		thumbKey, previewKey = derivativeKeys(thumbKey, previewKey, ".frame.jpg")
 		th, pr, err := s.videoFileDerivatives(ctx, input)
 		if err != nil {
 			return MediaItem{}, err

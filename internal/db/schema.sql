@@ -35,18 +35,19 @@ CREATE TABLE invite_links (
     created_by_account_id TEXT NOT NULL REFERENCES accounts(id),
     expires_at TEXT,
     revoked_at TEXT,
-    max_uses INTEGER,
-    use_count INTEGER NOT NULL DEFAULT 0
+    max_uses INTEGER CHECK (max_uses > 0),
+    use_count INTEGER NOT NULL DEFAULT 0 CHECK (use_count >= 0 AND (max_uses IS NULL OR use_count <= max_uses))
 );
 
 CREATE TABLE albums (
-    id TEXT PRIMARY KEY NOT NULL,
+    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
     space_id TEXT NOT NULL REFERENCES spaces(id),
     title TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     archive_state TEXT NOT NULL DEFAULT 'hot'
         CHECK (archive_state IN ('hot', 'archiving', 'glacier', 'restoring')),
-    archive_job_id TEXT,
+    archive_job_id TEXT REFERENCES jobs(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED,
     max_upload_bytes INTEGER CHECK (max_upload_bytes > 0),
     max_items INTEGER CHECK (max_items > 0),
     created_by_account_id TEXT NOT NULL REFERENCES accounts(id),
@@ -57,15 +58,16 @@ CREATE TABLE albums (
 );
 
 CREATE TABLE media (
-    id TEXT PRIMARY KEY NOT NULL,
+    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
     album_id TEXT NOT NULL,
     space_id TEXT NOT NULL,
     kind TEXT NOT NULL CHECK (kind IN ('photo', 'video')),
     object_key TEXT NOT NULL UNIQUE,
     byte_size INTEGER NOT NULL CHECK (byte_size > 0),
     content_type TEXT NOT NULL,
-    width INTEGER,
-    height INTEGER,
+    width INTEGER CHECK (width > 0),
+    height INTEGER CHECK (height > 0),
     sha256_hex TEXT NOT NULL CHECK (length(sha256_hex) = 64 AND sha256_hex NOT GLOB '*[^0-9a-f]*'),
     uploaded_by_account_id TEXT NOT NULL REFERENCES accounts(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -75,7 +77,7 @@ CREATE TABLE media (
     upload_key TEXT,
     -- Keep the retry scope even after the source album is purged.
     upload_album_id TEXT CHECK ((upload_key IS NULL) = (upload_album_id IS NULL)),
-    deleted_with_album INTEGER NOT NULL DEFAULT 0 CHECK (deleted_with_album IN (0,1)),
+    deleted_with_album INTEGER NOT NULL DEFAULT 0 CHECK (deleted_with_album IN (0,1) AND (deleted_with_album=0 OR deleted_at IS NOT NULL)),
     camera_details TEXT NOT NULL DEFAULT '',
     FOREIGN KEY (album_id, space_id) REFERENCES albums(id, space_id)
 );
@@ -86,21 +88,21 @@ CREATE TABLE media_derivatives (
     kind TEXT NOT NULL CHECK (kind IN ('thumb', 'preview')),
     object_key TEXT NOT NULL UNIQUE,
     byte_size INTEGER NOT NULL CHECK (byte_size > 0),
-    width INTEGER NOT NULL,
-    height INTEGER NOT NULL,
+    width INTEGER NOT NULL CHECK (width > 0),
+    height INTEGER NOT NULL CHECK (height > 0),
     sha256_hex TEXT NOT NULL CHECK (length(sha256_hex) = 64 AND sha256_hex NOT GLOB '*[^0-9a-f]*'),
     UNIQUE (media_id, kind)
 );
 
 CREATE TABLE jobs (
-    id TEXT PRIMARY KEY NOT NULL,
+    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
     type TEXT NOT NULL CHECK (type IN ('album_archive', 'album_restore')),
     album_id TEXT NOT NULL,
     space_id TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'queued'
         CHECK (status IN ('queued', 'running', 'succeeded', 'failed')),
-    progress_pct INTEGER NOT NULL DEFAULT 0,
-    eta_seconds INTEGER,
+    progress_pct INTEGER NOT NULL DEFAULT 0 CHECK (progress_pct BETWEEN 0 AND 100),
     error TEXT,
     attempts INTEGER NOT NULL DEFAULT 0,
     run_after TEXT NOT NULL DEFAULT (datetime('now')),
@@ -127,13 +129,11 @@ CREATE INDEX albums_space ON albums(space_id);
 CREATE INDEX media_album ON media(album_id);
 CREATE INDEX jobs_status_run_after ON jobs(status, run_after);
 
--- SQLite appends rowid as the last ascending key. Reverse scans preserve
--- the gallery's descending tie-breaker without sorting the whole album.
-CREATE INDEX media_capture_order ON media(album_id, COALESCE(datetime(captured_at), created_at), created_at)
+CREATE INDEX media_capture_order ON media(album_id, COALESCE(datetime(captured_at), created_at), created_at, sequence)
     WHERE deleted_at IS NULL;
-CREATE INDEX media_upload_order ON media(album_id, created_at)
+CREATE INDEX media_upload_order ON media(album_id, created_at, sequence)
     WHERE deleted_at IS NULL;
-CREATE INDEX media_cover_order ON media(album_id, is_cover, COALESCE(datetime(captured_at), created_at), created_at)
+CREATE INDEX media_cover_order ON media(album_id, is_cover, COALESCE(datetime(captured_at), created_at), created_at, sequence)
     WHERE deleted_at IS NULL AND kind='photo';
 
 CREATE TABLE object_cleanup (
@@ -154,3 +154,29 @@ CREATE INDEX trash_media ON media(space_id, deleted_at DESC, id)
     WHERE deleted_at IS NOT NULL AND deleted_with_album=0;
 CREATE INDEX trash_albums ON albums(space_id, deleted_at DESC, id)
     WHERE deleted_at IS NOT NULL;
+
+CREATE UNIQUE INDEX memberships_owner ON memberships(space_id) WHERE role='owner';
+CREATE UNIQUE INDEX jobs_active_album ON jobs(album_id) WHERE status IN ('queued','running');
+CREATE INDEX sessions_expiry ON sessions(expires_at);
+
+CREATE TABLE storage_destination (
+    id INTEGER PRIMARY KEY CHECK (id=1),
+    backend TEXT NOT NULL CHECK (backend IN ('fs','s3')),
+    bucket TEXT NOT NULL,
+    endpoint TEXT NOT NULL,
+    CHECK ((backend='fs' AND bucket='' AND endpoint='') OR (backend='s3' AND bucket<>''))
+);
+
+CREATE TABLE original_storage (
+    object_key TEXT PRIMARY KEY NOT NULL REFERENCES media(object_key) ON DELETE CASCADE,
+    storage_class TEXT NOT NULL CHECK (storage_class IN ('STANDARD','GLACIER','GLACIER_IR','DEEP_ARCHIVE')),
+    completed_job_id TEXT REFERENCES jobs(id) ON DELETE SET NULL
+);
+
+-- Project both kinds of files without duplicating their size or digest.
+CREATE VIEW storage_objects AS
+SELECT m.id AS media_id, 'original' AS kind, m.object_key, m.byte_size, m.sha256_hex,
+       CASE WHEN d.backend='fs' AND a.archive_state IN ('glacier','restoring') AND m.deleted_at IS NULL THEN 'GLACIER' ELSE coalesce(o.storage_class,'STANDARD') END AS storage_class
+FROM media m JOIN albums a ON a.id=m.album_id CROSS JOIN storage_destination d LEFT JOIN original_storage o ON o.object_key=m.object_key
+UNION ALL
+SELECT media_id,kind,object_key,byte_size,sha256_hex,'STANDARD' FROM media_derivatives;

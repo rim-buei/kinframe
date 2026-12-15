@@ -33,8 +33,7 @@ func TestStorageByClass(t *testing.T) {
 	s := albumServer(t)
 	s.usesS3 = true
 	s.freeBytes = nil
-	if _, err := s.db.Exec(`CREATE TABLE s3_originals(object_key TEXT PRIMARY KEY, storage_class TEXT);
- INSERT INTO s3_originals VALUES('photo.jpg','DEEP_ARCHIVE');
+	if _, err := s.db.Exec(`INSERT INTO original_storage(object_key,storage_class) VALUES('photo.jpg','DEEP_ARCHIVE');
  INSERT INTO media_derivatives(id,media_id,kind,sha256_hex,object_key,byte_size,width,height)
  VALUES('t','p','thumb',lower(hex(zeroblob(32))),'t',5,1,1)`); err != nil {
 		t.Fatal(err)

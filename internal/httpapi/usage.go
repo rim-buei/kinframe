@@ -44,7 +44,7 @@ func (s *Server) handleStorage(w http.ResponseWriter, r *http.Request) {
 		classes = `sum(CASE WHEN s.storage_class='GLACIER' THEN m.byte_size ELSE 0 END),
  sum(CASE WHEN s.storage_class='GLACIER_IR' THEN m.byte_size ELSE 0 END),
  sum(CASE WHEN s.storage_class='DEEP_ARCHIVE' THEN m.byte_size ELSE 0 END)`
-		join = "LEFT JOIN s3_originals s ON s.object_key=m.object_key"
+		join = "LEFT JOIN original_storage s ON s.object_key=m.object_key"
 	}
 	rows, err := s.db.QueryContext(r.Context(), `
  SELECT a.title,a.deleted_at IS NOT NULL OR m.deleted_at IS NOT NULL AS trashed,

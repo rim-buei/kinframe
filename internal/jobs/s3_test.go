@@ -31,7 +31,7 @@ func TestS3AlbumLifecycle(t *testing.T) {
 		if r.Method == "HEAD" && strings.TrimSuffix(r.URL.Path, "/") == "/family" {
 			return
 		}
-		original := strings.Contains(key, "/originals/")
+		original := strings.HasSuffix(key, "/original")
 		switch r.Method {
 		case "PUT":
 			if r.Header.Get("X-Amz-Copy-Source") != "" {

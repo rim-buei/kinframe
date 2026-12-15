@@ -38,7 +38,6 @@ type Job struct {
 	SpaceID     string
 	Status      Status
 	ProgressPct int
-	ETASeconds  *int
 	Error       string
 	Attempts    int
 	RunAfter    time.Time
@@ -85,7 +84,7 @@ func (typ JobType) transition() (transition, error) {
 	}
 }
 
-const jobColumns = "id, type, album_id, space_id, status, progress_pct, eta_seconds, error, attempts, run_after, created_at, updated_at"
+const jobColumns = "id, type, album_id, space_id, status, progress_pct, error, attempts, run_after, created_at, updated_at"
 
 func (q *Queue) enqueue(ctx context.Context, album media.Album, typ JobType) (Job, error) {
 	tr, err := typ.transition()
@@ -144,7 +143,7 @@ UPDATE jobs SET status='running', attempts=attempts+1, updated_at=datetime('now'
 WHERE id=(SELECT id FROM jobs WHERE
  (status='queued' AND run_after<=datetime('now'))
  OR (status='running' AND updated_at<=datetime('now',?))
- ORDER BY created_at,rowid LIMIT 1)
+ ORDER BY created_at,sequence LIMIT 1)
 RETURNING `+jobColumns, fmt.Sprintf("-%d seconds", int(leaseTimeout.Seconds()))))
 }
 
@@ -210,9 +209,8 @@ type scannable interface {
 func scanJob(row scannable) (Job, error) {
 	var j Job
 	var typ, status string
-	var eta sql.NullInt64
 	var errMsg sql.NullString
-	err := row.Scan(&j.ID, &typ, &j.AlbumID, &j.SpaceID, &status, &j.ProgressPct, &eta, &errMsg, &j.Attempts, database.Time(&j.RunAfter), database.Time(&j.CreatedAt), database.Time(&j.UpdatedAt))
+	err := row.Scan(&j.ID, &typ, &j.AlbumID, &j.SpaceID, &status, &j.ProgressPct, &errMsg, &j.Attempts, database.Time(&j.RunAfter), database.Time(&j.CreatedAt), database.Time(&j.UpdatedAt))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Job{}, ErrNoJob
 	}
@@ -221,10 +219,6 @@ func scanJob(row scannable) (Job, error) {
 	}
 	j.Type = JobType(typ)
 	j.Status = Status(status)
-	if eta.Valid {
-		v := int(eta.Int64)
-		j.ETASeconds = &v
-	}
 	j.Error = errMsg.String
 
 	return j, nil

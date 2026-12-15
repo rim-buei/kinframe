@@ -14,7 +14,7 @@ func TestFSStoreRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	key := "spaces/a/albums/b/originals/c"
+	key := "spaces/a/media/c/original"
 	if err := s.Put(ctx, key, bytes.NewReader([]byte("hello")), "text/plain"); err != nil {
 		t.Fatal(err)
 	}

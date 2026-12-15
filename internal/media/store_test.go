@@ -168,3 +168,33 @@ func TestUploadRollbackAndAlbumDeletion(t *testing.T) {
 		t.Fatal(m, err)
 	}
 }
+
+func TestStableObjectLayout(t *testing.T) {
+	st, sp, user := setupMedia(t)
+	a, err := st.CreateAlbum(t.Context(), sp, "One", "", user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := st.CreateAlbum(t.Context(), sp, "Two", "", user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := uploadPhoto(t, st, a.ID, user, testutil.JPEG(t))
+	base := "spaces/" + sp + "/media/" + item.ID + "/"
+	if item.OriginalKey != base+"original" || item.ThumbKey != base+"thumbnail.jpg" || item.PreviewKey != base+"preview.jpg" {
+		t.Fatal(item)
+	}
+	if _, err = st.db.Exec("UPDATE media SET album_id=? WHERE id=?", b.ID, item.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = st.DeleteAlbum(t.Context(), a.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err = st.PurgeAlbum(t.Context(), sp, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	var count int
+	if err := st.db.QueryRow("SELECT count(*) FROM storage_objects WHERE media_id=?", item.ID).Scan(&count); err != nil || count != 3 {
+		t.Fatal(count, err)
+	}
+}

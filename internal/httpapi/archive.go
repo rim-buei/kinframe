@@ -22,7 +22,6 @@ func jobJSON(j jobs.Job) map[string]any {
 		"album_id":     j.AlbumID,
 		"status":       j.Status,
 		"progress_pct": j.ProgressPct,
-		"eta_seconds":  j.ETASeconds,
 		"error":        nullIfEmpty(j.Error),
 		"attempts":     j.Attempts,
 		"next_check":   j.RunAfter.UTC().Format(time.RFC3339),

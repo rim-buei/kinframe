@@ -15,9 +15,6 @@ import (
 //go:embed schema.sql
 var schema string
 
-//go:embed s3.sql
-var s3Schema string
-
 // Open opens a SQLite database with WAL and a busy timeout.
 func Open(path string) (*sql.DB, error) {
 	return openDatabase(path, "", "")
@@ -60,9 +57,9 @@ func openDatabase(path, bucket, endpoint string) (*sql.DB, error) {
 // Serialize first startup across the app and worker. Never apply DDL to an
 // existing installation, even if a table or index is missing.
 func initialize(db *sql.DB, bucket, endpoint string) error {
-	ddl := schema
+	backend := "fs"
 	if bucket != "" {
-		ddl += "\n" + s3Schema
+		backend = "s3"
 	}
 	if _, err := db.Exec("BEGIN IMMEDIATE"); err != nil {
 		return err
@@ -75,7 +72,7 @@ func initialize(db *sql.DB, bucket, endpoint string) error {
 		return err
 	}
 	if actual == "" {
-		if _, err := db.Exec(ddl); err != nil {
+		if _, err := db.Exec(schema); err != nil {
 			return err
 		}
 	} else {
@@ -85,7 +82,7 @@ func initialize(db *sql.DB, bucket, endpoint string) error {
 			return err
 		}
 		defer reference.Close()
-		if _, err = reference.Exec(ddl); err != nil {
+		if _, err = reference.Exec(schema); err != nil {
 			return err
 		}
 		var expected string
@@ -96,19 +93,17 @@ func initialize(db *sql.DB, bucket, endpoint string) error {
 			return fmt.Errorf("incompatible database schema: use a fresh database or the matching kinframe build")
 		}
 	}
-	if bucket != "" {
-		if actual == "" {
-			if _, err := db.Exec("INSERT INTO s3_destination VALUES (1,?,?)", bucket, endpoint); err != nil {
-				return err
-			}
-		}
-		var matches bool
-		if err := db.QueryRow("SELECT bucket=? AND endpoint=? FROM s3_destination WHERE id=1", bucket, endpoint).Scan(&matches); err != nil {
+	if actual == "" {
+		if _, err := db.Exec("INSERT INTO storage_destination VALUES(1,?,?,?)", backend, bucket, endpoint); err != nil {
 			return err
 		}
-		if !matches {
-			return fmt.Errorf("S3 bucket or endpoint differs from this database's destination")
-		}
+	}
+	var matches bool
+	if err := db.QueryRow("SELECT backend=? AND bucket=? AND endpoint=? FROM storage_destination WHERE id=1", backend, bucket, endpoint).Scan(&matches); err != nil {
+		return err
+	}
+	if !matches {
+		return fmt.Errorf("storage backend, bucket or endpoint differs from this database's destination")
 	}
 	_, err := db.Exec("COMMIT")
 	return err

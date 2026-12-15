@@ -43,7 +43,7 @@ func (w *Worker) runRemote(ctx context.Context, j Job, remote remoteArchive) err
 		}
 	}
 	rows, err := w.queue.db.QueryContext(ctx, `SELECT m.object_key,coalesce(s.completed_job_id,'')=?
- FROM media m LEFT JOIN s3_originals s ON m.object_key=s.object_key
+ FROM media m LEFT JOIN original_storage s ON m.object_key=s.object_key
  WHERE m.album_id=? AND m.deleted_at IS NULL ORDER BY m.id`, j.ID, j.AlbumID)
 	if err != nil {
 		return err
@@ -84,7 +84,7 @@ func (w *Worker) runRemote(ctx context.Context, j Job, remote remoteArchive) err
 			checkpoint = j.ID
 			completed++
 		}
-		result, err := w.queue.db.ExecContext(ctx, `INSERT INTO s3_originals(object_key,storage_class,completed_job_id)
+		result, err := w.queue.db.ExecContext(ctx, `INSERT INTO original_storage(object_key,storage_class,completed_job_id)
  SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM jobs WHERE id=? AND status='running' AND attempts=?)
  ON CONFLICT(object_key) DO UPDATE SET storage_class=excluded.storage_class,completed_job_id=excluded.completed_job_id`, key, class, checkpoint, j.ID, j.Attempts)
 		if err != nil {

@@ -2,15 +2,15 @@ package storage
 
 import "fmt"
 
-// Object key layout (architecture §6).
-func OriginalKey(spaceID, albumID, mediaID string) string {
-	return fmt.Sprintf("spaces/%s/albums/%s/originals/%s", spaceID, albumID, mediaID)
+// Keys are stable when a media item moves between albums.
+func OriginalKey(spaceID, mediaID string) string {
+	return fmt.Sprintf("spaces/%s/media/%s/original", spaceID, mediaID)
 }
 
-func ThumbKey(spaceID, albumID, mediaID string) string {
-	return fmt.Sprintf("spaces/%s/albums/%s/thumbs/%s.jpg", spaceID, albumID, mediaID)
+func ThumbKey(spaceID, mediaID string) string {
+	return fmt.Sprintf("spaces/%s/media/%s/thumbnail.jpg", spaceID, mediaID)
 }
 
-func PreviewKey(spaceID, albumID, mediaID string) string {
-	return fmt.Sprintf("spaces/%s/albums/%s/previews/%s.jpg", spaceID, albumID, mediaID)
+func PreviewKey(spaceID, mediaID string) string {
+	return fmt.Sprintf("spaces/%s/media/%s/preview.jpg", spaceID, mediaID)
 }

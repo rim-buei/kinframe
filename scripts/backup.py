@@ -43,6 +43,8 @@ def check_database(path, objects, markers, audit=False, moves=None):
                 "SQLite integrity check failed")
         require(db.execute("PRAGMA foreign_key_check").fetchone() is None,
                 "Broken database references")
+        require(db.execute("SELECT backend FROM storage_destination WHERE id=1").fetchone() == ("fs",),
+                "Expected filesystem storage")
         pending = {key for key, in db.execute("SELECT object_key FROM object_cleanup")}
         referenced = set()
         replaced = set()

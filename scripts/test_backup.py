@@ -20,6 +20,8 @@ class RecoveryTest(unittest.TestCase):
         self.addCleanup(self.db.close)
         schema = Path(__file__).resolve().parents[1] / "internal/db/schema.sql"
         self.db.executescript(schema.read_text())
+        self.db.execute("INSERT INTO storage_destination VALUES(1,'fs','','')")
+        self.db.commit()
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript("""
             INSERT INTO accounts(id,provider,provider_subject,email) VALUES ('u','google','u','test@example.org');
