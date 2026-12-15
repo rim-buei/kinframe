@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // Serialize memory-intensive image work without holding the slot during
@@ -85,4 +86,16 @@ func (s *Store) inspectUpload(ctx context.Context, kind Kind, input *os.File, si
 		return uploadMetadata{}, err
 	}
 	return uploadMetadata{contentType: contentType, width: width, height: height, capturedAt: capturedAt, sortAt: sortAt, known: known, details: string(details), thumb: thumb, preview: preview}, nil
+}
+
+// ProcessFile uses the same bounded decoders for event-driven imports.
+func ProcessFile(ctx context.Context, input *os.File, size int64, kind Kind, mime string) (Derivative, Derivative, string, string, error) {
+	s := NewStore(nil, nil, 0)
+	s.Location = time.UTC
+	m, err := s.inspectUpload(ctx, kind, input, size, mime)
+	captured := ""
+	if m.capturedAt != nil {
+		captured = *m.capturedAt
+	}
+	return m.thumb, m.preview, m.contentType, captured, err
 }
