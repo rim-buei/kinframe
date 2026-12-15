@@ -5,8 +5,19 @@ import (
 	"net"
 	"net/mail"
 	"net/url"
+	"regexp"
 	"strings"
 )
+
+var mountPath = regexp.MustCompile("^(/[A-Za-z0-9_-]+)*$")
+
+func (c Config) BasePath() string {
+	u, err := url.Parse(c.PublicBaseURL)
+	if err != nil {
+		return ""
+	}
+	return u.Path
+}
 
 // ValidateAuth allows HTTP and the fake provider only for local development.
 // Workers do not load session keys or serve browser requests.
@@ -28,8 +39,8 @@ func (c Config) ValidateAuth() error {
 		return errors.New("set SESSION_SECRET to a private random value")
 	}
 	u, err := url.Parse(c.PublicBaseURL)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || (u.Scheme != "http" && u.Scheme != "https") {
-		return errors.New("PUBLIC_BASE_URL must be an HTTP or HTTPS origin")
+	if err != nil || u.Hostname() == "" || u.User != nil || !mountPath.MatchString(u.EscapedPath()) || strings.Contains(c.PublicBaseURL, "#") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return errors.New("PUBLIC_BASE_URL must be an HTTP or HTTPS URL with an optional simple path")
 	}
 	local := strings.EqualFold(u.Hostname(), "localhost") || net.ParseIP(u.Hostname()).IsLoopback()
 	if !local {

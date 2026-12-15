@@ -34,15 +34,16 @@ type Session struct {
 
 // SessionManager creates, loads, and revokes cookie-backed DB sessions.
 type SessionManager struct {
-	db     *sql.DB
-	sealer *Sealer
-	ttl    time.Duration
-	secure bool
+	db         *sql.DB
+	sealer     *Sealer
+	ttl        time.Duration
+	secure     bool
+	cookiePath string
 }
 
 // NewSessionManager wires cookie sealing to the sessions table.
-func NewSessionManager(db *sql.DB, sealer *Sealer, ttl time.Duration, secureCookie bool) *SessionManager {
-	return &SessionManager{db: db, sealer: sealer, ttl: ttl, secure: secureCookie}
+func NewSessionManager(db *sql.DB, sealer *Sealer, ttl time.Duration, secureCookie bool, basePath string) *SessionManager {
+	return &SessionManager{db: db, sealer: sealer, ttl: ttl, secure: secureCookie, cookiePath: basePath + "/"}
 }
 
 // Create issues a new session row and sets the encrypted session cookie.
@@ -70,7 +71,7 @@ VALUES (?, ?, ?, ?)
 	http.SetCookie(w, &http.Cookie{
 		Name:     SessionCookieName,
 		Value:    sealed,
-		Path:     "/",
+		Path:     m.cookiePath,
 		HttpOnly: true,
 		Secure:   m.secure,
 		SameSite: http.SameSiteLaxMode,
@@ -130,7 +131,7 @@ func (m *SessionManager) Revoke(ctx context.Context, w http.ResponseWriter, r *h
 	http.SetCookie(w, &http.Cookie{
 		Name:     SessionCookieName,
 		Value:    "",
-		Path:     "/",
+		Path:     m.cookiePath,
 		HttpOnly: true,
 		Secure:   m.secure,
 		SameSite: http.SameSiteLaxMode,
@@ -145,7 +146,7 @@ func (m *SessionManager) SetStateCookie(w http.ResponseWriter, sealed string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     StateCookieName,
 		Value:    sealed,
-		Path:     "/",
+		Path:     m.cookiePath,
 		HttpOnly: true,
 		Secure:   m.secure,
 		SameSite: http.SameSiteLaxMode,
@@ -158,7 +159,7 @@ func (m *SessionManager) ClearStateCookie(w http.ResponseWriter) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     StateCookieName,
 		Value:    "",
-		Path:     "/",
+		Path:     m.cookiePath,
 		HttpOnly: true,
 		Secure:   m.secure,
 		SameSite: http.SameSiteLaxMode,

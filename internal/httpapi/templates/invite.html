@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Join {{.SpaceName}} · kinframe</title>
-  <link rel="stylesheet" href="/themes/default/static/styles.css">
+  <link rel="stylesheet" href="{{base}}/themes/default/static/styles.css">
 </head>
 <body class="centered">
 <main class="welcome">
@@ -13,12 +13,12 @@
   <p class="page-lead">You will join as <strong>{{.Role}}</strong>.</p>
   {{if .Error}}<p class="flash flash-err" role="alert">{{.Error}}</p>{{end}}
   {{if .LoggedIn}}
-  <form method="post" action="/invite/{{.Token}}/accept">
+  <form method="post" action="{{base}}/invite/{{.Token}}/accept">
     <button class="btn-block" type="submit">Accept invite</button>
   </form>
   {{else}}
   <p class="muted">Sign in first, then return to this link.</p>
-  <a class="btn btn-block" href="/login?return_to={{.ReturnTo}}">Sign in</a>
+  <a class="btn btn-block" href="{{base}}/login?return_to={{.ReturnTo}}">Sign in</a>
   {{end}}
 </main>
 </body>

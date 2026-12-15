@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Storage · {{.Space.Name}} · kinframe</title>
-  <link rel="stylesheet" href="/themes/default/static/styles.css">
+  <link rel="stylesheet" href="{{base}}/themes/default/static/styles.css">
 </head>
 <body>
 {{template "header" .}}
 <main class="wrap">
-  <a class="back" href="/spaces/{{.Space.ID}}">{{.Space.Name}}</a>
+  <a class="back" href="{{base}}/spaces/{{.Space.ID}}">{{.Space.Name}}</a>
   <h1>Storage</h1>
   <p>{{bytes .Total.Total}} in this space, including {{bytes .Trash.Total}} in Trash.</p>
   {{if .Free}}<p class="meta">{{.Free}} available on the shared storage volume.</p>{{end}}
@@ -30,7 +30,7 @@
     <thead><tr><th>Album</th><th>Originals</th><th>Previews</th><th>Total</th></tr></thead>
     <tbody>
       {{range .Albums}}<tr><td>{{.Title}}{{if .Archived}}<br><small>{{bytes .Archived}} archived</small>{{end}}</td>{{template "usage" .}}</tr>{{end}}
-      <tr><td><a href="/spaces/{{.Space.ID}}/trash">Trash</a>{{if .Trash.Archived}}<br><small>{{bytes .Trash.Archived}} archived</small>{{end}}</td>{{template "usage" .Trash}}</tr>
+      <tr><td><a href="{{base}}/spaces/{{.Space.ID}}/trash">Trash</a>{{if .Trash.Archived}}<br><small>{{bytes .Trash.Archived}} archived</small>{{end}}</td>{{template "usage" .Trash}}</tr>
     </tbody>
     <tfoot><tr><th>Space total</th>{{template "usage" .Total}}</tr></tfoot>
   </table>

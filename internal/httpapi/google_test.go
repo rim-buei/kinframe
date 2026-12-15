@@ -22,7 +22,12 @@ func (googleDiscovery) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 func TestGoogleOnlyLogin(t *testing.T) {
-	cfg := config.Config{PublicBaseURL: "https://family.test", GoogleClientID: "test-client", GoogleClientSecret: "test-secret"}
+	for _, prefix := range []string{"", "/photos"} {
+		t.Run("mount"+prefix, func(t *testing.T) { testGoogleLogin(t, prefix) })
+	}
+}
+func testGoogleLogin(t *testing.T, prefix string) {
+	cfg := config.Config{PublicBaseURL: "https://family.test" + prefix, GoogleClientID: "test-client", GoogleClientSecret: "test-secret"}
 	ctx := oidc.ClientContext(t.Context(), &http.Client{Transport: googleDiscovery{}})
 	client, err := BuildOIDC(ctx, cfg, slog.Default())
 	if err != nil {
@@ -41,11 +46,24 @@ func TestGoogleOnlyLogin(t *testing.T) {
 		s.http.Handler.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		return w
 	}
-	page := get("/login").Body.String()
-	if !strings.Contains(page, `href="/auth/login/google"`) || strings.Count(page, "/auth/login/") != 1 || strings.Contains(page, "/login/email") {
+	if prefix != "" {
+		for _, path := range []string{"/login", "/photos2/login", "/api/v1/me"} {
+			if get(path).Code != 404 {
+				t.Fatal(path)
+			}
+		}
+		if w := get(prefix + "?a=1"); w.Code != 308 || w.Header().Get("Location") != prefix+"/?a=1" {
+			t.Fatal(w.Header())
+		}
+		if get(prefix+"/api/v1/me").Code != 401 {
+			t.Fatal("API not mounted")
+		}
+	}
+	page := get(prefix + "/login").Body.String()
+	if !strings.Contains(page, `href="`+prefix+`/auth/login/google"`) || strings.Count(page, "/auth/login/") != 1 || strings.Contains(page, "/login/email") {
 		t.Fatal(page)
 	}
-	start := get("/auth/login/google")
+	start := get(prefix + "/auth/login/google")
 	u, err := url.Parse(start.Header().Get("Location"))
 	if err != nil {
 		t.Fatal(err)
@@ -55,7 +73,7 @@ func TestGoogleOnlyLogin(t *testing.T) {
 		t.Fatal("unexpected Google redirect")
 	}
 	for _, path := range []string{"/auth/login/apple", "/auth/callback/apple", "/auth/login/dev", "/login/confirm"} {
-		if w := get(path); w.Code < 400 {
+		if w := get(prefix + path); w.Code < 400 {
 			t.Errorf("%s returned %d", path, w.Code)
 		}
 	}

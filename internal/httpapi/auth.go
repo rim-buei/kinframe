@@ -26,7 +26,7 @@ func (s *Server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		if dest == "" {
 			dest = "/"
 		}
-		http.Redirect(w, r, dest, http.StatusFound)
+		s.redirect(w, r, dest, http.StatusFound)
 		return
 	}
 	d := loginPageData{
@@ -99,7 +99,7 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := r.ParseForm(); err != nil {
-		http.Redirect(w, r, "/login?error="+url.QueryEscape("invalid callback"), http.StatusFound)
+		s.redirect(w, r, "/login?error="+url.QueryEscape("invalid callback"), http.StatusFound)
 		return
 	}
 	if e := r.Form.Get("error"); e != "" {
@@ -108,19 +108,19 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 		if desc != "" {
 			msg = desc
 		}
-		http.Redirect(w, r, "/login?error="+url.QueryEscape(msg), http.StatusFound)
+		s.redirect(w, r, "/login?error="+url.QueryEscape(msg), http.StatusFound)
 		return
 	}
 
 	stateParam := r.Form.Get("state")
 	cookieState, err := auth.ReadStateCookie(r)
 	if err != nil || stateParam == "" || !subtleConstantTimeEq(stateParam, cookieState) {
-		http.Redirect(w, r, "/login?error="+url.QueryEscape("invalid state"), http.StatusFound)
+		s.redirect(w, r, "/login?error="+url.QueryEscape("invalid state"), http.StatusFound)
 		return
 	}
 	st, err := auth.OpenState(s.sealer, cookieState, provider)
 	if err != nil {
-		http.Redirect(w, r, "/login?error="+url.QueryEscape("expired or invalid state"), http.StatusFound)
+		s.redirect(w, r, "/login?error="+url.QueryEscape("expired or invalid state"), http.StatusFound)
 		return
 	}
 	s.sessions.ClearStateCookie(w)
@@ -129,23 +129,23 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 	ident, err := s.oidc.Exchange(r.Context(), st, code)
 	if err != nil {
 		s.logger.Warn("oidc exchange failed", "provider", provider)
-		http.Redirect(w, r, "/login?error="+url.QueryEscape("sign-in failed"), http.StatusFound)
+		s.redirect(w, r, "/login?error="+url.QueryEscape("sign-in failed"), http.StatusFound)
 		return
 	}
 
 	if !s.allowLogin(r.Context(), ident, st.ReturnTo) {
-		http.Redirect(w, r, "/login?error="+url.QueryEscape("Sign-in unavailable. Use an active invitation or contact the administrator."), http.StatusFound)
+		s.redirect(w, r, "/login?error="+url.QueryEscape("Sign-in unavailable. Use an active invitation or contact the administrator."), http.StatusFound)
 		return
 	}
 	account, err := auth.RecordLogin(r.Context(), s.db, ident, s.bootstrapAdmin(ident))
 	if err != nil {
 		s.logger.Error("upsert account", "err", err)
-		http.Redirect(w, r, "/login?error="+url.QueryEscape("account error"), http.StatusFound)
+		s.redirect(w, r, "/login?error="+url.QueryEscape("account error"), http.StatusFound)
 		return
 	}
 	if _, err := s.sessions.Create(r.Context(), w, account.ID); err != nil {
 		s.logger.Error("create session", "err", err)
-		http.Redirect(w, r, "/login?error="+url.QueryEscape("session error"), http.StatusFound)
+		s.redirect(w, r, "/login?error="+url.QueryEscape("session error"), http.StatusFound)
 		return
 	}
 
@@ -153,7 +153,7 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 	if dest == "" {
 		dest = "/"
 	}
-	http.Redirect(w, r, dest, http.StatusFound)
+	s.redirect(w, r, dest, http.StatusFound)
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
@@ -163,7 +163,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	http.Redirect(w, r, "/login", http.StatusFound)
+	s.redirect(w, r, "/login", http.StatusFound)
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
@@ -186,6 +186,15 @@ func sanitizeReturnTo(v string) string {
 	v = strings.TrimSpace(v)
 	if v == "" || !strings.HasPrefix(v, "/") || strings.HasPrefix(v, "//") || strings.ContainsAny(v, "\\\r\n\t") {
 		return ""
+	}
+	u, err := url.Parse(v)
+	if err != nil || strings.Contains(u.Path, "\\") {
+		return ""
+	}
+	for _, part := range strings.Split(u.Path, "/") {
+		if part == ".." || part == "." {
+			return ""
+		}
 	}
 	return v
 }

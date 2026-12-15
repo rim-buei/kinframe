@@ -26,7 +26,7 @@ VALUES ('acc1', 'google', 'sub1', 'a@example.com', 'A')
 	if err != nil {
 		t.Fatal(err)
 	}
-	sm := NewSessionManager(database, sealer, time.Hour, false)
+	sm := NewSessionManager(database, sealer, time.Hour, false, "")
 
 	rec := httptest.NewRecorder()
 	sess, err := sm.Create(ctx, rec, "acc1")

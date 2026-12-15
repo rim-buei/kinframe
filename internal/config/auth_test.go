@@ -18,7 +18,9 @@ func TestValidateAuth(t *testing.T) {
 		{"https://photos.example.org", key, true, false},
 		{"https://photos.example.org", "dev-only-secret", false, false},
 		{"http://photos.example.org", key, false, false},
-		{"https://photos.example.org/path", key, false, false},
+		{"https://photos.example.org/family/photos", key, false, true},
+		{"https://photos.example.org/../photos", key, false, false},
+		{"https://photos.example.org/a%2Fb", key, false, false},
 		{"https://photos.example.org", "change-me-to-a-long-random-string", false, false},
 		{"http://localhost:8080", "", false, false},
 	} {

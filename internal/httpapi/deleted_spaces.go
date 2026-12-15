@@ -7,7 +7,7 @@ import (
 )
 
 func (s *Server) handleSpaceDelete(w http.ResponseWriter, r *http.Request) {
-	a, ok := pageAccount(w, r)
+	a, ok := s.pageAccount(w, r)
 	if !ok {
 		return
 	}
@@ -19,7 +19,7 @@ func (s *Server) handleSpaceDelete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSpaceRestore(w http.ResponseWriter, r *http.Request) {
-	a, ok := pageAccount(w, r)
+	a, ok := s.pageAccount(w, r)
 	if !ok {
 		return
 	}
@@ -27,7 +27,7 @@ func (s *Server) handleSpaceRestore(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSpacePurge(w http.ResponseWriter, r *http.Request) {
-	a, ok := pageAccount(w, r)
+	a, ok := s.pageAccount(w, r)
 	if !ok {
 		return
 	}
@@ -43,5 +43,5 @@ func (s *Server) finishSpaceChange(w http.ResponseWriter, r *http.Request, err e
 		s.pageError(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	s.redirect(w, r, "/", http.StatusSeeOther)
 }

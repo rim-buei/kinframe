@@ -23,16 +23,16 @@ func (s *Server) apiSpace(w http.ResponseWriter, r *http.Request, min space.Role
 	return access, true
 }
 
-func pageAccount(w http.ResponseWriter, r *http.Request) (auth.Account, bool) {
+func (s *Server) pageAccount(w http.ResponseWriter, r *http.Request) (auth.Account, bool) {
 	a, ok := auth.AccountFromContext(r.Context())
 	if !ok {
-		http.Redirect(w, r, "/login", http.StatusFound)
+		s.redirect(w, r, "/login", http.StatusFound)
 	}
 	return a, ok
 }
 
 func (s *Server) pageSpace(w http.ResponseWriter, r *http.Request, min space.Role) (library.SpaceAccess, bool) {
-	a, ok := pageAccount(w, r)
+	a, ok := s.pageAccount(w, r)
 	if !ok {
 		return library.SpaceAccess{}, false
 	}

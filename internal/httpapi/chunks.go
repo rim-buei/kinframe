@@ -260,5 +260,5 @@ func (s *Server) handleChunk(w http.ResponseWriter, r *http.Request) {
 		s.apiError(w, r, err)
 		return
 	}
-	writeJSON(w, 201, mediaJSON(item))
+	writeJSON(w, 201, s.mediaJSON(item))
 }

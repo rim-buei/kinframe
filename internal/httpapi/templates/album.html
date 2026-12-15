@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{.Album.Title}} · kinframe</title>
-  <link rel="stylesheet" href="/themes/default/static/styles.css">
-  <script defer src="/themes/default/static/gallery.js"></script>
+  <link rel="stylesheet" href="{{base}}/themes/default/static/styles.css">
+  <script defer src="{{base}}/themes/default/static/gallery.js"></script>
 </head>
 <body>
 {{template "header" .}}
@@ -13,8 +13,8 @@
   {{$editable := and .CanEdit (eq .Album.ArchiveState "hot")}}
   {{$pending := or (eq .Album.ArchiveState "archiving") (eq .Album.ArchiveState "restoring")}}
   <div class="trail">
-    <a class="back" href="/spaces/{{.SpaceID}}">{{.SpaceName}}</a>
-    {{if .CanEdit}}<a href="/spaces/{{.SpaceID}}/trash">Trash</a>{{end}}
+    <a class="back" href="{{base}}/spaces/{{.SpaceID}}">{{.SpaceName}}</a>
+    {{if .CanEdit}}<a href="{{base}}/spaces/{{.SpaceID}}/trash">Trash</a>{{end}}
   </div>
   <div class="heading">
     <div class="title-block">
@@ -26,7 +26,7 @@
     <details class="album-edit" name="album-tools">
       <summary class="outline">Edit album</summary>
       <div class="panel">
-        <form class="stack" method="post" action="/albums/{{.Album.ID}}/edit{{template "gallery-query" $}}">
+        <form class="stack" method="post" action="{{base}}/albums/{{.Album.ID}}/edit{{template "gallery-query" $}}">
           <label>Title<input type="text" name="title" value="{{.Album.Title}}" required></label>
           <label>Description<textarea rows="3" name="description">{{.Album.Description}}</textarea></label>
           <button type="submit">Save changes</button>
@@ -35,8 +35,8 @@
     </details>
     <details class="upload" name="album-tools" {{if not .Media}}open{{end}}>
       <summary class="primary">Add media</summary>
-      <script defer src="/themes/default/static/upload.js"></script>
-      <form class="upload-panel" data-endpoint="/api/v1/albums/{{.Album.ID}}/media" data-limit="{{.UploadLimit}}" method="post" action="/albums/{{.Album.ID}}/upload{{template "gallery-query" $}}" enctype="multipart/form-data">
+      <script defer src="{{base}}/themes/default/static/upload.js"></script>
+      <form class="upload-panel" data-endpoint="{{base}}/api/v1/albums/{{.Album.ID}}/media" data-limit="{{.UploadLimit}}" method="post" action="{{base}}/albums/{{.Album.ID}}/upload{{template "gallery-query" $}}" enctype="multipart/form-data">
         <div class="stack">
           <input type="file" name="file" accept="image/*,video/*,.heic,.heif,.mov" multiple required aria-label="Choose photos or videos" aria-describedby="upload-help">
           <button type="submit">Upload</button>
@@ -49,7 +49,7 @@
         <ol hidden aria-label="Selected files"></ol>
         <div hidden data-results>
           <button type="button" data-retry>Retry failed files</button>
-          <a href="/albums/{{.Album.ID}}{{template "gallery-query" .}}">View album</a>
+          <a href="{{base}}/albums/{{.Album.ID}}{{template "gallery-query" .}}">View album</a>
         </div>
       </form>
     </details>
@@ -59,12 +59,12 @@
   {{with .StorageFailure}}<p role="alert">{{.}}</p>{{end}}
 
   {{if $pending}}
-  <div class="flash" data-job-url="/api/v1/jobs/{{.Album.ArchiveJobID}}">
+  <div class="flash" data-job-url="{{base}}/api/v1/jobs/{{.Album.ArchiveJobID}}">
     <progress max="100" aria-label="Storage progress"></progress>
     <span role="status">In progress. Thumbnails stay available.</span>
-    <a href="/albums/{{.Album.ID}}{{template "gallery-query" .}}">Refresh</a>
+    <a href="{{base}}/albums/{{.Album.ID}}{{template "gallery-query" .}}">Refresh</a>
   </div>
-  {{if .Album.ArchiveJobID}}<script defer src="/themes/default/static/job.js"></script>{{end}}
+  {{if .Album.ArchiveJobID}}<script defer src="{{base}}/themes/default/static/job.js"></script>{{end}}
   {{end}}
 
   {{if .Media}}
@@ -75,17 +75,17 @@
       <a href="?sort=uploaded#photos" {{if eq .Sort "uploaded"}}aria-current="page"{{end}}>Recently uploaded</a>
     </nav>
     {{if eq .Album.ArchiveState "hot"}}
-    <script defer src="/themes/default/static/selection.js"></script>
+    <script defer src="{{base}}/themes/default/static/selection.js"></script>
     <details class="select-mode">
       <summary class="outline">Select</summary>
-      <form method="post" id="selection" action="/albums/{{.Album.ID}}/selection{{template "gallery-query" $}}">
+      <form method="post" id="selection" action="{{base}}/albums/{{.Album.ID}}/selection{{template "gallery-query" $}}">
         <fieldset class="stack">
           <legend>Selected items</legend>
           <label hidden><input type="checkbox" data-all> {{if and .Page (gt .Page.Pages 1)}}Select page{{else}}Select all{{end}}</label>
           <output aria-live="polite"></output>
           <button type="button" class="ghost" data-toggle-actions aria-controls="selection-actions" aria-expanded="false" hidden>Actions</button>
           <div id="selection-actions">
-            <button class="ghost" name="action" value="download" formaction="/albums/{{.Album.ID}}/download">Download ZIP</button>
+            <button class="ghost" name="action" value="download" formaction="{{base}}/albums/{{.Album.ID}}/download">Download ZIP</button>
             {{if $editable}}
             {{if .Targets}}
             <select name="target" aria-label="Destination album">
@@ -112,15 +112,15 @@
       <label class="pick"><input type="checkbox" form="selection" name="media" value="{{.ID}}" aria-label="Select {{.Kind}} {{itemNumber $i}}"></label>
       {{end}}
       {{if eq .Kind "photo"}}
-      <a data-photo data-details="{{.DownloadName}} · {{if .CapturedAt}}Taken {{.CaptureLabel}}{{else}}Uploaded {{localTime .CreatedAt $.Zone "Jan 2, 2006"}}{{end}}{{if and .Width .Height}} · {{.Width}} × {{.Height}}{{end}} · {{fileSize .ByteSize}}{{if .CameraDetails}} · {{.CameraDetails}}{{end}}" {{if eq $.Album.ArchiveState "hot"}}data-original="/api/v1/media/{{.ID}}/file?kind=original" data-filename="{{.DownloadName}}"{{end}} href="/api/v1/media/{{.ID}}/file?kind=preview"><img loading="lazy" src="/api/v1/media/{{.ID}}/file?kind=thumb" alt="View photo {{itemNumber $i}}"></a>
+      <a data-photo data-details="{{.DownloadName}} · {{if .CapturedAt}}Taken {{.CaptureLabel}}{{else}}Uploaded {{localTime .CreatedAt $.Zone "Jan 2, 2006"}}{{end}}{{if and .Width .Height}} · {{.Width}} × {{.Height}}{{end}} · {{fileSize .ByteSize}}{{if .CameraDetails}} · {{.CameraDetails}}{{end}}" {{if eq $.Album.ArchiveState "hot"}}data-original="{{base}}/api/v1/media/{{.ID}}/file?kind=original" data-filename="{{.DownloadName}}"{{end}} href="{{base}}/api/v1/media/{{.ID}}/file?kind=preview"><img loading="lazy" src="{{base}}/api/v1/media/{{.ID}}/file?kind=thumb" alt="View photo {{itemNumber $i}}"></a>
       {{else if eq $.Album.ArchiveState "hot"}}
-      <a class="video-tile" data-video data-details="{{.DownloadName}} · {{fileSize .ByteSize}}" data-compatible="/api/v1/media/{{.ID}}/compatible" data-poster="/api/v1/media/{{.ID}}/file?kind=preview" data-filename="{{.DownloadName}}" href="/api/v1/media/{{.ID}}/file?kind=original">
-        <img loading="lazy" src="/api/v1/media/{{.ID}}/file?kind=thumb" alt="Play video {{itemNumber $i}}">
+      <a class="video-tile" data-video data-details="{{.DownloadName}} · {{fileSize .ByteSize}}" data-compatible="{{base}}/api/v1/media/{{.ID}}/compatible" data-poster="{{base}}/api/v1/media/{{.ID}}/file?kind=preview" data-filename="{{.DownloadName}}" href="{{base}}/api/v1/media/{{.ID}}/file?kind=original">
+        <img loading="lazy" src="{{base}}/api/v1/media/{{.ID}}/file?kind=thumb" alt="Play video {{itemNumber $i}}">
         <span aria-hidden="true">▶ Video</span>
       </a>
       {{else}}
       <div class="video-tile">
-        <img loading="lazy" src="/api/v1/media/{{.ID}}/file?kind=thumb" alt="Video unavailable until restored">
+        <img loading="lazy" src="{{base}}/api/v1/media/{{.ID}}/file?kind=thumb" alt="Video unavailable until restored">
         <span>Archived video</span>
       </div>
       {{end}}
@@ -136,12 +136,12 @@
         {{end}}
         {{if $editable}}
         {{if eq .Kind "photo"}}
-        <form class="inline" method="post" action="/albums/{{$.Album.ID}}/cover{{template "gallery-query" $}}">
+        <form class="inline" method="post" action="{{base}}/albums/{{$.Album.ID}}/cover{{template "gallery-query" $}}">
           {{if .IsCover}}<button class="ghost" name="cover" value="">Use automatic cover</button>
           {{else}}<button class="ghost" name="cover" value="{{.ID}}">Set cover</button>{{end}}
         </form>
         {{end}}
-        <form class="inline" data-confirm="Move this {{.Kind}} to trash?" method="post" action="/albums/{{$.Album.ID}}/media/{{.ID}}/delete{{template "gallery-query" $}}">
+        <form class="inline" data-confirm="Move this {{.Kind}} to trash?" method="post" action="{{base}}/albums/{{$.Album.ID}}/media/{{.ID}}/delete{{template "gallery-query" $}}">
           <button class="danger" type="submit">Move to trash</button>
         </form>
         </div>
@@ -185,17 +185,17 @@
     <div class="archive-bar">
       {{if eq .Album.ArchiveState "hot"}}
       <p class="archive-hint">Archiving keeps photo previews available. Restore originals before downloading them or uploading more.</p>
-      <form method="post" action="/albums/{{.Album.ID}}/archive{{template "gallery-query" $}}" data-confirm="Archive originals? You will need to restore this album before adding more photos."><button type="submit">Archive originals</button></form>
+      <form method="post" action="{{base}}/albums/{{.Album.ID}}/archive{{template "gallery-query" $}}" data-confirm="Archive originals? You will need to restore this album before adding more photos."><button type="submit">Archive originals</button></form>
       {{end}}
       {{if eq .Album.ArchiveState "glacier"}}
-      <form method="post" action="/albums/{{.Album.ID}}/restore{{template "gallery-query" $}}"><button type="submit">Restore originals</button></form>
+      <form method="post" action="{{base}}/albums/{{.Album.ID}}/restore{{template "gallery-query" $}}"><button type="submit">Restore originals</button></form>
       {{end}}
     </div>
     {{end}}
 
     {{if $editable}}
     <div class="danger-zone">
-      <form method="post" action="/albums/{{.Album.ID}}/delete{{template "gallery-query" $}}" data-confirm="Move this album and its contents to trash?">
+      <form method="post" action="{{base}}/albums/{{.Album.ID}}/delete{{template "gallery-query" $}}" data-confirm="Move this album and its contents to trash?">
         <button class="danger" type="submit">Move album to trash</button>
       </form>
     </div>
@@ -213,7 +213,7 @@
 <nav class="pager" aria-label="Album pages">
   <span class="meta">{{.FirstItem}}–{{.LastItem}} of {{.Page.Total}}</span>
   {{if .Prev}}<a rel="prev" href="?page={{.Prev}}&amp;sort={{.Sort}}#photos">← Previous</a>{{end}}
-  <form action="/albums/{{.Album.ID}}#photos" method="get">
+  <form action="{{base}}/albums/{{.Album.ID}}#photos" method="get">
     <input type="hidden" name="sort" value="{{.Sort}}">
     <label>Page <input type="number" inputmode="numeric" min="1" max="{{.Page.Pages}}" name="page" required value="{{.Page.Number}}"> of {{.Page.Pages}}</label>
     <button class="ghost">Go</button>

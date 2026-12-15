@@ -36,7 +36,7 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 	if last := max(1, page.Pages); number > last {
 		params := r.URL.Query()
 		params.Set("page", fmt.Sprint(last))
-		http.Redirect(w, r, "/albums/"+al.ID+"?"+params.Encode(), http.StatusFound)
+		s.redirect(w, r, "/albums/"+al.ID+"?"+params.Encode(), http.StatusFound)
 		return
 	}
 	items := page.Items
@@ -175,7 +175,7 @@ func (s *Server) handleAlbumDeleteForm(w http.ResponseWriter, r *http.Request) {
 		s.redirectAlbum(w, r, access.Album.ID, "", err)
 		return
 	}
-	http.Redirect(w, r, "/spaces/"+access.Space.ID+"?flash="+url.QueryEscape("Album deleted"), http.StatusFound)
+	s.redirect(w, r, "/spaces/"+access.Space.ID+"?flash="+url.QueryEscape("Album deleted"), http.StatusFound)
 }
 
 func (s *Server) handleAlbumEditForm(w http.ResponseWriter, r *http.Request) {

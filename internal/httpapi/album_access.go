@@ -31,7 +31,7 @@ func (s *Server) apiAlbum(w http.ResponseWriter, r *http.Request, minRole space.
 }
 
 func (s *Server) pageAlbum(w http.ResponseWriter, r *http.Request, minRole space.Role) (library.AlbumAccess, bool) {
-	a, ok := pageAccount(w, r)
+	a, ok := s.pageAccount(w, r)
 	if !ok {
 		return library.AlbumAccess{}, false
 	}
@@ -127,5 +127,5 @@ func (s *Server) redirectAlbum(w http.ResponseWriter, r *http.Request, id, flash
 	} else {
 		params.Set("flash", flash)
 	}
-	http.Redirect(w, r, "/albums/"+id+"?"+params.Encode(), http.StatusFound)
+	s.redirect(w, r, "/albums/"+id+"?"+params.Encode(), http.StatusFound)
 }

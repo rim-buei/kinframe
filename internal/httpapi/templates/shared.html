@@ -1,4 +1,4 @@
-{{define "brand"}}<a href="/" class="brand" aria-label="kinframe home">
+{{define "brand"}}<a href="{{base}}/" class="brand" aria-label="kinframe home">
   <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round">
     <path d="M4 7v15a2 2 0 0 0 2 2h15"/>
     <rect x="8" y="3" width="17" height="17" rx="3"/>
@@ -18,13 +18,13 @@
         <span>{{.DisplayName}}</span>
       </summary>
       <div class="menu">
-        <a href="/">Your spaces</a>
-        <form action="/auth/logout" method="post"><button>Log out</button></form>
+        <a href="{{base}}/">Your spaces</a>
+        <form action="{{base}}/auth/logout" method="post"><button>Log out</button></form>
       </div>
     </details>
   </div>
 </header>
-<script defer src="/themes/default/static/menus.js"></script>
+<script defer src="{{base}}/themes/default/static/menus.js"></script>
 {{end}}
 
 {{define "flash"}}

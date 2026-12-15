@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Trash · {{.Space.Name}} · kinframe</title>
-  <link rel="stylesheet" href="/themes/default/static/styles.css">
+  <link rel="stylesheet" href="{{base}}/themes/default/static/styles.css">
 </head>
 <body>
 {{template "header" .}}
 <main class="wrap trash">
-  {{$base := printf "/spaces/%s/trash" .Space.ID}}
-  <a class="back" href="/spaces/{{.Space.ID}}">{{.Space.Name}}</a>
+  {{$base := printf "%s/spaces/%s/trash" base .Space.ID}}
+  <a class="back" href="{{base}}/spaces/{{.Space.ID}}">{{.Space.Name}}</a>
   <h1>Trash</h1>
   <p class="meta">{{if .RetentionDays}}Items are permanently deleted after {{.RetentionDays}} day{{if ne .RetentionDays 1}}s{{end}} in Trash.{{else}}Automatic deletion is off.{{end}}</p>
   {{template "flash" .}}
@@ -63,7 +63,7 @@
     </details>
     {{end}}
   </form>
-  <script src="/themes/default/static/trash.js" defer></script>
+  <script src="{{base}}/themes/default/static/trash.js" defer></script>
   {{end}}
   {{else if .Prev}}<p>No more items.</p>{{else}}<p>Trash is empty.</p>{{end}}
   {{if or .Prev .More}}

@@ -196,3 +196,25 @@ func TestAlbumJPEGUpload(t *testing.T) {
 		})
 	}
 }
+
+func TestMountedAlbum(t *testing.T) {
+	base := albumServer(t)
+	s, err := NewServer(config.Config{PublicBaseURL: "https://example.com/photos", ThemesDir: "../../themes"}, base.db, base.logger, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{
+		"/photos/albums/a":                        "data-endpoint=\"/photos/api/v1/albums/a/media\"",
+		"/photos/api/v1/albums/a/media":           "/photos/api/v1/media/p/file?kind=thumb",
+		"/photos/spaces/s/trash":                  "href=\"/photos/spaces/s\"",
+		"/photos/themes/default/static/upload.js": "fetch(",
+	} {
+		w := albumRequest(s, "GET", path, "u")
+		if w.Code != 200 || !strings.Contains(w.Body.String(), want) {
+			t.Errorf("%s returned %d, missing %s", path, w.Code, want)
+		}
+	}
+	if w := albumRequest(s, "POST", "/photos/albums/a/archive", "u"); !strings.HasPrefix(w.Header().Get("Location"), "/photos/albums/a?") {
+		t.Fatal(w.Header())
+	}
+}

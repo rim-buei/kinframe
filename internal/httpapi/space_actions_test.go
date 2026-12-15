@@ -68,8 +68,13 @@ func TestSpaceAccessAndInvites(t *testing.T) {
 }
 
 func TestGuestLoginReturnsToInvite(t *testing.T) {
+	for _, prefix := range []string{"", "/family/photos"} {
+		t.Run("mount"+prefix, func(t *testing.T) { testGuestInvite(t, prefix) })
+	}
+}
+func testGuestInvite(t *testing.T, prefix string) {
 	base := albumServer(t)
-	cfg := config.Config{DevFakeOIDC: true, PublicBaseURL: "http://family.test", SessionTTL: time.Hour}
+	cfg := config.Config{DevFakeOIDC: true, PublicBaseURL: "http://family.test" + prefix, SessionTTL: time.Hour}
 	oidc, err := BuildOIDC(t.Context(), cfg, base.logger)
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +92,10 @@ func TestGuestLoginReturnsToInvite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := "/invite/" + inv.Token
+	path := prefix + "/invite/" + inv.Token
+	if s.inviteURL(inv.Token) != "http://family.test"+path {
+		t.Fatal("incorrect invitation URL")
+	}
 	cookies := map[string]*http.Cookie{}
 	visit := func(method, path string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(method, path, nil)
@@ -97,6 +105,9 @@ func TestGuestLoginReturnsToInvite(t *testing.T) {
 		w := httptest.NewRecorder()
 		s.http.Handler.ServeHTTP(w, r)
 		for _, c := range w.Result().Cookies() {
+			if c.Path != prefix+"/" {
+				t.Fatal(c.Path)
+			}
 			cookies[c.Name] = c
 		}
 		return w
@@ -109,13 +120,13 @@ func TestGuestLoginReturnsToInvite(t *testing.T) {
 		}
 		return html.UnescapeString(match[1])
 	}
-	login := link(visit("GET", path), "/login?")
-	guest := link(visit("GET", login), "/auth/login/dev?as=guest")
+	login := link(visit("GET", path), prefix+"/login?")
+	guest := link(visit("GET", login), prefix+"/auth/login/dev?as=guest")
 	callback := visit("GET", guest).Header().Get("Location")
 	if w := visit("GET", callback); w.Header().Get("Location") != path {
 		t.Fatal(w.Header())
 	}
-	if w := visit("POST", path+"/accept"); w.Header().Get("Location") != "/spaces/s" {
+	if w := visit("POST", path+"/accept"); w.Header().Get("Location") != prefix+"/spaces/s" {
 		t.Fatal(w.Header())
 	}
 	if w := visit("GET", path); w.Code != 400 {

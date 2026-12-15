@@ -22,7 +22,7 @@ func TestAlbumControls(t *testing.T) {
 		{space.RoleOwner, media.ArchiveGlacier, true, false, true},
 	} {
 		var out strings.Builder
-		err := pages.ExecuteTemplate(&out, "album.html", map[string]any{
+		err := parsePages("").ExecuteTemplate(&out, "album.html", map[string]any{
 			"UploadLimit": int64(100 << 20),
 			"Album":       media.Album{ID: "a", ArchiveState: tc.state, ArchiveJobID: "j"},
 			"Media":       []media.MediaItem{{ID: "p", Kind: media.KindPhoto}, {ID: "v", Kind: media.KindVideo}},
@@ -54,7 +54,7 @@ func TestAlbumControls(t *testing.T) {
 
 func TestAlbumCovers(t *testing.T) {
 	var out strings.Builder
-	err := pages.ExecuteTemplate(&out, "space.html", map[string]any{
+	err := parsePages("").ExecuteTemplate(&out, "space.html", map[string]any{
 		"Space": space.Space{Name: "Family"},
 		"Albums": []media.AlbumCard{
 			{Title: "Summer", CoverID: "p", Count: 1, ArchiveState: media.ArchiveGlacier},

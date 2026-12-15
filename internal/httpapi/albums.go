@@ -27,7 +27,7 @@ func albumJSON(a media.Album) map[string]any {
 	}
 }
 
-func mediaJSON(m media.MediaItem) map[string]any {
+func (s *Server) mediaJSON(m media.MediaItem) map[string]any {
 	return map[string]any{
 		"id":                   m.ID,
 		"album_id":             m.AlbumID,
@@ -44,9 +44,9 @@ func mediaJSON(m media.MediaItem) map[string]any {
 		"camera":               m.Camera,
 		"original_filename":    m.OriginalFilename,
 		"created_at":           m.CreatedAt.UTC().Format(time.RFC3339),
-		"thumb_url":            "/api/v1/media/" + m.ID + "/file?kind=thumb",
-		"preview_url":          "/api/v1/media/" + m.ID + "/file?kind=preview",
-		"original_url":         "/api/v1/media/" + m.ID + "/file?kind=original",
+		"thumb_url":            s.basePath + "/api/v1/media/" + m.ID + "/file?kind=thumb",
+		"preview_url":          s.basePath + "/api/v1/media/" + m.ID + "/file?kind=preview",
+		"original_url":         s.basePath + "/api/v1/media/" + m.ID + "/file?kind=original",
 	}
 }
 
@@ -164,7 +164,7 @@ func (s *Server) handleListMedia(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]map[string]any, 0, len(page.Items))
 	for _, m := range page.Items {
-		out = append(out, mediaJSON(m))
+		out = append(out, s.mediaJSON(m))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"media": out, "page": page.Number, "per_page": page.Size, "total": page.Total, "total_pages": page.Pages})
 }
@@ -183,7 +183,7 @@ func (s *Server) handleUploadMedia(w http.ResponseWriter, r *http.Request) {
 		s.apiError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, mediaJSON(item))
+	writeJSON(w, http.StatusCreated, s.mediaJSON(item))
 }
 
 func (s *Server) handleDeleteMedia(w http.ResponseWriter, r *http.Request) {

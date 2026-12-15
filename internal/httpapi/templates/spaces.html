@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Spaces · kinframe</title>
-  <link rel="stylesheet" href="/themes/default/static/styles.css">
+  <link rel="stylesheet" href="{{base}}/themes/default/static/styles.css">
 </head>
 <body>
 {{template "header" .}}
@@ -14,7 +14,7 @@
     {{if .CanCreateSpace}}
     <details class="create" {{if not .Spaces}}open{{end}}>
       <summary class="primary">New space</summary>
-      <form class="stack" method="post" action="/spaces">
+      <form class="stack" method="post" action="{{base}}/spaces">
         <input type="text" name="name" placeholder="New space name" required aria-label="New space name">
         <button type="submit">Create space</button>
       </form>
@@ -26,7 +26,7 @@
   <ul class="space-list">
     {{range .Spaces}}
     <li class="list-item">
-      <a href="/spaces/{{.Space.ID}}">
+      <a href="{{base}}/spaces/{{.Space.ID}}">
         <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
           <path d="M2 6a2 2 0 0 1 2-2h6l2.5 3H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/>
         </svg>
@@ -46,13 +46,13 @@
   <section class="removed">
     <h3>{{.Name}}</h3>
     <span class="meta">Deleted {{localTime .DeletedAt $.Zone "02 Jan 2006 · 15:04 MST"}}</span>
-    <form method="post" action="/spaces/{{.ID}}/restore">
+    <form method="post" action="{{base}}/spaces/{{.ID}}/restore">
       <button>Restore space</button>
     </form>
     <details>
       <summary>Delete space permanently</summary>
       <p>All albums, archived files, Trash, memberships and invites in this space will be removed. This cannot be undone.</p>
-      <form class="stack" method="post" action="/spaces/{{.ID}}/purge">
+      <form class="stack" method="post" action="{{base}}/spaces/{{.ID}}/purge">
         <label>Type <code>{{.Name}}</code> to confirm
           <input name="name" required autocomplete="off" autocapitalize="none" spellcheck="false">
         </label>

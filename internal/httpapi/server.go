@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"html/template"
 
 	"log/slog"
 	"net/http"
@@ -26,6 +27,8 @@ import (
 
 // Server is the HTTP app.
 type Server struct {
+	basePath  string
+	pages     *template.Template
 	usesS3    bool
 	freeBytes func() (int64, error)
 	chunks    chunkStore
@@ -43,7 +46,7 @@ type Server struct {
 // NewServer builds a chi router with health, auth, spaces, albums, and media routes.
 func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OIDCClient, sealer *auth.Sealer, objects storage.ObjectStore) (*Server, error) {
 	s := &Server{
-		cfg:     cfg,
+		cfg: cfg, basePath: cfg.BasePath(), pages: parsePages(cfg.BasePath()),
 		db:      db,
 		logger:  logger,
 		oidc:    oidc,
@@ -58,7 +61,7 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 		s.freeBytes = fs.FreeBytes
 	}
 	if sealer != nil {
-		s.sessions = auth.NewSessionManager(db, sealer, cfg.SessionTTL, cfg.CookieSecure())
+		s.sessions = auth.NewSessionManager(db, sealer, cfg.SessionTTL, cfg.CookieSecure(), s.basePath)
 	}
 
 	if cfg.UploadsDir != "" {
@@ -160,7 +163,7 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 
 	s.http = &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           root,
+		Handler:           s.mount(root),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       90 * time.Second,
 		MaxHeaderBytes:    64 << 10,
@@ -258,4 +261,30 @@ func BuildOIDC(ctx context.Context, cfg config.Config, logger *slog.Logger) (aut
 		return auth.NewFakeOIDC(cfg, real), nil
 	}
 	return real, nil
+}
+
+// Keep routing, access checks and request limits relative to the application.
+func (s *Server) mount(root http.Handler) http.Handler {
+	if s.basePath == "" {
+		return root
+	}
+	mounted := http.StripPrefix(s.basePath, root)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/healthz":
+			root.ServeHTTP(w, r)
+		case r.URL.Path == s.basePath:
+			u := *r.URL
+			u.Path += "/"
+			http.Redirect(w, r, u.RequestURI(), http.StatusPermanentRedirect)
+		case strings.HasPrefix(r.URL.Path, s.basePath+"/"):
+			mounted.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+func (s *Server) redirect(w http.ResponseWriter, r *http.Request, dest string, status int) {
+	http.Redirect(w, r, s.basePath+dest, status)
 }
