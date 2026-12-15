@@ -37,13 +37,34 @@ different region. The default name is `kinframe`. Choose a unique name
 for each environment and use separate state. Keep the name, account and
 region stable after deployment.
 
-The default backend stores state locally. Protect and back up the state
-before making changes. For shared administration configure a private,
-versioned remote backend with encryption and locking before `init`.
-Never commit state, saved plans, credentials or local variable files.
+### Bootstrap state
+
+The application requires an S3 backend with native lock files. From
+`deploy/terraform`, create the state bucket **once** with the separate
+bootstrap root. Keep its small local state encrypted and backed up off-host.
+If using an existing private, versioned bucket, skip bootstrap and supply
+`bucket` and `region` in `library.tfbackend` instead.
 
 ```sh
-terraform init
+export TF_VAR_region="$AWS_REGION"
+terraform -chdir=../state init
+terraform -chdir=../state plan -out=state.tfplan
+terraform -chdir=../state apply state.tfplan
+terraform -chdir=../state output -raw backend > library.tfbackend
+```
+
+Use a unique, stable key per environment. Grant the deployment identity
+ListBucket on the state prefix, GetObject and PutObject on the state and
+its `.tflock`, and DeleteObject only on the lock. Never commit backend
+inputs, state, plans or credentials. Keep Lambda roles out of this bucket.
+For an existing local deployment, back up state, add `-migrate-state` to
+the application init command and verify the resulting plan before applying.
+Do not initialize a second, empty state for an existing library.
+
+### Deploy the application
+
+```sh
+terraform init -backend-config=library.tfbackend -backend-config=key=kinframe/prod.tfstate
 terraform validate
 terraform plan -out=deploy.tfplan
 terraform apply deploy.tfplan
@@ -65,7 +86,7 @@ identify the deployed resources.
 
 ## Updates and recovery
 
-- Run `terraform init` and repeat the plan and apply steps after updating
+- Repeat the application init command with the same backend and repeat the plan and apply steps after updating
   the checkout. Source changes produce a new image tag. Change
   `build_revision` in the variable file to rebuild unchanged sources with
   newer base images. Keep the previous image for rollback.

@@ -32,11 +32,5 @@ to S3 Glacier Flexible Retrieval, so families can still browse previews.
 Start with a fresh stack and disposable photos.
 Real AWS deployment and recovery testing are still pending.
 
-Create the login secret and set the administrator address as described
-in the [setup guide](docs/terraform.md).
-Then run the following from the repository root to preview the deployment.
-
-```sh
-terraform -chdir=deploy/terraform init
-terraform -chdir=deploy/terraform plan
-```
+Follow the [setup guide](docs/terraform.md) to configure Google sign-in,
+bootstrap the private Terraform state bucket and preview the deployment.

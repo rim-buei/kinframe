@@ -33,8 +33,6 @@ vendor/
 # Docker
 .docker/
 
-# Serverless build output
-
 # Local recovery snapshots
 /backups/
 kinframe.tar
@@ -47,3 +45,4 @@ kinframe.sha256
 *.tfvars.json
 *.tfplan
 crash.log
+*.tfbackend
