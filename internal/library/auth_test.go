@@ -20,6 +20,9 @@ func (googleStub) AuthCodeURL(_ auth.Provider, state string) (string, error) {
 }
 
 func (googleStub) Exchange(_ context.Context, _ auth.OIDCState, code string) (auth.Identity, error) {
+	if code == "guest" {
+		return auth.Identity{ProviderSubject: "guest", Email: "guest@example.org"}, nil
+	}
 	if code != "ok" {
 		return auth.Identity{}, denied
 	}
@@ -51,23 +54,29 @@ func TestGateway(t *testing.T) {
 	if got := invoke(t, a, "GET", "/auth/callback/google", "state=bad"); got.StatusCode != 403 {
 		t.Fatal(got.StatusCode)
 	}
+	if got := invoke(t, a, "GET", "/login", "invite=bad"); got.StatusCode != 400 {
+		t.Fatal(got.StatusCode)
+	}
 	if got := invoke(t, a, "GET", "/login", ""); got.StatusCode != 302 || len(got.Cookies) != 1 || !strings.Contains(got.Cookies[0], "HttpOnly") {
 		t.Fatal(got.StatusCode)
 	}
 }
 
-func ownerLogin(t *testing.T, a *app) string {
+func googleLogin(t *testing.T, a *app, code, query string) string {
 	t.Helper()
 	a.admin = "owner@gmail.com"
 	a.oidc = googleStub{}
 	a.seal, _ = auth.NewSealer(strings.Repeat("x", 32))
-	start := invoke(t, a, "GET", "/login", "")
+	start := invoke(t, a, "GET", "/login", query)
+	if start.StatusCode != 302 || len(start.Cookies) != 1 {
+		t.Fatal(start.StatusCode)
+	}
 	state, err := http.ParseSetCookie(start.Cookies[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	res := invoke(t, a, "GET", "/auth/callback/google", "code=ok&state="+url.QueryEscape(state.Value), state.Name+"="+state.Value)
-	if res.StatusCode != 303 {
+	res := invoke(t, a, "GET", "/auth/callback/google", "code="+code+"&state="+url.QueryEscape(state.Value), state.Name+"="+state.Value)
+	if res.StatusCode != 303 || (query != "" && res.Headers["Location"] != "/?"+query) {
 		t.Fatal(res.StatusCode)
 	}
 	for _, raw := range res.Cookies {

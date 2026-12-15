@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/aws/aws-lambda-go/lambda"
@@ -103,7 +104,7 @@ func Start() {
 
 func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	w.Header().Set("Referrer-Policy", "same-origin")
+	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https:; media-src 'self' https:; connect-src 'self' https:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
 	if r.Method != "GET" && (r.Method != "POST" || r.Header.Get("Origin") != a.origin) {
@@ -131,12 +132,16 @@ func cookie(w http.ResponseWriter, name, value string, age int) {
 	http.SetCookie(w, &http.Cookie{Name: name, Value: value, MaxAge: age, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
 
+// Invitations concatenate two UUIDs. Reject malformed tokens before
+// carrying them through the OAuth redirect.
+var inviteToken = regexp.MustCompile(`^([0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}){2}$`)
+
 func (a *app) login(w http.ResponseWriter, r *http.Request) error {
 	st, err := auth.NewOIDCState(auth.ProviderGoogle, r.URL.Query().Get("invite"))
 	if err != nil {
 		return err
 	}
-	if len(st.ReturnTo) > 64 {
+	if st.ReturnTo != "" && !inviteToken.MatchString(st.ReturnTo) {
 		return invalid
 	}
 	token, err := auth.SealState(a.seal, st)
