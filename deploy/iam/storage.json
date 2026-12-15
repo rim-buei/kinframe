@@ -1,0 +1,181 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListState",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket",
+        "s3:GetBucketLocation"
+      ],
+      "Resource": "arn:aws:s3:::STATE_BUCKET"
+    },
+    {
+      "Sid": "State",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": "arn:aws:s3:::STATE_BUCKET/kinframe/prod.tfstate"
+    },
+    {
+      "Sid": "Lock",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::STATE_BUCKET/kinframe/prod.tfstate.tflock"
+    },
+    {
+      "Sid": "CreateBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket"
+      ],
+      "Resource": "arn:aws:s3:::kinframe-media-*",
+      "Condition": {
+        "StringEquals": {
+          "s3:LocationConstraint": "ap-northeast-1"
+        }
+      }
+    },
+    {
+      "Sid": "ConfigureBucket",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket",
+        "s3:GetBucketLocation",
+        "s3:GetBucketPolicy",
+        "s3:GetBucketAcl",
+        "s3:GetBucketCORS",
+        "s3:GetBucketWebsite",
+        "s3:GetBucketVersioning",
+        "s3:GetAccelerateConfiguration",
+        "s3:GetBucketRequestPayment",
+        "s3:GetBucketLogging",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetReplicationConfiguration",
+        "s3:GetEncryptionConfiguration",
+        "s3:GetBucketObjectLockConfiguration",
+        "s3:GetBucketTagging",
+        "s3:GetBucketPublicAccessBlock",
+        "s3:GetBucketAbac",
+        "s3:ListTagsForResource",
+        "s3:PutBucketPublicAccessBlock",
+        "s3:GetBucketNotification",
+        "s3:PutBucketNotification",
+        "s3:PutBucketCORS",
+        "s3:PutLifecycleConfiguration",
+        "s3:PutBucketTagging",
+        "s3:TagResource",
+        "s3:UntagResource"
+      ],
+      "Resource": "arn:aws:s3:::kinframe-media-*",
+      "Condition": {
+        "StringEquals": {
+          "s3:ResourceAccount": "ACCOUNT_ID"
+        }
+      }
+    },
+    {
+      "Sid": "Table",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:CreateTable",
+        "dynamodb:DescribeTable",
+        "dynamodb:UpdateTable",
+        "dynamodb:DescribeContinuousBackups",
+        "dynamodb:UpdateContinuousBackups",
+        "dynamodb:DescribeTimeToLive",
+        "dynamodb:UpdateTimeToLive",
+        "dynamodb:ListTagsOfResource",
+        "dynamodb:TagResource",
+        "dynamodb:UntagResource"
+      ],
+      "Resource": "arn:aws:dynamodb:ap-northeast-1:ACCOUNT_ID:table/kinframe"
+    },
+    {
+      "Sid": "SecretMetadata",
+      "Effect": "Allow",
+      "Action": [
+        "secretsmanager:DescribeSecret",
+        "secretsmanager:GetResourcePolicy"
+      ],
+      "Resource": "arn:aws:secretsmanager:ap-northeast-1:ACCOUNT_ID:secret:kinframe/login-??????"
+    },
+    {
+      "Sid": "BackupVault",
+      "Effect": "Allow",
+      "Action": [
+        "backup:CreateBackupVault",
+        "backup:DescribeBackupVault",
+        "backup:ListTags",
+        "backup:TagResource",
+        "backup:UntagResource"
+      ],
+      "Resource": "arn:aws:backup:ap-northeast-1:ACCOUNT_ID:backup-vault:kinframe"
+    },
+    {
+      "Sid": "CreatePlan",
+      "Effect": "Allow",
+      "Action": [
+        "backup:CreateBackupPlan",
+        "backup:TagResource"
+      ],
+      "Resource": "arn:aws:backup:ap-northeast-1:ACCOUNT_ID:backup-plan:*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Application": "kinframe"
+        }
+      }
+    },
+    {
+      "Sid": "BackupPlan",
+      "Effect": "Allow",
+      "Action": [
+        "backup:GetBackupPlan",
+        "backup:UpdateBackupPlan",
+        "backup:CreateBackupSelection",
+        "backup:GetBackupSelection",
+        "backup:DeleteBackupSelection",
+        "backup:ListBackupSelections",
+        "backup:ListTags",
+        "backup:UntagResource"
+      ],
+      "Resource": "arn:aws:backup:ap-northeast-1:ACCOUNT_ID:backup-plan:*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Application": "kinframe"
+        }
+      }
+    },
+    {
+      "Sid": "VaultStorage",
+      "Effect": "Allow",
+      "Action": [
+        "backup-storage:MountCapsule"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "BackupKey",
+      "Effect": "Allow",
+      "Action": [
+        "kms:CreateGrant",
+        "kms:DescribeKey",
+        "kms:Decrypt",
+        "kms:GenerateDataKey",
+        "kms:RetireGrant"
+      ],
+      "Resource": "arn:aws:kms:ap-northeast-1:ACCOUNT_ID:key/*",
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": "backup.ap-northeast-1.amazonaws.com"
+        }
+      }
+    }
+  ]
+}

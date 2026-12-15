@@ -1,0 +1,185 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "NewAPI",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:POST"
+      ],
+      "Resource": "arn:aws:apigateway:ap-northeast-1::/apis",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Application": "kinframe"
+        }
+      }
+    },
+    {
+      "Sid": "NewRoutes",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:GET",
+        "apigateway:POST"
+      ],
+      "Resource": [
+        "arn:aws:apigateway:ap-northeast-1::/apis/API_ID/routes",
+        "arn:aws:apigateway:ap-northeast-1::/apis/API_ID/integrations",
+        "arn:aws:apigateway:ap-northeast-1::/apis/API_ID/stages"
+      ]
+    },
+    {
+      "Sid": "HTTPRoutes",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:GET",
+        "apigateway:PATCH",
+        "apigateway:DELETE"
+      ],
+      "Resource": [
+        "arn:aws:apigateway:ap-northeast-1::/apis/API_ID/routes/*",
+        "arn:aws:apigateway:ap-northeast-1::/apis/API_ID/integrations/*",
+        "arn:aws:apigateway:ap-northeast-1::/apis/API_ID/stages/$default"
+      ]
+    },
+    {
+      "Sid": "APISettings",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:GET",
+        "apigateway:PATCH"
+      ],
+      "Resource": "arn:aws:apigateway:ap-northeast-1::/apis/API_ID",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Application": "kinframe"
+        }
+      }
+    },
+    {
+      "Sid": "APITags",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:GET",
+        "apigateway:PUT",
+        "apigateway:DELETE"
+      ],
+      "Resource": "arn:aws:apigateway:ap-northeast-1::/tags/*apigateway*ap-northeast-1*apis*API_ID*"
+    },
+    {
+      "Sid": "NewDistribution",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:CreateDistribution"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Application": "kinframe"
+        }
+      }
+    },
+    {
+      "Sid": "Distribution",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:GetDistribution",
+        "cloudfront:GetDistributionConfig",
+        "cloudfront:UpdateDistribution",
+        "cloudfront:ListTagsForResource",
+        "cloudfront:UntagResource"
+      ],
+      "Resource": "arn:aws:cloudfront::ACCOUNT_ID:distribution/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Application": "kinframe"
+        }
+      }
+    },
+    {
+      "Sid": "DistributionTags",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:TagResource"
+      ],
+      "Resource": "arn:aws:cloudfront::ACCOUNT_ID:distribution/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Application": "kinframe"
+        }
+      }
+    },
+    {
+      "Sid": "LogDiscovery",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogGroups"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "Logs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogGroup",
+        "logs:PutRetentionPolicy",
+        "logs:DescribeMetricFilters",
+        "logs:PutMetricFilter",
+        "logs:DeleteMetricFilter",
+        "logs:ListTagsForResource",
+        "logs:TagResource",
+        "logs:UntagResource",
+        "logs:ListTagsLogGroup",
+        "logs:TagLogGroup",
+        "logs:UntagLogGroup"
+      ],
+      "Resource": [
+        "arn:aws:logs:ap-northeast-1:ACCOUNT_ID:log-group:/aws/lambda/kinframe-web",
+        "arn:aws:logs:ap-northeast-1:ACCOUNT_ID:log-group:/aws/lambda/kinframe-worker",
+        "arn:aws:logs:ap-northeast-1:ACCOUNT_ID:log-group:/aws/lambda/kinframe-web:*",
+        "arn:aws:logs:ap-northeast-1:ACCOUNT_ID:log-group:/aws/lambda/kinframe-worker:*"
+      ]
+    },
+    {
+      "Sid": "Alarms",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:PutMetricAlarm",
+        "cloudwatch:DescribeAlarms",
+        "cloudwatch:ListTagsForResource",
+        "cloudwatch:TagResource",
+        "cloudwatch:UntagResource"
+      ],
+      "Resource": "arn:aws:cloudwatch:ap-northeast-1:ACCOUNT_ID:alarm:kinframe-*"
+    },
+    {
+      "Sid": "Operations",
+      "Effect": "Allow",
+      "Action": [
+        "sns:CreateTopic",
+        "sns:GetTopicAttributes",
+        "sns:SetTopicAttributes",
+        "sns:Subscribe",
+        "sns:Unsubscribe",
+        "sns:GetSubscriptionAttributes",
+        "sns:SetSubscriptionAttributes",
+        "sns:ListSubscriptionsByTopic",
+        "sns:ListTagsForResource",
+        "sns:TagResource",
+        "sns:UntagResource"
+      ],
+      "Resource": "arn:aws:sns:ap-northeast-1:ACCOUNT_ID:kinframe-operations"
+    },
+    {
+      "Sid": "Budget",
+      "Effect": "Allow",
+      "Action": [
+        "budgets:ViewBudget",
+        "budgets:ModifyBudget",
+        "budgets:ListTagsForResource",
+        "budgets:TagResource",
+        "budgets:UntagResource"
+      ],
+      "Resource": "arn:aws:budgets::ACCOUNT_ID:budget/kinframe-account-monthly"
+    }
+  ]
+}

@@ -5,6 +5,8 @@ Terraform creates a new distribution, library table and private bucket. It does 
 
 ## Prerequisites
 
+For a dedicated operator role, see the [IAM policy templates](../deploy/iam/README.md).
+
 - Terraform 1.10 or newer in the 1.x series, Bash, AWS CLI v2, Docker
   with Buildx and a running daemon. Run from a trusted local checkout.
   The build targets Linux amd64. Other hosts need compatible emulation.

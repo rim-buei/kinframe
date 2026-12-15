@@ -1,0 +1,48 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "NewSubscription",
+      "Effect": "Allow",
+      "Action": [
+        "ce:CreateAnomalySubscription"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Application": "kinframe"
+        }
+      }
+    },
+    {
+      "Sid": "AnomalyAlerts",
+      "Effect": "Allow",
+      "Action": [
+        "ce:GetAnomalySubscriptions",
+        "ce:UpdateAnomalySubscription",
+        "ce:DeleteAnomalySubscription",
+        "ce:ListTagsForResource",
+        "ce:UntagResource"
+      ],
+      "Resource": "arn:aws:ce::ACCOUNT_ID:anomalysubscription/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Application": "kinframe"
+        }
+      }
+    },
+    {
+      "Sid": "TagSubscription",
+      "Effect": "Allow",
+      "Action": [
+        "ce:TagResource"
+      ],
+      "Resource": "arn:aws:ce::ACCOUNT_ID:anomalysubscription/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Application": "kinframe"
+        }
+      }
+    }
+  ]
+}
