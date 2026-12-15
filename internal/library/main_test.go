@@ -78,7 +78,18 @@ func TestCloudWorkflow(t *testing.T) {
 	request("/?invite="+token[1], "action=accept", "guest", 404)
 	request(albumURL, "", "guest", 200)
 	request(albumURL, "action=archive", "guest", 403)
+	request(space, "action=membership&user=U-guest&role=admin", "owner", 303)
+	delegated := request(space, "action=invite&role=editor", guest, 200)
+	link := regexp.MustCompile("invite=([0-9a-f-]{72})").FindString(delegated.Body.String())
+	if link == "" {
+		t.Fatal("missing delegated link")
+	}
+	check(a.save(ctx, session{metadata: metadata{PK: "session", SK: digest("visitor")}, User: "U-visitor"}))
+	request(space, "action=membership&user=U-guest&role=viewer", "owner", 303)
+	request("/?"+link, "action=accept", "visitor", 403)
 	request(space, "action=membership&user=U-guest&role=remove", "owner", 303)
+	request("/?"+link, "action=accept", "visitor", 404)
+	request(albumURL, "", "visitor", 404)
 	request(albumURL, "", "guest", 404)
 	data := testutil.JPEG(t)
 	out := request(albumURL, fmt.Sprintf("action=upload&name=trip.jpg&mime=image/jpeg&size=%d", len(data)), "owner", 200)

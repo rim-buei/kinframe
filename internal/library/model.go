@@ -30,7 +30,7 @@ type membership struct {
 
 type invitation struct {
 	metadata
-	Space, Name, Role, State string
+	Space, Name, Role, State, Issuer string
 }
 
 type spaceUsage struct {
