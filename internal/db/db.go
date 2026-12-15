@@ -8,12 +8,22 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 
 	_ "modernc.org/sqlite"
 )
 
 // SchemaVersion identifies the first production database format.
 const SchemaVersion = 1
+const ApplicationID = 0x4b494e46 // KINF
+
+// Compare tokens, preserving quoted values and significant operators.
+var tokens = regexp.MustCompile("'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|--[^\n]*|[a-zA-Z0-9_]+|[^[:space:]]")
+
+func definitionTokens(sql string) []string {
+	return slices.DeleteFunc(tokens.FindAllString(sql, -1), func(t string) bool { return len(t) >= 2 && t[:2] == "--" })
+}
 
 //go:embed schema.sql
 var schema string
@@ -74,6 +84,13 @@ func initialize(db *sql.DB, bucket, endpoint string) error {
 	if err := db.QueryRow(definitions).Scan(&actual); err != nil {
 		return err
 	}
+	var appID int
+	if err := db.QueryRow("PRAGMA application_id").Scan(&appID); err != nil {
+		return err
+	}
+	if (actual == "" && appID != 0) || (actual != "" && appID != ApplicationID) {
+		return fmt.Errorf("incompatible database application ID: %d", appID)
+	}
 	var version int
 	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
@@ -99,7 +116,7 @@ func initialize(db *sql.DB, bucket, endpoint string) error {
 		if err = reference.QueryRow(definitions).Scan(&expected); err != nil {
 			return err
 		}
-		if actual != expected {
+		if !slices.Equal(definitionTokens(actual), definitionTokens(expected)) {
 			return fmt.Errorf("incompatible database schema: use a fresh database or the matching kinframe build")
 		}
 	}

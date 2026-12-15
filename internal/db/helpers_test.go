@@ -101,7 +101,7 @@ func TestS3DestinationBinding(t *testing.T) {
 }
 
 func TestRejectIncompatibleVersion(t *testing.T) {
-	for _, pragma := range []string{"PRAGMA user_version=0", "PRAGMA user_version=2"} {
+	for _, pragma := range []string{"PRAGMA user_version=0", "PRAGMA user_version=2", "PRAGMA application_id=1"} {
 		path := filepath.Join(t.TempDir(), "library.db")
 		database, err := Open(path)
 		if err != nil {

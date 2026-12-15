@@ -188,4 +188,5 @@ FROM media m JOIN albums a ON a.id=m.album_id CROSS JOIN storage_destination d L
 UNION ALL
 SELECT media_id,kind,object_key,byte_size,sha256_hex,'STANDARD' FROM media_derivatives;
 
+PRAGMA application_id = 0x4B494E46;
 PRAGMA user_version = 1;

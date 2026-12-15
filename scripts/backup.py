@@ -38,7 +38,13 @@ def check_database(path, objects, markers, audit=False, moves=None):
             require(db.execute("PRAGMA user_version").fetchone() ==
                     reference.execute("PRAGMA user_version").fetchone(),
                     "Incompatible database schema version. Use the matching kinframe build.")
-            require(db.execute(definitions).fetchall() == reference.execute(definitions).fetchall(),
+            require(db.execute("PRAGMA application_id").fetchone() == (0x4B494E46,),
+                    "Incompatible database application ID")
+            def structure(connection):
+                pattern = re.compile(r"""'(?:''|[^'])*'|"(?:""|[^"])*"|--[^\n]*|[a-zA-Z0-9_]+|\S""")
+                return [token for (sql,) in connection.execute(definitions) if sql
+                        for token in pattern.findall(sql) if not token.startswith("--")]
+            require(structure(db) == structure(reference),
                     "Incompatible database schema. Use the matching kinframe build.")
         finally:
             reference.close()
