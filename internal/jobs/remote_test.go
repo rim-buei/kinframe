@@ -38,7 +38,7 @@ func TestRemoteCheckpoint(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err = database.Exec(`INSERT INTO accounts(id,provider,provider_subject,email)VALUES('u','google','u','u@example.org');
- INSERT INTO spaces(id,name,slug,created_by_account_id)VALUES('s','s','s','u');
+ INSERT INTO spaces(id,name,created_by_account_id)VALUES('s','s','u');
  INSERT INTO albums(id,space_id,title,created_by_account_id)VALUES('album','s','album','u');
  INSERT INTO media(id,album_id,space_id,kind,object_key,byte_size,content_type,sha256_hex,uploaded_by_account_id)
  SELECT k,'album','s','photo',k,100,'image/jpeg',lower(hex(zeroblob(32))),'u' FROM (SELECT 'a' k UNION ALL SELECT 'b');`)

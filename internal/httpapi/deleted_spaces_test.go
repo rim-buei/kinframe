@@ -25,7 +25,7 @@ func TestDeletedSpaceLifecycle(t *testing.T) {
 		}
 	}
 	del := url.Values{"confirm": {"delete"}}
-	purge := url.Values{"confirm": {"purge"}, "slug": {"family"}}
+	purge := url.Values{"confirm": {"purge"}, "name": {"Family"}}
 	inv, err := s.library.Spaces.CreateInvite(ctx, "s", "u", space.RoleViewer, nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +57,7 @@ func TestDeletedSpaceLifecycle(t *testing.T) {
 		t.Fatal(w.Body.String())
 	}
 	post("delete", del, 303)
-	post("purge", url.Values{"confirm": {"purge"}, "slug": {"wrong"}}, 404)
+	post("purge", url.Values{"confirm": {"purge"}, "name": {"wrong"}}, 404)
 	exec(`INSERT INTO jobs(id,type,album_id,space_id) VALUES('j','album_archive','a','s');
  INSERT INTO space_settings(space_id) VALUES ('s');
  INSERT INTO media_derivatives(id,media_id,kind,sha256_hex,object_key,byte_size,width,height) VALUES('t','p','thumb',lower(hex(zeroblob(32))),'t.jpg',5,1,1)`)

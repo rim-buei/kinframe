@@ -22,7 +22,6 @@ func spaceJSON(sw space.SpaceWithRole) map[string]any {
 	return map[string]any{
 		"id":         sw.Space.ID,
 		"name":       sw.Space.Name,
-		"slug":       sw.Space.Slug,
 		"role":       sw.Role,
 		"created_at": sw.Space.CreatedAt.UTC().Format(time.RFC3339),
 	}

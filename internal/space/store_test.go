@@ -30,7 +30,7 @@ func TestCreateListInviteAccept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sw.Role != RoleOwner || sw.Space.Slug != "family" {
+	if sw.Role != RoleOwner {
 		t.Fatalf("unexpected: %+v", sw)
 	}
 

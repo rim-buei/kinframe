@@ -21,7 +21,7 @@ func albumServer(t *testing.T) *Server {
 	database := testutil.Database(t, t.TempDir())
 	_, err := database.Exec(`
  INSERT INTO accounts(id,provider,provider_subject,email) VALUES ('u','google','sub','u@example.org');
- INSERT INTO spaces(id,name,slug,created_by_account_id) VALUES ('s','Family','family','u');
+ INSERT INTO spaces(id,name,created_by_account_id) VALUES ('s','Family','u');
  INSERT INTO memberships(id,space_id,account_id,role) VALUES ('m','s','u','owner');
  INSERT INTO albums(id,space_id,title,created_by_account_id) VALUES ('a','s','Trip','u'),('b','s','Home','u');
  INSERT INTO media(id,album_id,space_id,kind,sha256_hex,object_key,byte_size,content_type,uploaded_by_account_id)

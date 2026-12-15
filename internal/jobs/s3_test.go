@@ -93,7 +93,7 @@ func TestS3AlbumLifecycle(t *testing.T) {
 	}
 	defer database.Close()
 	_, err = database.Exec(`INSERT INTO accounts(id,provider,provider_subject,email) VALUES ('u','google','u','u@example.org');
- INSERT INTO spaces(id,name,slug,created_by_account_id) VALUES ('s','s','s','u');
+ INSERT INTO spaces(id,name,created_by_account_id) VALUES ('s','s','u');
  INSERT INTO memberships(id,space_id,account_id,role) VALUES ('m','s','u','owner');`)
 	if err != nil {
 		t.Fatal(err)

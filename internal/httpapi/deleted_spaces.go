@@ -35,7 +35,7 @@ func (s *Server) handleSpacePurge(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Confirm permanent deletion.", 400)
 		return
 	}
-	s.finishSpaceChange(w, r, s.library.Media.PurgeSpace(r.Context(), chi.URLParam(r, "spaceID"), a.ID, r.PostFormValue("slug")))
+	s.finishSpaceChange(w, r, s.library.Media.PurgeSpace(r.Context(), chi.URLParam(r, "spaceID"), a.ID, r.PostFormValue("name")))
 }
 
 func (s *Server) finishSpaceChange(w http.ResponseWriter, r *http.Request, err error) {

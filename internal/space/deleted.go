@@ -9,12 +9,12 @@ import (
 )
 
 type DeletedSpace struct {
-	ID, Name, Slug string
-	DeletedAt      time.Time
+	ID, Name  string
+	DeletedAt time.Time
 }
 
 func (s *Store) DeletedSpaces(ctx context.Context, account string) ([]DeletedSpace, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT s.id,s.name,s.slug,s.deleted_at FROM spaces s
+	rows, err := s.db.QueryContext(ctx, `SELECT s.id,s.name,s.deleted_at FROM spaces s
  JOIN memberships m ON m.space_id=s.id WHERE m.account_id=? AND m.role='owner'
  AND s.deleted_at IS NOT NULL ORDER BY s.deleted_at DESC,s.id`, account)
 	if err != nil {
@@ -24,7 +24,7 @@ func (s *Store) DeletedSpaces(ctx context.Context, account string) ([]DeletedSpa
 	var out []DeletedSpace
 	for rows.Next() {
 		var sp DeletedSpace
-		if err := rows.Scan(&sp.ID, &sp.Name, &sp.Slug, database.Time(&sp.DeletedAt)); err != nil {
+		if err := rows.Scan(&sp.ID, &sp.Name, database.Time(&sp.DeletedAt)); err != nil {
 			return nil, err
 		}
 		out = append(out, sp)

@@ -26,12 +26,3 @@ func TestParseInviteRole(t *testing.T) {
 		t.Fatalf("got %v %v", r, err)
 	}
 }
-
-func TestSlugify(t *testing.T) {
-	if got := Slugify(" Family Photos "); got != "family-photos" {
-		t.Fatalf("got %q", got)
-	}
-	if got := Slugify("@@@"); got != "space" {
-		t.Fatalf("got %q", got)
-	}
-}

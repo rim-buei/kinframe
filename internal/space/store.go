@@ -29,7 +29,6 @@ var (
 type Space struct {
 	ID                 string
 	Name               string
-	Slug               string
 	CreatedByAccountID string
 	CreatedAt          time.Time
 	DeletedAt          *time.Time
@@ -98,21 +97,12 @@ func (s *Store) CreateSpace(ctx context.Context, name, createdByAccountID string
 	if name == "" {
 		return SpaceWithRole{}, validation.Error("name required")
 	}
-	slug, err := UniqueSlug(name, func(candidate string) (bool, error) {
-		var n int
-		err := s.db.QueryRowContext(ctx, `SELECT COUNT(1) FROM spaces WHERE slug = ?`, candidate).Scan(&n)
-		return n == 0, err
-	})
-	if err != nil {
-		return SpaceWithRole{}, err
-	}
-
 	spaceID := uuid.NewString()
 	memberID := uuid.NewString()
-	err = database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
+	err := database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `
-INSERT INTO spaces (id, name, slug, created_by_account_id) VALUES (?, ?, ?, ?)
-`, spaceID, name, slug, createdByAccountID)
+INSERT INTO spaces (id, name, created_by_account_id) VALUES (?, ?, ?)
+`, spaceID, name, createdByAccountID)
 		if err != nil {
 			return fmt.Errorf("insert space: %w", err)
 		}
@@ -143,7 +133,7 @@ INSERT INTO space_settings (space_id, theme_id) VALUES (?, 'default')
 // ListSpacesForAccount returns non-deleted spaces the account belongs to.
 func (s *Store) ListSpacesForAccount(ctx context.Context, accountID string) ([]SpaceWithRole, error) {
 	const q = `
-SELECT sp.id, sp.name, sp.slug, sp.created_by_account_id, sp.created_at, sp.deleted_at, m.role
+SELECT sp.id, sp.name, sp.created_by_account_id, sp.created_at, sp.deleted_at, m.role
 FROM spaces sp
 JOIN memberships m ON m.space_id = sp.id
 WHERE m.account_id = ? AND sp.deleted_at IS NULL
@@ -159,7 +149,7 @@ ORDER BY sp.created_at DESC
 		var sw SpaceWithRole
 
 		var role string
-		if err := rows.Scan(&sw.Space.ID, &sw.Space.Name, &sw.Space.Slug, &sw.Space.CreatedByAccountID, database.Time(&sw.Space.CreatedAt), database.OptionalTime(&sw.Space.DeletedAt), &role); err != nil {
+		if err := rows.Scan(&sw.Space.ID, &sw.Space.Name, &sw.Space.CreatedByAccountID, database.Time(&sw.Space.CreatedAt), database.OptionalTime(&sw.Space.DeletedAt), &role); err != nil {
 			return nil, err
 		}
 		sw.Role = Role(role)
@@ -171,14 +161,14 @@ ORDER BY sp.created_at DESC
 // GetSpace loads a space by immutable ID (includes soft-deleted for auth checks).
 func (s *Store) GetSpace(ctx context.Context, spaceID string) (Space, error) {
 	const q = `
-SELECT id, name, slug, created_by_account_id, created_at, deleted_at
+SELECT id, name, created_by_account_id, created_at, deleted_at
 FROM spaces WHERE id = ?
 LIMIT 1
 `
 	var sp Space
 
 	err := s.db.QueryRowContext(ctx, q, spaceID).Scan(
-		&sp.ID, &sp.Name, &sp.Slug, &sp.CreatedByAccountID, database.Time(&sp.CreatedAt), database.OptionalTime(&sp.DeletedAt),
+		&sp.ID, &sp.Name, &sp.CreatedByAccountID, database.Time(&sp.CreatedAt), database.OptionalTime(&sp.DeletedAt),
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Space{}, ErrNotFound

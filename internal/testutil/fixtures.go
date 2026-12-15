@@ -29,7 +29,7 @@ func Family(t testing.TB, dir string) *sql.DB {
 	database := Database(t, dir)
 	_, err := database.Exec(`
 INSERT INTO accounts (id,provider,provider_subject,email,display_name) VALUES ('a1','google','s1','a@example.com','A');
-INSERT INTO spaces (id,name,slug,created_by_account_id) VALUES ('sp1','S','s','a1');
+INSERT INTO spaces (id,name,created_by_account_id) VALUES ('sp1','S','a1');
 INSERT INTO memberships (id,space_id,account_id,role) VALUES ('m1','sp1','a1','owner');`)
 	if err != nil {
 		t.Fatal(err)

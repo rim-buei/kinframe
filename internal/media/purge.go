@@ -138,12 +138,12 @@ func (s *Store) CleanupObjects(ctx context.Context) error {
 
 // PurgeSpace keeps ownership, typed confirmation and object cleanup in the
 // same transaction. Queued archive jobs must finish before permanent removal.
-func (s *Store) PurgeSpace(ctx context.Context, id, account, slug string) error {
+func (s *Store) PurgeSpace(ctx context.Context, id, account, name string) error {
 	return database.WithTx(ctx, s.db, func(tx *sql.Tx) error {
 		var allowed, busy bool
 		err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM spaces s JOIN memberships m ON s.id=m.space_id
- WHERE s.id=? AND s.slug=? AND s.deleted_at IS NOT NULL AND m.account_id=? AND m.role='owner'),
- EXISTS(SELECT 1 FROM jobs WHERE space_id=? AND status IN ('queued','running'))`, id, slug, account, id).Scan(&allowed, &busy)
+ WHERE s.id=? AND s.name=? AND s.deleted_at IS NOT NULL AND m.account_id=? AND m.role='owner'),
+ EXISTS(SELECT 1 FROM jobs WHERE space_id=? AND status IN ('queued','running'))`, id, name, account, id).Scan(&allowed, &busy)
 		if err != nil {
 			return err
 		}

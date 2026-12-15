@@ -79,7 +79,7 @@ func TestSelectionForm(t *testing.T) {
 	exec(`INSERT INTO media(id,album_id,space_id,kind,sha256_hex,object_key,byte_size,content_type,uploaded_by_account_id)
  VALUES ('q','a','s','photo',lower(hex(zeroblob(32))),'q.jpg',10,'image/jpeg','u');
  UPDATE media SET is_cover=1,upload_key='key',upload_album_id='a' WHERE id='p';
- INSERT INTO spaces(id,name,slug,created_by_account_id) VALUES ('other','Other','other','u');
+ INSERT INTO spaces(id,name,created_by_account_id) VALUES ('other','Other','u');
  INSERT INTO albums(id,space_id,title,created_by_account_id) VALUES ('c','other','Other','u');
  UPDATE memberships SET role='viewer';`)
 	if w := submit("delete", "", "p"); w.Code != 403 {

@@ -26,7 +26,7 @@ class RecoveryTest(unittest.TestCase):
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript("""
             INSERT INTO accounts(id,provider,provider_subject,email) VALUES ('u','google','u','test@example.org');
-            INSERT INTO spaces(id,name,slug,created_by_account_id) VALUES ('s','Space','space','u');
+            INSERT INTO spaces(id,name,created_by_account_id) VALUES ('s','Space','u');
             INSERT INTO albums(id,space_id,title,archive_state,created_by_account_id) VALUES ('a','s','Album','glacier','u');
         """)
         self.db.execute("""

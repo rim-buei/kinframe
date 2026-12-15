@@ -16,7 +16,6 @@ CREATE UNIQUE INDEX one_instance_admin ON accounts(is_instance_admin) WHERE is_i
 CREATE TABLE spaces (
     id TEXT PRIMARY KEY NOT NULL,
     name TEXT NOT NULL,
-    slug TEXT NOT NULL UNIQUE,
     created_by_account_id TEXT NOT NULL REFERENCES accounts(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     deleted_at TEXT
