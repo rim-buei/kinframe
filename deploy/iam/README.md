@@ -15,6 +15,9 @@ shared accounts. Do not grant this role to untrusted CI or pull requests.
 
 ## Generate JSON
 
+The renderer uses only Bash builtins. Run `bash deploy/iam/render.sh --help`
+for options or `bash deploy/iam/test_render.sh` to test the templates.
+
 Run from the repository root. Use the target account ID and the exact
 existing IAM user or role ARN that will assume the deployment role. Do not
 use an STS session ARN, account root, an access key or a secret.
@@ -24,8 +27,8 @@ ACCOUNT=123456789012
 SOURCE="arn:aws:iam::${ACCOUNT}:role/YourOperatorRole"
 OUT=$(mktemp -d)
 echo "$OUT"
-python3 deploy/iam/render.py trust --principal "$SOURCE" > "$OUT/trust.json"
-python3 deploy/iam/render.py bootstrap --account "$ACCOUNT" > "$OUT/bootstrap.json"
+bash deploy/iam/render.sh trust --principal "$SOURCE" > "$OUT/trust.json"
+bash deploy/iam/render.sh bootstrap --account "$ACCOUNT" > "$OUT/bootstrap.json"
 ```
 
 1. In IAM, create a role named `KinframeTerraform` using the generated
@@ -44,12 +47,12 @@ python3 deploy/iam/render.py bootstrap --account "$ACCOUNT" > "$OUT/bootstrap.js
 ```sh
 BUCKET=kinframe-state-replace-with-the-actual-name
 for policy in storage compute edge-operations; do
-  python3 deploy/iam/render.py "$policy" --account "$ACCOUNT" --bucket "$BUCKET" > "$OUT/$policy.json" || break
+  bash deploy/iam/render.sh "$policy" --account "$ACCOUNT" --bucket "$BUCKET" > "$OUT/$policy.json" || break
 done
 ```
 
 Only if setting `anomaly_monitor_arn`, also generate and attach
-`python3 deploy/iam/render.py optional-anomalies --account "$ACCOUNT"`.
+`bash deploy/iam/render.sh optional-anomalies --account "$ACCOUNT"`.
 The regular USD 5 budget is already in edge-operations.
 
 ## Run and tighten
@@ -78,7 +81,7 @@ rely on REST API tag inheritance. After apply, use the API ID from
 and replace the edge-operations policy with the output of:
 
 ```sh
-python3 deploy/iam/render.py edge-operations --account "$ACCOUNT" --api-id "$API_ID"
+bash deploy/iam/render.sh edge-operations --account "$ACCOUNT" --api-id "$API_ID"
 ```
 
 Review generated policies with IAM Access Analyzer and test a real plan
