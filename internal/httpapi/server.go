@@ -119,7 +119,7 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 
 	r.Get("/themes/{themeID}/static/*", s.handleThemeStatic)
 
-	root.Route("/api", func(api chi.Router) {
+	root.Route("/api/v1", func(api chi.Router) {
 		r := api.With(standard)
 		r.Get("/", s.handleAPIRoot)
 		r.Get("/me", s.handleMe)

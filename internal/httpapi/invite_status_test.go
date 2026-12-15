@@ -31,7 +31,7 @@ func TestInviteStatusMatchesAvailability(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			page := albumRequest(s, "GET", "/spaces/family", "u")
+			page := albumRequest(s, "GET", "/spaces/s", "u")
 			if page.Code != 200 || !strings.Contains(page.Body.String(), "<td>"+state+"</td>") {
 				t.Fatal("wrong page status", page.Code)
 			}
@@ -39,7 +39,7 @@ func TestInviteStatusMatchesAvailability(t *testing.T) {
 			if strings.Contains(page.Body.String(), inv.Invite.ID+"/revoke") != active {
 				t.Fatal("wrong revoke control")
 			}
-			api := albumRequest(s, "GET", "/api/spaces/s/invites", "u")
+			api := albumRequest(s, "GET", "/api/v1/spaces/s/invites", "u")
 			if api.Code != 200 || !strings.Contains(api.Body.String(), `"status":"`+state+`"`) {
 				t.Fatal("wrong API status", api.Code)
 			}

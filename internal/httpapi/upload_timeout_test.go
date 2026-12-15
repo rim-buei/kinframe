@@ -18,7 +18,7 @@ func (w *uploadRecorder) SetReadDeadline(deadline time.Time) error {
 
 func TestUploadReadDeadline(t *testing.T) {
 	s := albumServer(t)
-	for _, path := range []string{"/albums/b/upload", "/api/albums/b/media", "/albums/b/delete"} {
+	for _, path := range []string{"/albums/b/upload", "/api/v1/albums/b/media", "/albums/b/delete"} {
 		w := &uploadRecorder{ResponseRecorder: httptest.NewRecorder()}
 		s.http.Handler.ServeHTTP(w, httptest.NewRequest("POST", path, nil))
 		if path == "/albums/b/delete" {

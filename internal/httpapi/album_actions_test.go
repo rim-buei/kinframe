@@ -52,7 +52,7 @@ func albumRequest(s *Server, method, path, user string) *httptest.ResponseRecord
 
 func TestAlbumJobRoutes(t *testing.T) {
 	for _, action := range []string{"archive", "restore"} {
-		for _, prefix := range []string{"", "/api"} {
+		for _, prefix := range []string{"", "/api/v1"} {
 			t.Run(prefix+"/"+action, func(t *testing.T) {
 				s := albumServer(t)
 				path := prefix + "/albums/a/" + action
@@ -132,22 +132,22 @@ func TestAlbumDeletionScope(t *testing.T) {
 	if w := post("a"); !strings.Contains(w.Header().Get("Location"), "flash=Deleted") {
 		t.Fatal(w.Header())
 	}
-	if w := albumRequest(s, "DELETE", "/api/media/p", "outsider"); w.Code != 403 {
+	if w := albumRequest(s, "DELETE", "/api/v1/media/p", "outsider"); w.Code != 403 {
 		t.Fatal(w.Code)
 	}
-	if w := albumRequest(s, "DELETE", "/api/media/p", "u"); w.Code != 204 {
+	if w := albumRequest(s, "DELETE", "/api/v1/media/p", "u"); w.Code != 204 {
 		t.Fatal(w.Code)
 	}
 }
 
 func TestUploadAuthorizationBeforeParsing(t *testing.T) {
 	s := albumServer(t)
-	for _, path := range []string{"/albums/a/upload", "/api/albums/a/media"} {
+	for _, path := range []string{"/albums/a/upload", "/api/v1/albums/a/media"} {
 		if w := albumRequest(s, "POST", path, "outsider"); w.Code != 403 {
 			t.Fatal(path, w.Code)
 		}
 		w := albumRequest(s, "POST", path, "u")
-		if strings.HasPrefix(path, "/api") {
+		if strings.HasPrefix(path, "/api/v1") {
 			if w.Code != 400 || !strings.Contains(w.Body.String(), "invalid multipart form") {
 				t.Fatal(w.Code, w.Body.String())
 			}
@@ -158,7 +158,7 @@ func TestUploadAuthorizationBeforeParsing(t *testing.T) {
 }
 
 func TestAlbumJPEGUpload(t *testing.T) {
-	for _, path := range []string{"/albums/b/upload", "/api/albums/b/media"} {
+	for _, path := range []string{"/albums/b/upload", "/api/v1/albums/b/media"} {
 		t.Run(path, func(t *testing.T) {
 			s := albumServer(t)
 			var body bytes.Buffer
@@ -178,7 +178,7 @@ func TestAlbumJPEGUpload(t *testing.T) {
 			r.Header.Set("Content-Type", form.FormDataContentType())
 			w := httptest.NewRecorder()
 			s.http.Handler.ServeHTTP(w, r)
-			if strings.HasPrefix(path, "/api") {
+			if strings.HasPrefix(path, "/api/v1") {
 				if w.Code != http.StatusCreated {
 					t.Fatal(w.Code, w.Body.String())
 				}
@@ -189,7 +189,7 @@ func TestAlbumJPEGUpload(t *testing.T) {
 			if err != nil || len(items) != 1 || items[0].UploadedByAccountID != "u" {
 				t.Fatal(items, err)
 			}
-			preview := albumRequest(s, "GET", "/api/media/"+items[0].ID+"/file?kind=preview", "u")
+			preview := albumRequest(s, "GET", "/api/v1/media/"+items[0].ID+"/file?kind=preview", "u")
 			if _, err = jpeg.Decode(preview.Body); err != nil {
 				t.Fatal(err)
 			}

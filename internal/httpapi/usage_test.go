@@ -11,7 +11,7 @@ func TestStorageBreakdown(t *testing.T) {
  UPDATE memberships SET role='admin'`); err != nil {
 		t.Fatal(err)
 	}
-	const path = "/spaces/family/storage"
+	const path = "/spaces/s/storage"
 	for _, want := range []string{"115 B in this space, including 0 B", "115 B in this space, including 115 B"} {
 		w := albumRequest(s, "GET", path, "u")
 		if w.Code != 200 || !strings.Contains(w.Body.String(), want) || !strings.Contains(w.Body.String(), "available on the shared") {
@@ -39,7 +39,7 @@ func TestStorageByClass(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		w := albumRequest(s, "GET", "/spaces/family/storage", "u")
+		w := albumRequest(s, "GET", "/spaces/s/storage", "u")
 		for _, want := range []string{"Standard</th><td>5 B", "Glacier Deep Archive</th><td>100 B", "100 B archived", "105 B in this space"} {
 			if w.Code != 200 || !strings.Contains(w.Body.String(), want) {
 				t.Fatal(w.Code, want)

@@ -102,7 +102,7 @@ func (l *requestLimits) handler(next http.Handler) http.Handler {
 			if seconds := l.wait(rateKey{l.client(r), group}, rate, time.Now()); seconds > 0 {
 				w.Header().Set("Retry-After", strconv.Itoa(seconds))
 				const message = "Too many requests. Please retry shortly."
-				if strings.HasPrefix(r.URL.Path, "/api/") {
+				if strings.HasPrefix(r.URL.Path, "/api/v1/") {
 					writeJSON(w, 429, map[string]string{"error": message})
 				} else {
 					http.Error(w, message, 429)

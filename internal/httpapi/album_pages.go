@@ -66,7 +66,7 @@ func (s *Server) handleAlbumPage(w http.ResponseWriter, r *http.Request) {
 		"LastItem":    (number-1)*page.Size + len(items),
 		"Sort":        mode,
 		"Targets":     targets,
-		"SpaceSlug":   sp.Slug,
+		"SpaceID":     sp.ID,
 		"SpaceName":   sp.Name,
 		"CanEdit":     m.Role.CanEditContent(),
 		"CanArchive":  m.Role.CanArchive(),
@@ -160,7 +160,7 @@ func (s *Server) handleAlbumDeleteForm(w http.ResponseWriter, r *http.Request) {
 		s.redirectAlbum(w, r, access.Album.ID, "", err)
 		return
 	}
-	http.Redirect(w, r, "/spaces/"+access.Space.Slug+"?flash="+url.QueryEscape("Album deleted"), http.StatusFound)
+	http.Redirect(w, r, "/spaces/"+access.Space.ID+"?flash="+url.QueryEscape("Album deleted"), http.StatusFound)
 }
 
 func (s *Server) handleAlbumEditForm(w http.ResponseWriter, r *http.Request) {

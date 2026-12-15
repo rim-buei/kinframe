@@ -29,7 +29,7 @@ func TestChunkResume(t *testing.T) {
 	}
 	s.library.Media = media.NewStore(s.db, objects, 8<<20)
 	ctx := auth.ContextWithAccount(t.Context(), auth.Account{ID: "u"})
-	const path = "/api/albums/b/media/chunks/11111111-2222-4333-8444-555555555555"
+	const path = "/api/v1/albums/b/media/chunks/11111111-2222-4333-8444-555555555555"
 	raw := append(testutil.JPEG(t), make([]byte, chunkSize)...)
 	put := func(offset int64, data []byte, want int) {
 		t.Helper()
@@ -137,7 +137,7 @@ func TestPartialUploadIsolationAndExpiry(t *testing.T) {
 
 func TestChunkAuthorizationAndLimit(t *testing.T) {
 	s := albumServer(t)
-	const path = "/api/albums/b/media/chunks/11111111-2222-4333-8444-555555555555"
+	const path = "/api/v1/albums/b/media/chunks/11111111-2222-4333-8444-555555555555"
 	ctx := auth.ContextWithAccount(t.Context(), auth.Account{ID: "u"})
 	request := func(want int) {
 		t.Helper()

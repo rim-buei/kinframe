@@ -43,7 +43,7 @@ func TestLoginThrottleAndProxy(t *testing.T) {
 			t.Fatal(w.Code)
 		}
 	}
-	if w := albumRequest(s, "GET", "/api/me", ""); w.Code != 401 {
+	if w := albumRequest(s, "GET", "/api/v1/me", ""); w.Code != 401 {
 		t.Fatal(w.Code)
 	}
 }

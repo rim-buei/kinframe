@@ -2,6 +2,7 @@ package space
 
 import (
 	"fmt"
+	"github.com/google/uuid"
 	"regexp"
 	"strings"
 	"unicode"
@@ -32,6 +33,9 @@ func Slugify(name string) string {
 // UniqueSlug appends -2, -3, ... until availableFn returns true.
 func UniqueSlug(base string, availableFn func(slug string) (bool, error)) (string, error) {
 	base = Slugify(base)
+	if _, err := uuid.Parse(base); err == nil {
+		base = "space-" + base
+	}
 	for i := 0; i < 1000; i++ {
 		candidate := base
 		if i > 0 {

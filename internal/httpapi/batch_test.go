@@ -81,7 +81,7 @@ func TestUploadKeyAPI(t *testing.T) {
 		if err = form.Close(); err != nil {
 			t.Fatal(err)
 		}
-		r := httptest.NewRequestWithContext(ctx, "POST", "/api/albums/b/media", &body)
+		r := httptest.NewRequestWithContext(ctx, "POST", "/api/v1/albums/b/media", &body)
 		r.Header.Set("Content-Type", form.FormDataContentType())
 		r.Header.Set("Idempotency-Key", tc.key)
 		w := httptest.NewRecorder()
@@ -107,9 +107,9 @@ func TestUploadCapacityRefusal(t *testing.T) {
 	}
 	part.Write(testutil.JPEG(t))
 	form.Close()
-	post := httptest.NewRequestWithContext(ctx, "POST", "/api/albums/b/media", &body)
+	post := httptest.NewRequestWithContext(ctx, "POST", "/api/v1/albums/b/media", &body)
 	post.Header.Set("Content-Type", form.FormDataContentType())
-	put := httptest.NewRequestWithContext(ctx, "PUT", "/api/albums/b/media/chunks/11111111-2222-4333-8444-555555555555", nil)
+	put := httptest.NewRequestWithContext(ctx, "PUT", "/api/v1/albums/b/media/chunks/11111111-2222-4333-8444-555555555555", nil)
 	put.Header.Set("Content-Type", "image/jpeg")
 	put.Header.Set("Upload-Length", "1234")
 	put.Header.Set("Upload-Offset", "0")

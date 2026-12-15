@@ -168,16 +168,16 @@ ORDER BY sp.created_at DESC
 	return out, rows.Err()
 }
 
-// GetSpace loads a space by id or slug (includes soft-deleted for auth checks).
-func (s *Store) GetSpace(ctx context.Context, idOrSlug string) (Space, error) {
+// GetSpace loads a space by immutable ID (includes soft-deleted for auth checks).
+func (s *Store) GetSpace(ctx context.Context, spaceID string) (Space, error) {
 	const q = `
 SELECT id, name, slug, created_by_account_id, created_at, deleted_at
-FROM spaces WHERE id = ? OR slug = ?
+FROM spaces WHERE id = ?
 LIMIT 1
 `
 	var sp Space
 
-	err := s.db.QueryRowContext(ctx, q, idOrSlug, idOrSlug).Scan(
+	err := s.db.QueryRowContext(ctx, q, spaceID).Scan(
 		&sp.ID, &sp.Name, &sp.Slug, &sp.CreatedByAccountID, database.Time(&sp.CreatedAt), database.OptionalTime(&sp.DeletedAt),
 	)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -233,8 +233,8 @@ WHERE space_id = ? AND account_id = ?
 }
 
 // RequireMembership loads space + membership and checks min role. Rejects deleted spaces.
-func (s *Store) RequireMembership(ctx context.Context, idOrSlug, accountID string, min Role) (Space, Membership, error) {
-	sp, err := s.GetSpace(ctx, idOrSlug)
+func (s *Store) RequireMembership(ctx context.Context, spaceID, accountID string, min Role) (Space, Membership, error) {
+	sp, err := s.GetSpace(ctx, spaceID)
 	if err != nil {
 		return Space{}, Membership{}, err
 	}

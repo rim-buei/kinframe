@@ -19,7 +19,7 @@ func TestVideoRangesAndArchive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := "/api/media/" + item.ID + "/file?kind="
+	base := "/api/v1/media/" + item.ID + "/file?kind="
 	request := func() *httptest.ResponseRecorder {
 		r := httptest.NewRequestWithContext(ctx, "GET", base+"original", nil)
 		r.Header.Set("Range", "bytes=10-29")
@@ -36,7 +36,7 @@ func TestVideoRangesAndArchive(t *testing.T) {
 	if w := albumRequest(s, "GET", "/albums/b", "u"); !strings.Contains(w.Body.String(), "data-video") {
 		t.Fatal("missing player link")
 	}
-	compatible := "/api/media/" + item.ID + "/compatible"
+	compatible := "/api/v1/media/" + item.ID + "/compatible"
 	if w := albumRequest(s, "POST", compatible, "u"); w.Code != 200 || w.Header().Get("Content-Type") != "video/mp4" || !bytes.Contains(w.Body.Bytes(), []byte("avc1")) {
 		t.Fatal(w.Code, w.Body.Len())
 	}

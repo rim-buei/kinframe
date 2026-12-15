@@ -13,14 +13,14 @@ import (
 func TestPrivateResponsesAndBrowserWrites(t *testing.T) {
 	s := albumServer(t)
 	ctx := auth.ContextWithAccount(t.Context(), auth.Account{ID: "u"})
-	for _, path := range []string{"/", "/spaces/family", "/api/spaces/s", "/albums/a", "/login"} {
+	for _, path := range []string{"/", "/spaces/s", "/api/v1/spaces/s", "/albums/a", "/login"} {
 		w := albumRequest(s, "GET", path, "u")
 		h := w.Header()
 		if h.Get("Cache-Control") != "private, no-store" || h.Get("Referrer-Policy") != "no-referrer" || h.Get("X-Frame-Options") != "DENY" || h.Get("X-Content-Type-Options") != "nosniff" {
 			t.Fatal(path, h)
 		}
 	}
-	for _, path := range []string{"/spaces/s/delete", "/spaces/family/trash/media/restore", "/auth/logout", "/api/spaces", "/albums/a/upload"} {
+	for _, path := range []string{"/spaces/s/delete", "/spaces/s/trash/media/restore", "/auth/logout", "/api/v1/spaces", "/albums/a/upload"} {
 		r := httptest.NewRequestWithContext(ctx, "POST", path, nil)
 		r.Header.Set("Sec-Fetch-Site", "cross-site")
 		w := httptest.NewRecorder()
@@ -41,7 +41,7 @@ func TestJSONMetadataLimit(t *testing.T) {
 	s := albumServer(t)
 	ctx := auth.ContextWithAccount(t.Context(), auth.Account{ID: "u"})
 	for body, status := range map[string]int{`{"name":"Example"}`: 201, `{"name":"Example"} {}`: 400, strings.Repeat(" ", 1<<20) + "{}": 413} {
-		r := httptest.NewRequestWithContext(ctx, "POST", "/api/spaces", strings.NewReader(body))
+		r := httptest.NewRequestWithContext(ctx, "POST", "/api/v1/spaces", strings.NewReader(body))
 		r.Header.Set("Sec-Fetch-Site", "same-origin")
 		w := httptest.NewRecorder()
 		s.http.Handler.ServeHTTP(w, r)

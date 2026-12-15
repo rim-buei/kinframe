@@ -36,7 +36,7 @@ func TestDeletedSpaceLifecycle(t *testing.T) {
 	post("purge", purge, 404)
 	post("delete", nil, 400)
 	post("delete", del, 303)
-	if w := albumRequest(s, "GET", "/spaces/family", "u"); w.Code != 404 {
+	if w := albumRequest(s, "GET", "/spaces/s", "u"); w.Code != 404 {
 		t.Fatal(w.Code)
 	}
 	if w := albumRequest(s, "GET", "/", "u"); !strings.Contains(w.Body.String(), "/spaces/s/restore") {
@@ -53,7 +53,7 @@ func TestDeletedSpaceLifecycle(t *testing.T) {
 	if _, _, err := s.library.Spaces.AcceptInvite(ctx, inv.Token, "u"); err != space.ErrInviteGone {
 		t.Fatal(err)
 	}
-	if w := albumRequest(s, "GET", "/spaces/family", "u"); !strings.Contains(w.Body.String(), "/spaces/s/delete") {
+	if w := albumRequest(s, "GET", "/spaces/s", "u"); !strings.Contains(w.Body.String(), "/spaces/s/delete") {
 		t.Fatal(w.Body.String())
 	}
 	post("delete", del, 303)

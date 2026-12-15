@@ -61,7 +61,7 @@ func TestInviteOnlyAdmission(t *testing.T) {
 	if !s.allowLogin(ctx, id, "") {
 		t.Fatal("member blocked")
 	}
-	for _, path := range []string{"/spaces", "/api/spaces"} {
+	for _, path := range []string{"/spaces", "/api/v1/spaces"} {
 		if w := albumRequest(s, "POST", path, "u"); w.Code != 403 {
 			t.Fatal(path, w.Code)
 		}

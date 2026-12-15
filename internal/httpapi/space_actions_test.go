@@ -28,13 +28,13 @@ func TestSpaceAccessAndInvites(t *testing.T) {
 		if _, err := s.db.Exec("UPDATE memberships SET role=?", role); err != nil {
 			t.Fatal(err)
 		}
-		for _, path := range []string{"/spaces/family", "/api/spaces/s", "/api/spaces/family/members"} {
+		for _, path := range []string{"/spaces/s", "/api/v1/spaces/s", "/api/v1/spaces/s/members"} {
 			if w := request("GET", path, ""); w.Code != 200 {
 				t.Fatalf("%s %s: %d", role, path, w.Code)
 			}
 		}
 		allowed := role == "owner" || role == "admin"
-		for _, path := range []string{"/spaces/family/invites", "/api/spaces/s/invites"} {
+		for _, path := range []string{"/spaces/s/invites", "/api/v1/spaces/s/invites"} {
 			w := request("POST", path, "{}")
 			if !allowed {
 				if w.Code != 403 {
@@ -42,7 +42,7 @@ func TestSpaceAccessAndInvites(t *testing.T) {
 				}
 				continue
 			}
-			if strings.HasPrefix(path, "/api") {
+			if strings.HasPrefix(path, "/api/v1") {
 				var result struct{ Role, Token string }
 				if w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &result) != nil || result.Role != "viewer" || result.Token == "" {
 					t.Fatal(w.Body.String())
@@ -52,13 +52,13 @@ func TestSpaceAccessAndInvites(t *testing.T) {
 			}
 		}
 	}
-	if w := request("POST", "/spaces/family/invites?role=owner", ""); !strings.Contains(w.Header().Get("Location"), "error=") {
+	if w := request("POST", "/spaces/s/invites?role=owner", ""); !strings.Contains(w.Header().Get("Location"), "error=") {
 		t.Fatal(w.Header())
 	}
-	if w := request("POST", "/api/spaces/s/invites", `{"role":"owner"}`); w.Code != 400 {
+	if w := request("POST", "/api/v1/spaces/s/invites", `{"role":"owner"}`); w.Code != 400 {
 		t.Fatal(w.Code)
 	}
-	if w := request("POST", "/spaces/family/invites/missing/revoke", ""); !strings.Contains(w.Header().Get("Location"), "error=") {
+	if w := request("POST", "/spaces/s/invites/missing/revoke", ""); !strings.Contains(w.Header().Get("Location"), "error=") {
 		t.Fatal(w.Header())
 	}
 	invites, err := s.library.Spaces.ListInvites(t.Context(), "s")
@@ -115,7 +115,7 @@ func TestGuestLoginReturnsToInvite(t *testing.T) {
 	if w := visit("GET", callback); w.Header().Get("Location") != path {
 		t.Fatal(w.Header())
 	}
-	if w := visit("POST", path+"/accept"); w.Header().Get("Location") != "/spaces/family" {
+	if w := visit("POST", path+"/accept"); w.Header().Get("Location") != "/spaces/s" {
 		t.Fatal(w.Header())
 	}
 	if w := visit("GET", path); w.Code != 400 {
@@ -125,5 +125,14 @@ func TestGuestLoginReturnsToInvite(t *testing.T) {
 	err = s.db.QueryRow(`SELECT role FROM memberships JOIN accounts ON accounts.id=account_id WHERE provider_subject='dev-fake-guest' AND space_id='s'`).Scan(&role)
 	if err != nil || role != "editor" {
 		t.Fatal(role, err)
+	}
+}
+
+func TestCanonicalSpaceRoutes(t *testing.T) {
+	s := albumServer(t)
+	for _, path := range []string{"/api/spaces/s", "/api/v1/spaces/family", "/spaces/family"} {
+		if w := albumRequest(s, "GET", path, "u"); w.Code != 404 {
+			t.Fatal(path, w.Code)
+		}
 	}
 }

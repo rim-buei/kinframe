@@ -60,7 +60,7 @@ func (s *Server) handleTrashRestore(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		q = url.Values{"error": {s.errorMessage(r, err)}}
 	}
-	http.Redirect(w, r, "/spaces/"+access.Space.Slug+"/trash?"+q.Encode(), http.StatusSeeOther)
+	http.Redirect(w, r, "/spaces/"+access.Space.ID+"/trash?"+q.Encode(), http.StatusSeeOther)
 }
 
 // Deleted originals and previews remain inaccessible through the gallery.
@@ -113,5 +113,5 @@ func (s *Server) handleTrashPurge(w http.ResponseWriter, r *http.Request) {
 		s.pageError(w, r, err)
 		return
 	}
-	http.Redirect(w, r, "/spaces/"+access.Space.Slug+"/trash?flash="+url.QueryEscape("Permanently deleted. File cleanup is queued."), http.StatusSeeOther)
+	http.Redirect(w, r, "/spaces/"+access.Space.ID+"/trash?flash="+url.QueryEscape("Permanently deleted. File cleanup is queued."), http.StatusSeeOther)
 }

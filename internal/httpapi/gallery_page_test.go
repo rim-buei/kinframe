@@ -17,7 +17,7 @@ func TestAlbumGalleryPages(t *testing.T) {
 	if strings.Count(body, `class="media-item"`) != 2 || strings.Contains(body, `rel="next"`) {
 		t.Fatal("wrong last page")
 	}
-	for _, text := range []string{"49–50 of 50", "Select page", "/albums/b/selection?page=2&amp;sort=oldest", "/api/media/49/file?kind=thumb"} {
+	for _, text := range []string{"49–50 of 50", "Select page", "/albums/b/selection?page=2&amp;sort=oldest", "/api/v1/media/49/file?kind=thumb"} {
 		if !strings.Contains(body, text) {
 			t.Fatalf("missing %s", text)
 		}

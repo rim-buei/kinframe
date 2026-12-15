@@ -171,7 +171,7 @@ Register this redirect URI with Google:
 
 - `{PUBLIC_BASE_URL}/auth/callback/google`
 
-Routes: `/login`, auth callbacks, `/`, `/spaces/{slug}`, `/albums/{id}`, `/invite/{token}`, `/api/me`, `/api/spaces…`, `/api/albums…`, `/api/media…`.
+Routes: `/login`, auth callbacks, `/`, `/spaces/{spaceID}`, `/albums/{id}`, `/invite/{token}`, `/api/v1/me`, `/api/v1/spaces…`, `/api/v1/albums…`, `/api/v1/media…`.
 
 ## Run locally without Compose
 
@@ -221,7 +221,7 @@ Start `go run ./cmd/kinframe app` in the first terminal, then
 4. Without JavaScript, submit the same selection in one form. The page
    reports the result and keeps successful uploads even if another file
    fails. API clients should send one multipart `file` per request to
-   `POST /api/albums/{id}/media`.
+   `POST /api/v1/albums/{id}/media`.
 5. Open a photo to browse previews. Swipe or use the arrow keys to move
    between photos. **Home** and **End** jump to the first and last photos.
    Use **Download** to save the current original while the album is active.
@@ -301,7 +301,7 @@ The media list API now returns a page by default. Clients that previously
 expected all items in one response should request subsequent pages.
 
 ```http
-GET /api/albums/{id}/media?sort=newest&page=2&per_page=48
+GET /api/v1/albums/{id}/media?sort=newest&page=2&per_page=48
 ```
 
 - `page` starts at 1. `per_page` defaults to 48 and accepts 1 through 100.
@@ -364,7 +364,7 @@ reuse their staging file. Image readers use file-backed mappings. Budget
 memory for decoded pixels and HEIF conversion as well as disk for staging.
 
 For chunked API uploads use a fresh UUID at
-`/api/albums/{id}/media/chunks/{uuid}`. GET returns the next byte offset.
+`/api/v1/albums/{id}/media/chunks/{uuid}`. GET returns the next byte offset.
 PUT one raw chunk with Content-Type, Upload-Length (whole file size) and
 Upload-Offset (start byte). The response is HTTP 200 with the next offset,
 or HTTP 201 with the saved media on completion. Query the offset after a

@@ -24,9 +24,9 @@ func TestTrashAccessAndRestore(t *testing.T) {
 	if err := st.DeleteAlbum(ctx, "a"); err != nil {
 		t.Fatal(err)
 	}
-	const base = "/spaces/family/trash"
+	const base = "/spaces/s/trash"
 	thumb := base + "/media/" + item.ID + "/thumb"
-	file := "/api/media/" + item.ID + "/file?kind=original"
+	file := "/api/v1/media/" + item.ID + "/file?kind=original"
 	forms := map[string]url.Values{base + "/albums/a/restore": {}, base + "/media/restore": {"media": {item.ID}}}
 	role := func(role string) {
 		if _, err := s.db.Exec("UPDATE memberships SET role=?", role); err != nil {
@@ -82,7 +82,7 @@ func TestTrashPurgeRequiresAdminAndConfirmation(t *testing.T) {
 	if err := st.DeleteAlbum(ctx, "b"); err != nil {
 		t.Fatal(err)
 	}
-	const base = "/spaces/family/trash"
+	const base = "/spaces/s/trash"
 	forms := map[string]url.Values{base + "/albums/b/purge": {"confirm": {"purge"}}, base + "/media/purge": {"media": {"p"}, "confirm": {"purge"}}}
 	for _, role := range []string{"editor", "admin"} {
 		if _, err := s.db.Exec("UPDATE memberships SET role=?", role); err != nil {

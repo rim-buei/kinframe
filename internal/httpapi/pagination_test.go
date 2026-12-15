@@ -32,7 +32,7 @@ func TestMediaPagesAPI(t *testing.T) {
 		{"?page=abc", 400, 0, 0, 0, 0, ""},
 		{"?per_page=101", 400, 0, 0, 0, 0, ""},
 	} {
-		w := albumRequest(s, "GET", "/api/albums/b/media"+tc.query, "u")
+		w := albumRequest(s, "GET", "/api/v1/albums/b/media"+tc.query, "u")
 		if w.Code != tc.status {
 			t.Fatal(tc.query, w.Code)
 		}

@@ -15,7 +15,7 @@
     {{if .CanEdit}}
     <details class="create" {{if not .Albums}}open{{end}}>
       <summary class="primary">New album</summary>
-      <form class="stack" method="post" action="/spaces/{{.Space.Slug}}/albums">
+      <form class="stack" method="post" action="/spaces/{{.Space.ID}}/albums">
         <input type="text" name="title" placeholder="Album title" required aria-label="New album title">
         <button type="submit">Create album</button>
       </form>
@@ -26,8 +26,8 @@
   <nav class="tabs" aria-label="Space sections">
     <a href="#albums">Albums <span>{{if .Albums}}{{len .Albums}}{{else}}0{{end}}</span></a>
     <a href="#members">Members{{if .Members}} <span>{{len .Members}}</span>{{end}}</a>
-    {{if .CanInvite}}<a href="/spaces/{{.Space.Slug}}/storage">Storage</a>{{end}}
-    {{if .CanEdit}}<a href="/spaces/{{.Space.Slug}}/trash">Trash</a>{{end}}
+    {{if .CanInvite}}<a href="/spaces/{{.Space.ID}}/storage">Storage</a>{{end}}
+    {{if .CanEdit}}<a href="/spaces/{{.Space.ID}}/trash">Trash</a>{{end}}
   </nav>
   <section id="albums">
     {{if .Albums}}
@@ -36,7 +36,7 @@
       <li>
         <a class="album-card" href="/albums/{{.ID}}">
           {{if .CoverID}}
-          <img loading="lazy" src="/api/media/{{.CoverID}}/file?kind=thumb" alt="">
+          <img loading="lazy" src="/api/v1/media/{{.CoverID}}/file?kind=thumb" alt="">
           {{else}}
           <span class="cover-placeholder">{{if .Count}}Videos only{{else}}Empty album{{end}}</span>
           {{end}}
@@ -74,7 +74,7 @@
 
     {{if .CanInvite}}
     <h2 class="section-title">Invite link</h2>
-    <form class="stack" method="post" action="/spaces/{{.Space.Slug}}/invites">
+    <form class="stack" method="post" action="/spaces/{{.Space.ID}}/invites">
       <label class="field">Role
         <select name="role">
           <option value="viewer">viewer</option>
@@ -97,7 +97,7 @@
         <td>{{$status}}</td>
         <td>
           {{if eq $status "active"}}
-          <form method="post" action="/spaces/{{$.Space.Slug}}/invites/{{.ID}}/revoke">
+          <form method="post" action="/spaces/{{$.Space.ID}}/invites/{{.ID}}/revoke">
             <button class="ghost" type="submit">Revoke</button>
           </form>
           {{end}}

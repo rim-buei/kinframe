@@ -68,10 +68,10 @@ func TestCreateListInviteAccept(t *testing.T) {
 		t.Fatalf("demoted to %s", mem2.Role)
 	}
 
-	if _, _, err := st.RequireMembership(ctx, sw.Space.Slug, guest, RoleEditor); err != nil {
+	if _, _, err := st.RequireMembership(ctx, sw.Space.ID, guest, RoleEditor); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := st.RequireMembership(ctx, sw.Space.Slug, guest, RoleAdmin); err != ErrForbidden {
+	if _, _, err := st.RequireMembership(ctx, sw.Space.ID, guest, RoleAdmin); err != ErrForbidden {
 		t.Fatalf("want forbidden, got %v", err)
 	}
 }

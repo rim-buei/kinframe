@@ -44,9 +44,9 @@ func mediaJSON(m media.MediaItem) map[string]any {
 		"camera":               m.Camera,
 		"original_filename":    m.OriginalFilename,
 		"created_at":           m.CreatedAt.UTC().Format(time.RFC3339),
-		"thumb_url":            "/api/media/" + m.ID + "/file?kind=thumb",
-		"preview_url":          "/api/media/" + m.ID + "/file?kind=preview",
-		"original_url":         "/api/media/" + m.ID + "/file?kind=original",
+		"thumb_url":            "/api/v1/media/" + m.ID + "/file?kind=thumb",
+		"preview_url":          "/api/v1/media/" + m.ID + "/file?kind=preview",
+		"original_url":         "/api/v1/media/" + m.ID + "/file?kind=original",
 	}
 }
 
