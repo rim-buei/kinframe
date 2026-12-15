@@ -1,6 +1,7 @@
 package media
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -32,7 +33,7 @@ func TestPurgeAndRetry(t *testing.T) {
 		t.Fatal("restored purged item")
 	}
 	fs := s.objects
-	s.objects = storage.StubStore{}
+	s.objects = failedDelete{fs}
 	if err := s.CleanupObjects(ctx); err == nil {
 		t.Fatal("expected storage failure")
 	}
@@ -101,3 +102,7 @@ func TestTrashRetention(t *testing.T) {
 	check(s.RestoreMedia(ctx, sp, []string{fresh.ID}))
 	check(s.CleanupObjects(ctx))
 }
+
+type failedDelete struct{ storage.ObjectStore }
+
+func (failedDelete) Delete(context.Context, string) error { return errors.New("delete failed") }

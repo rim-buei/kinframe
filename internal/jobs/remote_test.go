@@ -14,7 +14,7 @@ import (
 )
 
 type fakeRemote struct {
-	storage.StubStore
+	storage.ObjectStore
 	calls map[string]int
 	fail  bool
 }

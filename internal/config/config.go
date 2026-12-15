@@ -85,6 +85,10 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("TIMEZONE: %w", err)
 	}
+	backend := strings.ToLower(strings.TrimSpace(getenv("STORAGE_BACKEND", "fs")))
+	if backend != "fs" && backend != "s3" {
+		return Config{}, fmt.Errorf("STORAGE_BACKEND must be fs or s3")
+	}
 	data := filepath.Clean(getenv("DATA_DIR", "./data"))
 	cfg := Config{
 		DataDir:             data,
@@ -106,7 +110,7 @@ func Load() (Config, error) {
 		ThemesDir:           getenv("THEMES_DIR", "/themes"),
 		SessionSecret:       os.Getenv("SESSION_SECRET"),
 		SessionTTL:          time.Duration(ttlHours) * time.Hour,
-		StorageBackend:      getenv("STORAGE_BACKEND", "fs"),
+		StorageBackend:      backend,
 		StoragePath:         getenv("STORAGE_PATH", filepath.Join(data, "objects")),
 		S3Endpoint:          os.Getenv("S3_ENDPOINT"),
 		S3Region:            getenv("S3_REGION", "us-east-1"),

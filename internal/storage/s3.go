@@ -1,4 +1,4 @@
-// Package storage defines object-store interfaces. S3 is the v1 backend; GCS is not implemented.
+// Package storage supports local files and optional S3 storage.
 package storage
 
 import (
@@ -18,38 +18,4 @@ type ObjectStore interface {
 	TransitionStorageClass(ctx context.Context, key string, storageClass string) error
 	// RestoreObject starts a Glacier restore. Remote restores may require polling for completion.
 	RestoreObject(ctx context.Context, key string, days int, tier string) error
-}
-
-// StubStore is a no-op ObjectStore for local scaffold / Compose without S3 credentials.
-type StubStore struct{}
-
-// PresignPut implements ObjectStore.
-func (StubStore) PresignPut(context.Context, string, string, time.Duration) (string, error) {
-	return "", ErrNotConfigured
-}
-
-// PresignGet implements ObjectStore.
-func (StubStore) PresignGet(context.Context, string, time.Duration) (string, error) {
-	return "", ErrNotConfigured
-}
-
-// Put implements ObjectStore.
-func (StubStore) Put(context.Context, string, io.Reader, string) error { return ErrNotConfigured }
-
-// Get implements ObjectStore.
-func (StubStore) Get(context.Context, string) (io.ReadCloser, error) {
-	return nil, ErrNotConfigured
-}
-
-// Delete implements ObjectStore.
-func (StubStore) Delete(context.Context, string) error { return ErrNotConfigured }
-
-// TransitionStorageClass implements ObjectStore.
-func (StubStore) TransitionStorageClass(context.Context, string, string) error {
-	return ErrNotConfigured
-}
-
-// RestoreObject implements ObjectStore.
-func (StubStore) RestoreObject(context.Context, string, int, string) error {
-	return ErrNotConfigured
 }
