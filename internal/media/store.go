@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"strings"
 	"syscall"
@@ -448,6 +449,11 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 		}
 		defer syscall.Munmap(raw)
 		photo := raw
+		// Never serve an original using an arbitrary multipart Content-Type.
+		opt.ContentType = http.DetectContentType(raw)
+		if !strings.HasPrefix(opt.ContentType, "image/") {
+			opt.ContentType = "application/octet-stream"
+		}
 		if typ := heifType(raw); typ != "" {
 			opt.ContentType = typ
 			photo, err = s.decodeHEIF(ctx, raw)
@@ -467,6 +473,12 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 		width, height = &ow, &oh
 		thumb, preview = th, pr
 	case KindVideo:
+		opt.ContentType = strings.ToLower(strings.TrimSpace(strings.SplitN(opt.ContentType, ";", 2)[0]))
+		switch opt.ContentType {
+		case "video/mp4", "video/quicktime", "video/webm", "video/x-m4v", "video/ogg", "video/x-msvideo", "video/x-matroska":
+		default:
+			opt.ContentType = "application/octet-stream"
+		}
 		thumbKey, previewKey = derivativeKeys(thumbKey, previewKey, ".frame.jpg")
 		th, pr, err := s.videoFileDerivatives(ctx, input)
 		if err != nil {

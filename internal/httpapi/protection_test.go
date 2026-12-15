@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -45,6 +47,30 @@ func TestJSONMetadataLimit(t *testing.T) {
 		s.http.Handler.ServeHTTP(w, r)
 		if w.Code != status {
 			t.Fatal(status, w.Code)
+		}
+	}
+}
+
+func TestStaticAssetsConfined(t *testing.T) {
+	s := albumServer(t)
+	s.cfg.ThemesDir = t.TempDir()
+	dir := filepath.Join(s.cfg.ThemesDir, "default", "static")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "app.js"), []byte("ok"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../private", filepath.Join(dir, "link")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.cfg.ThemesDir, "private"), []byte("secret"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for name, code := range map[string]int{"": 404, "link": 404, "app.js": 200} {
+		w := albumRequest(s, "GET", "/themes/default/static/"+name, "")
+		if w.Code != code || !strings.Contains(w.Header().Get("Content-Security-Policy"), "script-src 'self'") {
+			t.Fatal(w.Code, name)
 		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -21,7 +22,6 @@ import (
 	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/space"
 	"github.com/rim-buei/kinframe/internal/storage"
-	"github.com/rim-buei/kinframe/internal/theme"
 )
 
 // Server is the HTTP app.
@@ -159,6 +159,8 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 		Addr:              cfg.HTTPAddr,
 		Handler:           root,
 		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       90 * time.Second,
+		MaxHeaderBytes:    64 << 10,
 	}
 	return s, nil
 }
@@ -207,20 +209,29 @@ func (s *Server) handleAPIRoot(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) handleThemeStatic(w http.ResponseWriter, r *http.Request) {
 	themeID := chi.URLParam(r, "themeID")
-	if themeID == "" || strings.Contains(themeID, "..") {
+	name := chi.URLParam(r, "*")
+	if themeID == "" || themeID == "." || strings.ContainsAny(themeID, "/\\") || strings.Contains(themeID, "..") || !filepath.IsLocal(name) {
 		http.NotFound(w, r)
 		return
 	}
-	full, err := theme.StaticPath(s.cfg.ThemesDir, themeID, chi.URLParam(r, "*"))
+	root, err := os.OpenRoot(filepath.Join(s.cfg.ThemesDir, themeID, "static"))
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	if _, err := os.Stat(full); err != nil {
+	defer root.Close()
+	file, err := root.Open(name)
+	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	http.ServeFile(w, r, full)
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		http.NotFound(w, r)
+		return
+	}
+	http.ServeContent(w, r, name, info.ModTime(), file)
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

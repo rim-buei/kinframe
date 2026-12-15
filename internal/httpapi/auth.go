@@ -128,7 +128,7 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 	code := r.Form.Get("code")
 	ident, err := s.oidc.Exchange(r.Context(), st, code)
 	if err != nil {
-		s.logger.Error("oidc exchange", "provider", provider, "err", err)
+		s.logger.Warn("oidc exchange failed", "provider", provider)
 		http.Redirect(w, r, "/login?error="+url.QueryEscape("sign-in failed"), http.StatusFound)
 		return
 	}

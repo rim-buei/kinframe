@@ -205,3 +205,15 @@ func TestStagedUploadUsesWholeFileAndEnforcesLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestOriginalContentType(t *testing.T) {
+	st, sp, user := setupMedia(t)
+	a, err := st.CreateAlbum(t.Context(), sp, "Photos", "", user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	item, err := st.UploadMedia(t.Context(), UploadOptions{AlbumID: a.ID, UploadedByAccountID: user, Filename: "photo.jpg", ContentType: "text/html", Body: bytes.NewReader(testutil.JPEG(t))})
+	if err != nil || item.ContentType != "image/jpeg" {
+		t.Fatal(item.ContentType, err)
+	}
+}

@@ -140,7 +140,7 @@
           {{else}}<button class="ghost" name="cover" value="{{.ID}}">Set cover</button>{{end}}
         </form>
         {{end}}
-        <form class="inline" onsubmit="return confirm('Move this {{.Kind}} to trash?')" method="post" action="/albums/{{$.Album.ID}}/media/{{.ID}}/delete{{template "gallery-query" $}}">
+        <form class="inline" data-confirm="Move this {{.Kind}} to trash?" method="post" action="/albums/{{$.Album.ID}}/media/{{.ID}}/delete{{template "gallery-query" $}}">
           <button class="danger" type="submit">Move to trash</button>
         </form>
         </div>
@@ -184,7 +184,7 @@
     <div class="archive-bar">
       {{if eq .Album.ArchiveState "hot"}}
       <p class="archive-hint">Archiving keeps photo previews available. Restore originals before downloading them or uploading more.</p>
-      <form method="post" action="/albums/{{.Album.ID}}/archive{{template "gallery-query" $}}" onsubmit="return confirm('Archive originals? You will need to restore this album before adding more photos.')"><button type="submit">Archive originals</button></form>
+      <form method="post" action="/albums/{{.Album.ID}}/archive{{template "gallery-query" $}}" data-confirm="Archive originals? You will need to restore this album before adding more photos."><button type="submit">Archive originals</button></form>
       {{end}}
       {{if eq .Album.ArchiveState "glacier"}}
       <form method="post" action="/albums/{{.Album.ID}}/restore{{template "gallery-query" $}}"><button type="submit">Restore originals</button></form>
@@ -194,7 +194,7 @@
 
     {{if $editable}}
     <div class="danger-zone">
-      <form method="post" action="/albums/{{.Album.ID}}/delete{{template "gallery-query" $}}" onsubmit="return confirm('Move this album and its contents to trash?')">
+      <form method="post" action="/albums/{{.Album.ID}}/delete{{template "gallery-query" $}}" data-confirm="Move this album and its contents to trash?">
         <button class="danger" type="submit">Move album to trash</button>
       </form>
     </div>

@@ -223,6 +223,13 @@ func (s *Server) handleMediaFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rc.Close()
+	if kind == "original" {
+		switch ct {
+		case "image/jpeg", "image/png", "image/webp", "image/gif", "image/heif", "image/heic", "video/mp4", "video/quicktime", "video/webm", "video/x-m4v", "video/ogg", "video/x-msvideo", "video/x-matroska":
+		default:
+			ct = "application/octet-stream"
+		}
+	}
 	w.Header().Set("Content-Type", ct)
 	if kind == "original" {
 		if item.Kind == media.KindVideo {
