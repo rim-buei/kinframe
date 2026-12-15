@@ -5,7 +5,9 @@ Terraform creates a new distribution, library table and private bucket. It does 
 
 ## Prerequisites
 
-For a dedicated operator role, see the [IAM policy templates](../deploy/iam/README.md).
+**New to AWS?** Start with [Set up AWS access](../deploy/iam/README.md).
+It covers browser sign-in, permissions and the state bucket. Return here
+for the application prerequisites and first deployment.
 
 - Terraform 1.10 or newer in the 1.x series, Bash, AWS CLI v2, Docker
   with Buildx and a running daemon. Run from a trusted local checkout.
@@ -46,6 +48,10 @@ mailbox and account budget. Media is not backed up. Existing invitations from
 releases without issuer tracking must be reissued.
 
 ### Bootstrap state
+
+**Already completed the IAM guide?** If `library.tfbackend` exists and you
+verified the S3 backend, skip to [Deploy the application](#deploy-the-application).
+Keep the same backend key.
 
 The application requires an S3 backend with native lock files. From
 `deploy/terraform`, create the state bucket **once** with the separate

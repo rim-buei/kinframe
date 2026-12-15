@@ -28,6 +28,8 @@ to S3 Glacier Flexible Retrieval, so families can still browse previews.
 
 ## Deployment
 
+**First time using AWS?** [Set up your AWS account and Terraform access](deploy/iam/README.md).
+
 [Deploy with Terraform](docs/terraform.md) · [Architecture and operations](docs/serverless.md)
 
 Start with a fresh stack and disposable photos.
