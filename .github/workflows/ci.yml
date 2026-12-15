@@ -47,19 +47,6 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
       - run: go test -race ./...
 
-  docker:
-    name: Docker build and smoke test
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Test filesystem backup and recovery
-        run: python3 -B scripts/test_backup.py
-      - run: docker build --build-arg REVISION="$GITHUB_SHA" -t kinframe:ci .
-      - run: docker run --rm --network none kinframe:ci version | grep -F "kinframe $(cat cmd/kinframe/VERSION) ($GITHUB_SHA) schema 1"
-
   cloud:
     name: Serverless stack and isolated AWS workflow
     runs-on: ubuntu-latest

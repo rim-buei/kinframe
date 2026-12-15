@@ -18,9 +18,3 @@ sam build
 ```
 
 Follow the guide to configure Google and Secrets Manager before deploying.
-
-## Existing installations
-
-The [legacy VPS and Compose guide](docs/legacy.md) applies to the previous
-runtime. Keep existing volumes, buckets and backups intact. The serverless
-runtime uses a separate data model and has no automatic importer.

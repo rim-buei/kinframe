@@ -24,7 +24,7 @@ legacy bucket. There is no SQLite import or migration from the Compose API.
   delivery. Retrieval waits are rescheduled without a running Lambda.
 - No VPS, SQLite database, shared filesystem, access key or continuously
   running worker is required. Both functions use execution roles.
-  The deployment does not read the Compose .env file.
+
 
 ## First deployment
 
@@ -125,7 +125,7 @@ an upgrade mechanism.
 This runtime has its own HTML routes and uses upload-order pagination.
 Legacy clients, custom host/path routing, resumable multipart uploads,
 automatic video transcoding, EXIF ordering, full space administration and
-the legacy filesystem backup tool are not included. The move picker shows
+filesystem backup tooling are not included. The move picker shows
 up to 48 destination candidates. Google, IAM, CloudFront, browser CORS,
 real event delivery, long Glacier retrievals and disaster recovery need
 validation on a staging stack.
