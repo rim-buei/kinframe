@@ -76,6 +76,25 @@ local port binding. Caddy manages HTTPS and persists certificates in
 `caddy_data`. This configuration sends a one-year HSTS policy for this hostname.
 The base Compose file is for loopback development only.
 
+### Production container limits
+
+| Service | CPU limit | Memory limit |
+|---|---|---|
+| App | `APP_CPUS=1.0` | `APP_MEMORY=1g` |
+| Worker | `WORKER_CPUS=0.5` | `WORKER_MEMORY=256m` |
+| Caddy | `CADDY_CPUS=0.5` | `CADDY_MEMORY=256m` |
+
+Adjust these defaults in `.env` for the VPS. Leave room for the OS and
+Docker. Test large photos and video conversions before importing an entire
+library. Containers use read-only roots, limited capabilities and rotating
+logs (three 10 MiB files per service). App scratch files use the persistent
+data volume. The app and worker use the image's non-root user.
+
+Check `docker compose -f docker-compose.yml -f docker-compose.production.yml ps`.
+The app probes SQLite via HTTP. The worker probe checks that its heartbeat
+is less than 150 seconds old. An unhealthy status alone does not restart
+the container or notify anyone. Check logs and disk space before restarting.
+
 ### Browser and API behavior
 
 Serve the UI and API from the same origin. Preserve the public Host header
