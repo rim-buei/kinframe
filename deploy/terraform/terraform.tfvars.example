@@ -5,5 +5,5 @@ login_secret = "kinframe/login"
 
 # Account-wide alerts. Defaults to admin_email.
 # alert_email = "ops@example.com"
-monthly_budget_usd = 25
+monthly_budget_usd = 5
 # anomaly_monitor_arn = "arn:aws:ce::123456789012:anomalymonitor/REPLACE_ME"

@@ -1,6 +1,10 @@
 mock_provider "aws" {}
 variables { admin_email = "owner@example.com" }
 run "fresh_stack" {
+  assert {
+    condition     = aws_budgets_budget.monthly.limit_amount == "5"
+    error_message = "Default monthly budget must be USD 5."
+  }
   command = plan
   assert {
     condition     = aws_dynamodb_table.library.deletion_protection_enabled && aws_dynamodb_table.library.billing_mode == "PAY_PER_REQUEST"

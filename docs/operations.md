@@ -48,7 +48,7 @@ SQS delivery failures have a separate five-receive limit. Never edit
 
 ## Costs
 
-The default USD 25 monthly budget covers the **whole AWS account**, including
+The default USD 5 monthly budget covers the **whole AWS account**, including
 unrelated workloads. Set `monthly_budget_usd` before applying. Notifications
 trigger above 80% and 100% actual spend and 100% forecast. These are delayed
 alerts, not spending limits. To receive daily anomaly emails for impact of

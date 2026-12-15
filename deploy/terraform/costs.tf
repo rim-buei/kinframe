@@ -1,7 +1,7 @@
 variable "monthly_budget_usd" {
   type        = number
   description = "Monthly account-wide budget in USD. Alerts do not limit spend."
-  default     = 25
+  default     = 5
   validation {
     condition     = var.monthly_budget_usd > 0
     error_message = "Budget must be positive."
