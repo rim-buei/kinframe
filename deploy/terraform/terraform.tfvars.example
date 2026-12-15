@@ -1,0 +1,4 @@
+admin_email  = "owner@gmail.com"
+name         = "kinframe"
+region       = "ap-northeast-1"
+login_secret = "kinframe/login"

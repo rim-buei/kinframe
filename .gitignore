@@ -6,7 +6,7 @@
 *.test
 *.out
 
-# SQLite
+# Local library data (including previous installations)
 *.db
 *.db-*
 *.sqlite
@@ -18,7 +18,7 @@ data/
 .env
 .env.local
 .env.*.local
-!.env.example
+.envrc
 
 # Go
 vendor/
@@ -41,3 +41,11 @@ samconfig.toml
 /backups/
 kinframe.tar
 kinframe.sha256
+
+# Terraform local state, plans and inputs
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfvars.json
+*.tfplan
+crash.log
