@@ -6,15 +6,17 @@ available while originals are in cold storage.
 
 ## AWS serverless
 
-[Deployment and verification guide](docs/serverless.md) · [SAM template](template.yaml)
+[Deploy with Terraform](docs/terraform.md) · [Deploy with AWS SAM](docs/serverless.md)
 
 The new runtime uses CloudFront, API Gateway, Go Lambda, DynamoDB, S3,
 EventBridge and SQS. Start with a fresh stack and disposable photos.
 Real AWS deployment and recovery testing are still pending.
 
-```sh
-sam validate --lint
-sam build
-```
+Choose one deployment method. For Terraform, create the login secret and
+set the administrator address as described in the [setup guide](docs/terraform.md).
+Then run the following from the repository root to preview the deployment.
 
-Follow the guide to configure Google and Secrets Manager before deploying.
+```sh
+terraform -chdir=deploy/terraform init
+terraform -chdir=deploy/terraform plan
+```

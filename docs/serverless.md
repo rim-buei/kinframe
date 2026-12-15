@@ -1,4 +1,6 @@
-# Deploy kinframe on AWS
+# Deploy kinframe with AWS SAM
+
+For native Terraform resources, use the [Terraform guide](terraform.md) instead.
 
 This is the new AWS-only runtime for a **fresh library**. Test with disposable
 media before entrusting it with family originals. Do not point it at a

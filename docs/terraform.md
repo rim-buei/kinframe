@@ -1,0 +1,92 @@
+# Deploy kinframe with Terraform
+
+This is a standalone deployment of the [serverless runtime](serverless.md).
+Terraform manages the AWS resources directly. It does not run SAM or
+CloudFormation. Use one deployment method per library. Applying this module
+creates a **new** distribution, library table and private bucket. It does
+not adopt existing SAM resources or migrate photos.
+
+## Prerequisites
+
+- Terraform 1.10 or newer in the 1.x series, Bash, AWS CLI v2, Docker
+  with Buildx and a running daemon. Run from a trusted local checkout.
+  The build targets Linux amd64. Other hosts need compatible emulation.
+- A deployment profile with access to create and update the AWS resources
+  in [deploy/terraform](../deploy/terraform), pass Lambda execution roles,
+  describe the login secret and authenticate and push to ECR. Use the same
+  AWS account and region in Terraform and the AWS CLI. Execution roles for
+  Web and Worker are created separately.
+- A Google OAuth web client and an existing Secrets Manager secret in the
+  deployment region. Follow [the login secret instructions](serverless.md#first-deployment),
+  step 2 only. Use the default Secrets Manager key. The JSON fields are
+  `client_id`, `client_secret` and `session_secret`. The session key must be
+  at least 32 bytes. The secret **name** is the only secret input to
+  Terraform. The Web function reads its value at cold start.
+
+## First deployment
+
+From the repository root:
+
+```sh
+export AWS_PROFILE=kinframe
+export AWS_REGION=ap-northeast-1
+aws sts get-caller-identity
+cd deploy/terraform
+cp -n terraform.tfvars.example terraform.tfvars
+```
+
+Edit `terraform.tfvars`. Set `admin_email` to the verified Gmail or Google
+Workspace account for first sign-in. Set `region` explicitly if using a
+different region. The default name is `kinframe`. Choose a unique name
+for each environment and use separate state. Keep the name, account and
+region stable after deployment.
+
+The default backend stores state locally. Protect and back up the state
+before making changes. For shared administration configure a private,
+versioned remote backend with encryption and locking before `init`.
+Never commit state, saved plans, credentials or local variable files.
+
+```sh
+terraform init
+terraform validate
+terraform plan -out=deploy.tfplan
+terraform apply deploy.tfplan
+terraform output -raw google_callback
+terraform output -raw site
+```
+
+Review the plan, including IAM resources and costs, **before applying**.
+Use the same working directory and unchanged sources for plan and apply.
+Apply creates an immutable ECR repository and runs [publish.sh](../deploy/terraform/publish.sh)
+locally. It builds and pushes one image, then deploys both functions by
+digest. CloudFront propagation may take several minutes.
+
+Register the exact `google_callback` output as a Google authorized redirect
+URI. Open `site` and sign in. Complete the
+[acceptance checklist](serverless.md#acceptance-checklist) with disposable
+media before importing originals. The `bucket`, `table` and `image` outputs
+identify the deployed resources.
+
+## Updates and recovery
+
+- Run `terraform init` and repeat the plan and apply steps after updating
+  the checkout. Source changes produce a new image tag. Change
+  `build_revision` in the variable file to rebuild unchanged sources with
+  newer base images. Keep the previous image for rollback.
+- After rotating the login secret in place, increment `login_revision`
+  and apply to refresh Web Lambda environments. Changing the session key
+  invalidates pending sign-ins.
+- For rollback, review a plan from the previous compatible checkout with
+  the same state and build revision. The publisher reuses existing tags.
+  Do not delete images referenced by deployments or rollbacks.
+- The bucket, DynamoDB table and ECR repository have Terraform
+  `prevent_destroy` guards. The table also has AWS deletion protection
+  and point-in-time recovery. Removing resource blocks can bypass Terraform
+  guards. Keep independent backups of originals and the matching metadata.
+  Do not destroy the stack to upgrade it.
+
+## Local checks
+
+After initialization, `terraform fmt -check -recursive`, `terraform validate`,
+`terraform test` and `bash tests/publish.sh` check the module and publisher
+without creating AWS resources. The test plan uses a mock AWS provider.
