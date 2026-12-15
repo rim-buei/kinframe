@@ -94,7 +94,7 @@ func (m *SessionManager) LoadAccount(ctx context.Context, r *http.Request) (Acco
 
 	const q = `
 SELECT s.id, s.account_id, s.expires_at, s.created_at,
-       a.id, a.provider, a.provider_subject, a.email, a.display_name, a.avatar_url, a.created_at
+       a.id, a.provider, a.provider_subject, a.email, a.display_name, a.avatar_url, a.created_at,a.is_instance_admin
 FROM sessions s
 JOIN accounts a ON a.id = s.account_id
 WHERE s.token_hash = ?
@@ -103,7 +103,7 @@ WHERE s.token_hash = ?
 	var a Account
 	err = m.db.QueryRowContext(ctx, q, hash).Scan(
 		&sess.ID, &sess.AccountID, database.Time(&sess.ExpiresAt), database.Time(&sess.CreatedAt),
-		&a.ID, &a.Provider, &a.ProviderSubject, &a.Email, &a.DisplayName, &a.AvatarURL, database.Time(&a.CreatedAt),
+		&a.ID, &a.Provider, &a.ProviderSubject, &a.Email, &a.DisplayName, &a.AvatarURL, database.Time(&a.CreatedAt), &a.IsInstanceAdmin,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Account{}, Session{}, ErrNoSession

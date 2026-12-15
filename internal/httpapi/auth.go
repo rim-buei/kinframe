@@ -137,7 +137,7 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login?error="+url.QueryEscape("Sign-in unavailable. Use an active invitation or contact the administrator."), http.StatusFound)
 		return
 	}
-	account, err := auth.UpsertAccount(r.Context(), s.db, ident)
+	account, err := auth.RecordLogin(r.Context(), s.db, ident, s.bootstrapAdmin(ident))
 	if err != nil {
 		s.logger.Error("upsert account", "err", err)
 		http.Redirect(w, r, "/login?error="+url.QueryEscape("account error"), http.StatusFound)
@@ -173,11 +173,12 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"id":           a.ID,
-		"provider":     a.Provider,
-		"email":        a.Email,
-		"display_name": a.DisplayName,
-		"avatar_url":   a.AvatarURL,
+		"id":                a.ID,
+		"is_instance_admin": a.IsInstanceAdmin,
+		"provider":          a.Provider,
+		"email":             a.Email,
+		"display_name":      a.DisplayName,
+		"avatar_url":        a.AvatarURL,
 	})
 }
 

@@ -2,12 +2,16 @@ CREATE TABLE accounts (
     id TEXT PRIMARY KEY NOT NULL,
     provider TEXT NOT NULL CHECK (provider = 'google'),
     provider_subject TEXT NOT NULL,
+    is_instance_admin INTEGER NOT NULL DEFAULT 0 CHECK (is_instance_admin IN (0,1)),
+    last_login_at TEXT,
     email TEXT NOT NULL,
     display_name TEXT NOT NULL DEFAULT '',
     avatar_url TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (provider, provider_subject)
 );
+
+CREATE UNIQUE INDEX one_instance_admin ON accounts(is_instance_admin) WHERE is_instance_admin=1;
 
 CREATE TABLE spaces (
     id TEXT PRIMARY KEY NOT NULL,

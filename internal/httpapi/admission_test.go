@@ -19,8 +19,25 @@ func TestInviteOnlyAdmission(t *testing.T) {
 		t.Fatal("unverified admin")
 	}
 	id.GoogleHosted = true
-	if !s.allowLogin(ctx, id, "") || !s.canCreateSpace(auth.Account{Provider: id.Provider, Email: id.Email}) {
+	if !s.allowLogin(ctx, id, "") {
+		t.Fatal("bootstrap blocked")
+	}
+	admin, err := auth.RecordLogin(ctx, s.db, id, s.bootstrapAdmin(id))
+	if err != nil || !s.canCreateSpace(admin) {
 		t.Fatal("admin blocked")
+	}
+	id.Email = "renamed@gmail.com"
+	if !s.allowLogin(ctx, id, "") {
+		t.Fatal("lost administrator after rename")
+	}
+	renamed, err := auth.RecordLogin(ctx, s.db, id, false)
+	if err != nil || !renamed.IsInstanceAdmin {
+		t.Fatal(renamed, err)
+	}
+	id.ProviderSubject = "other"
+	id.Email = s.cfg.AdminEmail
+	if s.allowLogin(ctx, id, "") {
+		t.Fatal("recycled email acquired admin")
 	}
 	id.Email = "family@gmail.com"
 	if s.allowLogin(ctx, id, "") || s.allowLogin(ctx, id, "/invite/invalid") {
