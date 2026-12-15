@@ -13,6 +13,7 @@ flowchart TD
     Web <-->|Sessions and library| DB[(DynamoDB)]
     Browser <-->|Signed uploads and downloads| S3[("Private S3 bucket")]
     Web -->|Album and media jobs| Queue["SQS"]
+    Worker -->|Recovery copies| Backup[("Versioned S3 backup")]
     S3 -->|New uploads| Events["EventBridge"] --> Queue
     Queue --> Worker["Worker Lambda"]
     Schedule["EventBridge schedule"] -->|Every 5 minutes| Worker
@@ -33,4 +34,5 @@ Start with a fresh stack and disposable photos.
 Real AWS deployment and recovery testing are still pending.
 
 Follow the [setup guide](docs/terraform.md) to configure Google sign-in,
-bootstrap the private Terraform state bucket and preview the deployment.
+bootstrap the private Terraform state bucket and preview the deployment. Complete the [production checklist](docs/operations.md)
+before importing originals.

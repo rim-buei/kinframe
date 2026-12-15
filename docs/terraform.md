@@ -12,7 +12,9 @@ Terraform creates a new distribution, library table and private bucket. It does 
   in [deploy/terraform](../deploy/terraform), pass Lambda execution roles,
   describe the login secret and authenticate and push to ECR. Use the same
   AWS account and region in Terraform and the AWS CLI. Execution roles for
-  Web and Worker are created separately.
+  Web and Worker are created separately. Include permission to pass
+  the AWS Backup role and manage AWS Backup, SNS, CloudWatch alarms, Budgets
+  and optionally Cost Anomaly Detection subscriptions.
 - A Google OAuth web client and an existing Secrets Manager secret in the
   deployment region. Follow [the login secret instructions](serverless.md#login-secret). Use the default Secrets Manager key. The JSON fields are
   `client_id`, `client_secret` and `session_secret`. The session key must be
@@ -36,6 +38,11 @@ Workspace account for first sign-in. Set `region` explicitly if using a
 different region. The default name is `kinframe`. Choose a unique name
 for each environment and use separate state. Keep the name, account and
 region stable after deployment.
+
+Review the [production checklist](operations.md) and set the operations
+mailbox and account budget. Every new import also stores a full S3 Standard
+recovery copy. Review this cost before applying. Existing invitations from
+releases without issuer tracking must be reissued.
 
 ### Bootstrap state
 
@@ -81,7 +88,7 @@ digest. CloudFront propagation may take several minutes.
 Register the exact `google_callback` output as a Google authorized redirect
 URI. Open `site` and sign in. Complete the
 [acceptance checklist](serverless.md#acceptance-checklist) with disposable
-media before importing originals. The `bucket`, `table` and `image` outputs
+media and complete the [recovery drill](operations.md#recovery-drill) before importing originals. The `bucket`, `table` and `image` outputs
 identify the deployed resources.
 
 ## Updates and recovery

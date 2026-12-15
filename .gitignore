@@ -46,3 +46,4 @@ kinframe.sha256
 *.tfplan
 crash.log
 *.tfbackend
+__pycache__/

@@ -73,9 +73,8 @@ access to another user's space.
 
 ## Operations
 
-Check CloudWatch logs for the Web and Worker functions, Lambda errors and
-throttling, SQS age of oldest message and the DeadLetters queue. Set alarms
-and a spending budget before importing media. Inspect failed jobs before
+Follow the [production checklist](operations.md) for alert delivery, costs,
+backup retention and recovery. Inspect failed jobs before
 redriving. The scheduler retries unfinished work, including missed uploads.
 Do not apply storage-class rules to the whole bucket.
 
