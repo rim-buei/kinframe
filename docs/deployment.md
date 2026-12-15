@@ -34,6 +34,43 @@ local port binding. Caddy manages HTTPS and persists certificates in
 `caddy_data`. This configuration sends a one-year HSTS policy for this hostname.
 The base Compose file is for loopback development only.
 
+### Hosting under a path
+
+To serve kinframe at `https://example.com/photos/`, set these values in
+the production Compose `.env` file:
+
+```dotenv
+KINFRAME_DOMAIN=example.com
+KINFRAME_BASE_PATH=/photos
+```
+
+Register `https://example.com/photos/auth/callback/google` with Google.
+For native runs or the base Compose file, set `PUBLIC_BASE_URL` directly,
+for example `http://localhost:8080/photos` for local development.
+Use a leading slash and no trailing slash. Nested paths such as
+`/family/photos` work. Each segment accepts ASCII letters, digits, hyphens
+and underscores. Omit the path for a root installation.
+
+The bundled Caddy configuration owns the whole hostname. To share it
+with another site, route both the exact path and its descendants in your
+existing proxy. Preserve the prefix and Host header. For example, inside
+a Caddy site block on the same Docker network:
+
+```caddyfile
+@kinframe path /photos /photos/*
+handle @kinframe {
+    reverse_proxy app:8080 {
+        header_up X-Kinframe-Client-IP {http.request.remote.host}
+    }
+}
+```
+
+Use a separate fallback handler for the existing site. Only one proxy
+should bind ports 80 and 443. The internal health check stays at
+`/healthz`. Browser routes, cookies, invitations and API URLs use the
+configured prefix. Update bookmarks, OAuth callbacks and shared invite
+links when changing the path.
+
 ### Production container limits
 
 | Service | CPU limit | Memory limit |
@@ -107,13 +144,14 @@ its database requires manual recovery. Never mix two installations.
 | Variable | Purpose |
 |----------|---------|
 | `KINFRAME_DOMAIN` | Production Compose hostname used by Caddy and the app |
+| `KINFRAME_BASE_PATH` | Optional production Compose path, e.g. `/photos` |
 | `HTTP_ADDR` | Native HTTP listener (default `:8080`) |
 | `DATA_DIR` | Shared data root (native `./data`, Compose `/data`) |
 | `TIMEZONE` | IANA time zone for display and unzoned camera dates (default `UTC`, example `Asia/Tokyo`) |
 | `DATABASE_PATH` | Override the SQLite file (default `DATA_DIR/db/kinframe.db`) |
 | `THEMES_DIR` | Theme assets (default `/themes`) |
 | `TRASH_RETENTION_DAYS` | Days before permanent deletion (0 disables expiry) |
-| `PUBLIC_BASE_URL` | Absolute origin for OIDC redirect URIs |
+| `PUBLIC_BASE_URL` | Public URL including any mount path |
 | `SESSION_SECRET` | **Required.** Random cookie key material (minimum 32 bytes outside localhost) |
 | `SESSION_TTL_HOURS` | Session lifetime (default 720) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth web client |

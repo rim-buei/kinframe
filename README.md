@@ -31,7 +31,8 @@ Services:
 
 ## Guides
 
-- [Deploy with HTTPS and Google sign-in](docs/deployment.md) · [Pin or update a release](docs/releases.md)
+- [Deploy with HTTPS and Google sign-in](docs/deployment.md) · [Host under a path](docs/deployment.md#hosting-under-a-path)
+- [Pin or update a release](docs/releases.md)
 - [Manage albums, uploads and Trash](docs/library.md)
 - [Back up and restore](docs/recovery.md) · [Check storage integrity](docs/maintenance.md)
 - [Configure optional S3 and Glacier](docs/s3.md)
