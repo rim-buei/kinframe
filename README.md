@@ -129,13 +129,28 @@ HTTP 507 reports insufficient capacity. Remove unneeded data safely, then
 retry. This is a per-process estimate. Other processes and codecs can still
 consume space. Monitor free disk space separately.
 
+## Data layout
+
+`DATA_DIR` defaults to `./data` for a native process. The container uses
+`/data`. Use the same volume for app and worker. The standard layout is:
+
+- `db/kinframe.db` and its WAL hold SQLite state.
+- `objects/spaces/{spaceID}/media/{mediaID}/` holds `original`,
+  `thumbnail.jpg` and `preview.jpg` on FS. S3 uses the same keys below the
+  bucket root, without the `objects/` prefix. Moving an item does not move files.
+- `uploads/` holds resumable transfers. `tmp/` and `cache/` hold scratch data.
+- `runtime/worker.heartbeat` is used by the worker health check.
+
+Use empty storage on first install. An older `app.db` or an object tree without
+its database requires manual recovery. Never mix two installations.
+
 ## Configuration
 
 | Variable | Purpose |
 |----------|---------|
 | `KINFRAME_DOMAIN` | Production Compose hostname used by Caddy and the app |
 | `HTTP_ADDR` | Native HTTP listener (default `:8080`) |
-| `DATABASE_PATH` | SQLite file (default `/data/app.db`) |
+| `DATABASE_PATH` | Override the SQLite file (default `DATA_DIR/db/kinframe.db`) |
 | `THEMES_DIR` | Theme assets (default `/themes`) |
 | `TRASH_RETENTION_DAYS` | Days before permanent deletion (0 disables expiry) |
 | `PUBLIC_BASE_URL` | Absolute origin for OIDC redirect URIs |
@@ -174,8 +189,7 @@ mkdir -p data
 export HTTP_ADDR=127.0.0.1:8080
 export PUBLIC_BASE_URL=http://127.0.0.1:8080
 export SESSION_SECRET=dev-only-secret DEV_FAKE_OIDC=1
-export STORAGE_BACKEND=fs STORAGE_PATH=./data/objects
-export DATABASE_PATH=./data/app.db THEMES_DIR=./themes
+export STORAGE_BACKEND=fs DATA_DIR=./data THEMES_DIR=./themes
 ```
 
 Start `go run ./cmd/kinframe app` in the first terminal, then
@@ -336,7 +350,7 @@ the same tab after a reload also resumes it. This checks the entire file
 in small pieces. No filenames or file bytes are stored in session storage.
 
 A single app instance checkpoints partial transfers in a private directory
-next to SQLite (`DATABASE_PATH` plus `.uploads`). Keep this directory on
+under `DATA_DIR/uploads`. Keep this directory on
 persistent storage to resume after an app restart. Incomplete files expire
 after one idle hour and are excluded from backups. Pause and choose **Cancel
 upload** to discard a partial transfer. API clients can send DELETE to the

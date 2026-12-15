@@ -109,6 +109,7 @@ def check_database(path, objects, markers, audit=False, moves=None):
 def inspect_archive(archive, audit=False, moves=None):
     objects, markers, seen = {}, set(), set()
     with tempfile.TemporaryDirectory() as tmp, tarfile.open(fileobj=archive, mode="r|") as tar:
+        (Path(tmp) / "db").mkdir()
         for member in tar:
             name = member.name
             parts = name.split("/")
@@ -119,7 +120,7 @@ def inspect_archive(archive, audit=False, moves=None):
                 continue
             require(member.isfile(), "Unexpected link or special file")
             with tar.extractfile(member) as src:
-                if name in ("app.db", "app.db-wal"):
+                if name in ("db/kinframe.db", "db/kinframe.db-wal"):
                     with (Path(tmp) / name).open("xb") as dst:
                         shutil.copyfileobj(src, dst)
                 else:
@@ -131,16 +132,16 @@ def inspect_archive(archive, audit=False, moves=None):
                         markers.add(key.removesuffix(".storage_class"))
                     else:
                         objects[key] = (member.size, digest(src))
-        require({"app.db", "objects"} <= seen, "Incomplete data directory")
-        check_database(Path(tmp) / "app.db", objects, markers, audit, moves)
+        require({"db/kinframe.db", "objects"} <= seen, "Incomplete data directory")
+        check_database(Path(tmp) / "db/kinframe.db", objects, markers, audit, moves)
 
 
 # Run the same tar commands on the host or as the non-root Compose app user.
 CREATE = """
 set -eu
-test -s app.db && test -d objects || { echo 'Missing app.db or objects' >&2; exit 1; }
-set -- app.db
-if [ -f app.db-wal ]; then set -- "$@" app.db-wal; fi
+test -s db/kinframe.db && test -d objects || { echo 'Missing db/kinframe.db or objects' >&2; exit 1; }
+set -- db/kinframe.db
+if [ -f db/kinframe.db-wal ]; then set -- "$@" db/kinframe.db-wal; fi
 exec tar -cf - "$@" objects
 """
 RESTORE = """
@@ -182,8 +183,8 @@ def transfer(directory, archive, restore, quarantine=False):
         require(not active.strip(), "Stop app and worker first")
         prefix = """
         set -eu
-        case "$STORAGE_BACKEND:$DATABASE_PATH:${STORAGE_PATH%/}" in
-          fs:/data/app.db:/data/objects|fs:/data/app.db:./data/objects) ;;
+        case "$STORAGE_BACKEND:$DATA_DIR:${STORAGE_PATH%/}:${DATABASE_PATH:-/data/db/kinframe.db}" in
+          fs:/data:/data/objects:/data/db/kinframe.db) ;;
           *) echo 'Expected default filesystem layout' >&2; exit 1 ;;
         esac
         cd /data

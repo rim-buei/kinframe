@@ -11,6 +11,7 @@ FROM alpine:3.25
 RUN apk add --no-cache ca-certificates curl ffmpeg imagemagick imagemagick-heic libheif-libde265 \
   && adduser -D -u 65532 -g nonroot nonroot
 WORKDIR /
+ENV DATA_DIR=/data
 COPY --from=build /out/kinframe /kinframe
 COPY themes /themes
 RUN mkdir -p /data && chown -R nonroot:nonroot /data /themes

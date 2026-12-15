@@ -16,7 +16,8 @@ class RecoveryTest(unittest.TestCase):
         self.restore = self.root / "restore"
         objects = self.data / "objects"
         objects.mkdir(parents=True)
-        self.db = sqlite3.connect(self.data / "app.db")
+        (self.data / "db").mkdir()
+        self.db = sqlite3.connect(self.data / "db/kinframe.db")
         self.addCleanup(self.db.close)
         schema = Path(__file__).resolve().parents[1] / "internal/db/schema.sql"
         self.db.executescript(schema.read_text())
@@ -43,12 +44,12 @@ class RecoveryTest(unittest.TestCase):
         (self.data / ".env").write_text("private")
 
     def test_restore_with_uncheckpointed_wal(self):
-        self.assertGreater((self.data / "app.db-wal").stat().st_size, 0)
+        self.assertGreater((self.data / "db/kinframe.db-wal").stat().st_size, 0)
         backup("create", self.snapshot, self.data)
         backup("verify", self.snapshot, None)
         backup("restore", self.snapshot, self.restore)
         self.assertFalse((self.restore / ".env").exists())
-        db = sqlite3.connect(self.restore / "app.db")
+        db = sqlite3.connect(self.restore / "db/kinframe.db")
         self.addCleanup(db.close)
         self.assertEqual(db.execute("SELECT id FROM media").fetchall(), [("m",)])
         for path in (self.data / "objects").iterdir():
@@ -65,7 +66,7 @@ class RecoveryTest(unittest.TestCase):
         (self.data / "objects/original.storage_class").unlink()
         backup("create", self.snapshot, self.data)
         backup("restore", self.snapshot, self.restore)
-        restored = sqlite3.connect(self.restore / "app.db")
+        restored = sqlite3.connect(self.restore / "db/kinframe.db")
         self.addCleanup(restored.close)
         self.assertEqual(restored.execute("SELECT deleted_with_album FROM media").fetchone(), (1,))
         self.assertEqual(restored.execute("SELECT object_key FROM object_cleanup ORDER BY 1").fetchall(),
@@ -131,7 +132,7 @@ class RecoveryTest(unittest.TestCase):
         (self.restore / ".keep").touch()
         with self.assertRaises(subprocess.CalledProcessError):
             backup("restore", self.snapshot, self.restore)
-        self.assertFalse((self.restore / "app.db").exists())
+        self.assertFalse((self.restore / "db/kinframe.db").exists())
 
     def test_corruption_stops_before_restore(self):
         backup("create", self.snapshot, self.data)

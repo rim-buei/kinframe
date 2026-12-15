@@ -173,7 +173,7 @@ func (w *Worker) runJob(ctx context.Context, job Job) error {
 }
 
 func (w *Worker) writeHeartbeat() {
-	path := filepath.Join(filepath.Dir(w.cfg.DatabasePath), "worker.heartbeat")
+	path := filepath.Join(w.cfg.RuntimeDir, "worker.heartbeat")
 	if err := os.WriteFile(path, []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644); err != nil {
 		w.logger.Warn("write worker heartbeat", "err", err)
 	}

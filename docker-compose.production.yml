@@ -37,7 +37,6 @@ services:
     tmpfs:
       - /tmp:size=128m,mode=1777,noexec,nosuid,nodev
     environment:
-      TMPDIR: /data
       MIN_FREE_BYTES: ${MIN_FREE_BYTES:-1073741824}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Set the administrator Google email}
       REGISTRATION_MODE: ${REGISTRATION_MODE:-invite_only}
@@ -55,7 +54,7 @@ services:
     healthcheck:
       test:
         - CMD-SHELL
-        - 'test -s /data/worker.heartbeat && test "$$(( $$(date +%s) - $$(stat -c %Y /data/worker.heartbeat) ))" -lt 150'
+        - 'test -s /data/runtime/worker.heartbeat && test "$$(( $$(date +%s) - $$(stat -c %Y /data/runtime/worker.heartbeat) ))" -lt 150'
       interval: 30s
       timeout: 5s
       retries: 3

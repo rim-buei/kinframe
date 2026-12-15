@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -13,18 +14,19 @@ import (
 
 // Config holds runtime settings for app and worker.
 type Config struct {
-	Location           *time.Location
-	MinFreeBytes       int64
-	TrustCaddy         bool
-	AdminEmail         string
-	RegistrationMode   string
-	SpaceCreationMode  string
-	HTTPAddr           string
-	DatabasePath       string
-	PublicBaseURL      string
-	MaxUploadBytes     int64
-	TrashRetentionDays int
-	ThemesDir          string
+	DataDir, UploadsDir, RuntimeDir, CacheDir, TempDir string
+	Location                                           *time.Location
+	MinFreeBytes                                       int64
+	TrustCaddy                                         bool
+	AdminEmail                                         string
+	RegistrationMode                                   string
+	SpaceCreationMode                                  string
+	HTTPAddr                                           string
+	DatabasePath                                       string
+	PublicBaseURL                                      string
+	MaxUploadBytes                                     int64
+	TrashRetentionDays                                 int
+	ThemesDir                                          string
 
 	// Session cookie sealing (AES-GCM). Required for login sessions.
 	SessionSecret string
@@ -83,7 +85,13 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("TIMEZONE: %w", err)
 	}
+	data := filepath.Clean(getenv("DATA_DIR", "./data"))
 	cfg := Config{
+		DataDir:             data,
+		UploadsDir:          filepath.Join(data, "uploads"),
+		RuntimeDir:          filepath.Join(data, "runtime"),
+		TempDir:             filepath.Join(data, "tmp"),
+		CacheDir:            filepath.Join(data, "cache"),
 		Location:            location,
 		MinFreeBytes:        minimum,
 		TrustCaddy:          trustCaddy,
@@ -92,14 +100,14 @@ func Load() (Config, error) {
 		SpaceCreationMode:   getenv("SPACE_CREATION_MODE", "all"),
 		TrashRetentionDays:  int(retentionDays),
 		HTTPAddr:            getenv("HTTP_ADDR", ":8080"),
-		DatabasePath:        getenv("DATABASE_PATH", "/data/app.db"),
+		DatabasePath:        getenv("DATABASE_PATH", filepath.Join(data, "db", "kinframe.db")),
 		PublicBaseURL:       strings.TrimRight(getenv("PUBLIC_BASE_URL", "http://localhost:8080"), "/"),
 		MaxUploadBytes:      uploadBytes,
 		ThemesDir:           getenv("THEMES_DIR", "/themes"),
 		SessionSecret:       os.Getenv("SESSION_SECRET"),
 		SessionTTL:          time.Duration(ttlHours) * time.Hour,
 		StorageBackend:      getenv("STORAGE_BACKEND", "fs"),
-		StoragePath:         getenv("STORAGE_PATH", "./data/objects"),
+		StoragePath:         getenv("STORAGE_PATH", filepath.Join(data, "objects")),
 		S3Endpoint:          os.Getenv("S3_ENDPOINT"),
 		S3Region:            getenv("S3_REGION", "us-east-1"),
 		S3Bucket:            os.Getenv("S3_BUCKET"),

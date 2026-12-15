@@ -63,6 +63,9 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	if err := cfg.PrepareData(); err != nil {
+		return fmt.Errorf("prepare data: %w", err)
+	}
 	objects, backendLabel, err := storage.NewFromConfig(cfg)
 	if err != nil {
 		return fmt.Errorf("storage: %w", err)

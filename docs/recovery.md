@@ -7,7 +7,7 @@ tar as the app user inside the image. No cloud credentials are required.
 
 ## Scope and preparation
 
-- The supported layout is `app.db` and `objects/` in one directory. The
+- The supported layout is `db/kinframe.db` and `objects/` in one directory. The
   Compose services share the project data volume at `/data`. A snapshot
   includes the SQLite database, any WAL, originals, thumbnails, previews
   and simulated archive markers. SQLite rebuilds its shared memory file.
@@ -130,7 +130,7 @@ docker compose ps
 ## Native Linux recovery and rehearsal
 
 Stop both processes before creating the snapshot. Use the service account
-and confirm `DATABASE_PATH` and `STORAGE_PATH` point to the expected files.
+and confirm `DATA_DIR` points at the intended installation.
 The helper cannot detect running native processes. Replace paths as needed.
 
 ```sh
@@ -142,8 +142,7 @@ python3 scripts/backup.py restore "$SNAP" --data-dir "$RECOVERED"
 ```
 
 A native restore also works with a Compose snapshot. For cutover use a
-durable empty directory instead of a temporary one. Point **both** services
-at `$RECOVERED/app.db` and `$RECOVERED/objects` using the original settings.
+durable empty directory instead of a temporary one. Set `DATA_DIR=$RECOVERED` for **both** services. Unset individual path overrides.
 Start the app first, check `/healthz`, then start the matching worker.
 
 ## Acceptance checklist

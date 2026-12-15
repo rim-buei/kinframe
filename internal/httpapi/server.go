@@ -61,8 +61,8 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 		s.sessions = auth.NewSessionManager(db, sealer, cfg.SessionTTL, cfg.CookieSecure())
 	}
 
-	if cfg.DatabasePath != "" && cfg.DatabasePath != ":memory:" {
-		if err := s.chunks.load(cfg.DatabasePath + ".uploads"); err != nil {
+	if cfg.UploadsDir != "" {
+		if err := s.chunks.load(cfg.UploadsDir); err != nil {
 			return nil, err
 		}
 	}
