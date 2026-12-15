@@ -53,9 +53,11 @@ allow inbound TCP ports 80 and 443. Copy `.env.example` to `.env` on a new
 installation only. Set the following values in the private `.env` file:
 
 - `KINFRAME_DOMAIN`: the bare hostname, for example `photos.example.org`.
-- `ADMIN_EMAIL`: verified Gmail or Google Workspace address allowed to create
-  spaces and sign in without an invitation. This grants no membership in
-  other spaces. Production Compose defaults to `REGISTRATION_MODE=invite_only`
+- `ADMIN_EMAIL`: verified Gmail or Google Workspace address for first sign-in
+  as the instance administrator. Keep this setting in production. Once claimed,
+  the role stays with the Google account ID. Editing the address does not
+  transfer the role. The administrator can create spaces and sign in without
+  an invitation but gains no membership in other spaces. Production Compose defaults to `REGISTRATION_MODE=invite_only`
   and `SPACE_CREATION_MODE=admin_only`. Members can sign in directly. New
   guests must open a valid link before signing in and explicitly accept it.
   Local Compose and native runs default to `open` and `all`. Set both modes
@@ -150,6 +152,8 @@ its database requires manual recovery. Never mix two installations.
 |----------|---------|
 | `KINFRAME_DOMAIN` | Production Compose hostname used by Caddy and the app |
 | `HTTP_ADDR` | Native HTTP listener (default `:8080`) |
+| `DATA_DIR` | Shared data root (native `./data`, Compose `/data`) |
+| `TIMEZONE` | IANA time zone for display and unzoned camera dates (default `UTC`, example `Asia/Tokyo`) |
 | `DATABASE_PATH` | Override the SQLite file (default `DATA_DIR/db/kinframe.db`) |
 | `THEMES_DIR` | Theme assets (default `/themes`) |
 | `TRASH_RETENTION_DAYS` | Days before permanent deletion (0 disables expiry) |
@@ -170,6 +174,10 @@ listener, database path and theme directory inside the container. Keep
 Register this redirect URI with Google:
 
 - `{PUBLIC_BASE_URL}/auth/callback/google`
+
+Use immutable space IDs in links. Slugs remain available for deletion
+confirmation. Update clients to use `/api/v1`. Old slug routes and unversioned
+API paths are unsupported.
 
 Routes: `/login`, auth callbacks, `/`, `/spaces/{spaceID}`, `/albums/{id}`, `/invite/{token}`, `/api/v1/me`, `/api/v1/spaces…`, `/api/v1/albums…`, `/api/v1/media…`.
 
@@ -277,8 +285,9 @@ On small screens, select items and tap **Actions** to see the available
 operations. Tap **Hide** to keep browsing with the selection intact.
 
 - **Download ZIP** streams originals in gallery order to any album member,
-  including viewers. Entries use a sequence number and date because upload
-  filenames are not stored. Unknown file types use the `.bin` extension.
+  including viewers. Entries use a sequence number and the sanitized original
+  filename, falling back to the media ID. Filenames are stored in SQLite and
+  never used as storage keys. Unknown file types use the `.bin` extension.
 - **Move** transfers the selection to another active album in the same
   Space. Editors, admins and owners can move items. The destination's
   file size and item count limits apply. Storage keys remain unchanged.
@@ -319,7 +328,9 @@ The media list API accepts `?sort=newest` (default), `?sort=oldest` and
 
 New JPEG, PNG and WebP uploads use EXIF `DateTimeOriginal` when available.
 The gallery displays the camera date and uses `OffsetTimeOriginal` to
-compare instants. Missing or invalid offsets default to UTC. Videos and
+compare instants. For missing or invalid offsets, the original camera time
+stays unzoned. At upload, kinframe uses `TIMEZONE` to calculate a separate UTC
+sort timestamp. Changing the setting does not reorder earlier uploads. Videos and
 photos without a valid capture date use their upload date, labeled **Uploaded**.
 Original files are unchanged.
 
@@ -365,6 +376,8 @@ memory for decoded pixels and HEIF conversion as well as disk for staging.
 
 For chunked API uploads use a fresh UUID at
 `/api/v1/albums/{id}/media/chunks/{uuid}`. GET returns the next byte offset.
+Include the optional percent-encoded UTF-8 basename in `Upload-Filename` on
+the final PUT to preserve it for downloads.
 PUT one raw chunk with Content-Type, Upload-Length (whole file size) and
 Upload-Offset (start byte). The response is HTTP 200 with the next offset,
 or HTTP 201 with the saved media on completion. Query the offset after a
@@ -459,8 +472,9 @@ For an S3 installation, use the [S3 recovery notes](docs/s3.md#backup-and-recove
 ### Fresh installation only
 
 Both app and worker can initialize an empty SQLite database using
-[`internal/db/schema.sql`](internal/db/schema.sql). Startup rejects a different
-schema without changing its tables. Use a new, empty data volume for this
+[`internal/db/schema.sql`](internal/db/schema.sql). The initial schema sets
+`PRAGMA user_version = 1`. Snapshots preserve this value inside SQLite.
+Startup and offline verification reject a different version or schema without changing its tables. Use a new, empty data volume for this
 release. Keep earlier databases and object directories together with their
 matching build. Restore snapshots with the build that created them.
 
