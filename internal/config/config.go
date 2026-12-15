@@ -12,6 +12,7 @@ import (
 
 // Config holds runtime settings for app and worker.
 type Config struct {
+	MinFreeBytes       int64
 	TrustCaddy         bool
 	AdminEmail         string
 	RegistrationMode   string
@@ -72,7 +73,12 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	minimum, err := envInteger("MIN_FREE_BYTES", 0, 0, math.MaxInt64)
+	if err != nil {
+		return Config{}, err
+	}
 	cfg := Config{
+		MinFreeBytes:        minimum,
 		TrustCaddy:          trustCaddy,
 		AdminEmail:          strings.TrimSpace(os.Getenv("ADMIN_EMAIL")),
 		RegistrationMode:    getenv("REGISTRATION_MODE", "open"),

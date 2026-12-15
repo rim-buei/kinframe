@@ -89,6 +89,7 @@ type MediaItem struct {
 
 // Store persists albums/media and writes objects via ObjectStore.
 type Store struct {
+	Disk           *storage.DiskBudget
 	db             *sql.DB
 	objects        storage.ObjectStore
 	maxUploadBytes int64
@@ -286,6 +287,8 @@ func (s *Store) GetMedia(ctx context.Context, mediaID string) (MediaItem, error)
 
 // UploadOptions configures a single upload.
 type UploadOptions struct {
+	// RequestBytes is the HTTP body length, an upper bound for a multipart part.
+	RequestBytes int64
 	// Staged is an exclusively held chunk file. The caller retains ownership.
 	Staged              *os.File
 	SkipDuplicates      bool
@@ -341,6 +344,10 @@ func derivativeKeys(thumb, preview, suffix string) (string, string) {
 	return strings.TrimSuffix(thumb, ".jpg") + suffix, strings.TrimSuffix(preview, ".jpg") + suffix
 }
 
+func (s *Store) ReserveUpload(dir string, remaining, total int64) (func(), error) {
+	return s.Disk.ReserveUpload(s.objects, dir, remaining, total)
+}
+
 // UploadMedia stores original + derivatives and inserts DB rows.
 func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, error) {
 	album, err := s.GetAlbum(ctx, opt.AlbumID)
@@ -371,7 +378,16 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 	hash := sha256.New()
 	var dst io.Writer = hash
 	src := opt.Body
+	var release func()
 	if input == nil {
+		if opt.RequestBytes > 0 {
+			limit = min(limit, opt.RequestBytes)
+		}
+		release, err = s.ReserveUpload("", limit, limit)
+		if err != nil {
+			return MediaItem{}, err
+		}
+		defer release()
 		input, err = os.CreateTemp("", "kinframe-upload-*")
 		if err != nil {
 			return MediaItem{}, err
@@ -391,10 +407,17 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 	if size > limit {
 		return MediaItem{}, ErrTooLarge
 	}
+	if release != nil {
+		release()
+	}
+	return s.finishUpload(ctx, opt, album, kind, input, size, hex.EncodeToString(hash.Sum(nil)))
+}
+
+func (s *Store) finishUpload(ctx context.Context, opt UploadOptions, album Album, kind Kind, input *os.File, size int64, checksum string) (MediaItem, error) {
+	var err error
 	if size == 0 {
 		return MediaItem{}, validation.Error("empty upload")
 	}
-	checksum := hex.EncodeToString(hash.Sum(nil))
 
 	full := false
 	if album.MaxItems != nil {
@@ -487,6 +510,11 @@ func (s *Store) UploadMedia(ctx context.Context, opt UploadOptions) (MediaItem, 
 		thumb, preview = th, pr
 	}
 
+	release, err := s.Disk.ReserveObjects(s.objects, size+int64(len(thumb.JPEG))+int64(len(preview.JPEG)))
+	if err != nil {
+		return MediaItem{}, err
+	}
+	defer release()
 	files := []struct {
 		key, contentType string
 		data             io.Reader

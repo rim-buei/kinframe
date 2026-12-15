@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"errors"
+	"github.com/rim-buei/kinframe/internal/storage"
 	"net/http"
+	"syscall"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -16,6 +18,8 @@ import (
 func (s *Server) requestError(r *http.Request, err error) (int, string) {
 	var input validation.Error
 	switch {
+	case errors.Is(err, storage.ErrInsufficientSpace), errors.Is(err, syscall.ENOSPC), errors.Is(err, syscall.EDQUOT):
+		return http.StatusInsufficientStorage, storage.ErrInsufficientSpace.Error()
 	case errors.As(err, &input):
 		return http.StatusBadRequest, string(input)
 	case errors.Is(err, space.ErrNotFound), errors.Is(err, media.ErrNotFound), errors.Is(err, jobs.ErrNoJob):

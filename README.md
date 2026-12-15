@@ -99,6 +99,17 @@ The provided Compose files keep the app port private and enable
 address. Leave this disabled for direct connections. Never expose the app
 port when trusting the proxy.
 
+### Upload disk reserve
+
+Production Compose sets `MIN_FREE_BYTES=1073741824` (1 GiB). Local and native
+defaults are zero. Increase or lower the reserve to suit the host. Setting
+zero disables preflight checks. The app checks temporary space, chunk storage
+and local object writes, including derivatives. S3 still requires local
+staging. Requests without a known length may reserve the full file limit.
+HTTP 507 reports insufficient capacity. Remove unneeded data safely, then
+retry. This is a per-process estimate. Other processes and codecs can still
+consume space. Monitor free disk space separately.
+
 ## Configuration
 
 | Variable | Purpose |

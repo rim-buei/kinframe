@@ -12,6 +12,7 @@ services:
       - caddy_config:/config
   app:
     environment:
+      MIN_FREE_BYTES: ${MIN_FREE_BYTES:-1073741824}
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Set the administrator Google email}
       REGISTRATION_MODE: ${REGISTRATION_MODE:-invite_only}
       SPACE_CREATION_MODE: ${SPACE_CREATION_MODE:-admin_only}

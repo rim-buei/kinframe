@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"mime/multipart"
+	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"testing"
@@ -91,5 +92,32 @@ func TestUploadKeyAPI(t *testing.T) {
 	}
 	if items, err := s.library.Media.ListMedia(ctx, "b"); err != nil || len(items) != 2 {
 		t.Fatal(items, err)
+	}
+}
+
+func TestUploadCapacityRefusal(t *testing.T) {
+	s := albumServer(t)
+	s.library.Media.Disk.Minimum = 1 << 62
+	ctx := auth.ContextWithAccount(t.Context(), auth.Account{ID: "u"})
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	part, err := form.CreateFormFile("file", "photo.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	part.Write(testutil.JPEG(t))
+	form.Close()
+	post := httptest.NewRequestWithContext(ctx, "POST", "/api/albums/b/media", &body)
+	post.Header.Set("Content-Type", form.FormDataContentType())
+	put := httptest.NewRequestWithContext(ctx, "PUT", "/api/albums/b/media/chunks/11111111-2222-4333-8444-555555555555", nil)
+	put.Header.Set("Content-Type", "image/jpeg")
+	put.Header.Set("Upload-Length", "1234")
+	put.Header.Set("Upload-Offset", "0")
+	for _, r := range []*http.Request{post, put} {
+		w := httptest.NewRecorder()
+		s.http.Handler.ServeHTTP(w, r)
+		if w.Code != 507 || len(s.chunks.uploads) > 0 {
+			t.Fatal(w.Code, w.Body.String())
+		}
 	}
 }

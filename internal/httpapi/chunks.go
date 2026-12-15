@@ -183,6 +183,12 @@ func (s *Server) handleChunk(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]string{"error": "Unsupported upload type."})
 		return
 	}
+	release, err := s.library.Media.ReserveUpload(s.chunks.dir, total-offset, total)
+	if err != nil {
+		s.apiError(w, r, err)
+		return
+	}
+	defer release()
 	u, code, err := s.chunks.acquire(id, total, offset, ct)
 	if err != nil {
 		s.apiError(w, r, err)
@@ -214,9 +220,15 @@ func (s *Server) handleChunk(w http.ResponseWriter, r *http.Request) {
 			s.apiError(w, r, err)
 			return
 		}
+		if err != nil {
+			s.apiError(w, r, err)
+			return
+		}
 		writeJSON(w, 400, map[string]string{"error": "Incomplete or oversized chunk. Retry to resume."})
 		return
 	}
+	release()
+
 	if offset+n < total {
 		if err := u.save(id, offset+n); err != nil {
 			s.apiError(w, r, err)
