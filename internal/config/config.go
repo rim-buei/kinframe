@@ -40,6 +40,7 @@ type Config struct {
 	S3Endpoint          string
 	S3Region            string
 	S3Bucket            string
+	S3RoleARN           string
 	S3AccessKeyID       string
 	S3SecretAccessKey   string
 	S3SessionToken      string
@@ -115,6 +116,7 @@ func Load() (Config, error) {
 		S3Endpoint:          os.Getenv("S3_ENDPOINT"),
 		S3Region:            getenv("S3_REGION", "us-east-1"),
 		S3Bucket:            os.Getenv("S3_BUCKET"),
+		S3RoleARN:           os.Getenv("S3_ROLE_ARN"),
 		S3AccessKeyID:       os.Getenv("S3_ACCESS_KEY_ID"),
 		S3SecretAccessKey:   os.Getenv("S3_SECRET_ACCESS_KEY"),
 		S3SessionToken:      os.Getenv("S3_SESSION_TOKEN"),

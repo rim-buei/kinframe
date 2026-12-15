@@ -157,6 +157,7 @@ its database requires manual recovery. Never mix two installations.
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth web client |
 | `DEV_FAKE_OIDC` | `1` enables a local-only "Dev login" button |
 | `STORAGE_BACKEND` | `fs` (default local) or [`s3`](s3.md) (opt in) |
+| `S3_ROLE_ARN` | Optional [IAM role to assume](s3.md#optional-iam-role-via-sts) for S3 and Glacier |
 | `STORAGE_PATH` | Filesystem root for originals/thumbs/previews (default `./data/objects` outside Compose) |
 | `MAX_UPLOAD_BYTES` | Per-file limit (default 104857600 = 100MiB) |
 

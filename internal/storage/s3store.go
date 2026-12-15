@@ -10,10 +10,13 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/aws/arn"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/credentials/stscreds"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/aws-sdk-go-v2/service/sts"
 	"github.com/rim-buei/kinframe/internal/config"
 )
 
@@ -53,6 +56,15 @@ func NewS3Store(ctx context.Context, cfg config.Config) (*S3Store, error) {
 	awsCfg, err := awsconfig.LoadDefaultConfig(ctx, opts...)
 	if err != nil {
 		return nil, err
+	}
+	if cfg.S3RoleARN != "" {
+		role, err := arn.Parse(cfg.S3RoleARN)
+		if err != nil || role.Service != "iam" || role.Region != "" || role.AccountID == "" || !strings.HasPrefix(role.Resource, "role/") || strings.HasSuffix(role.Resource, "/") {
+			return nil, fmt.Errorf("S3_ROLE_ARN must be an IAM role ARN")
+		}
+		// Build STS with the source credentials before replacing the S3 provider.
+		provider := stscreds.NewAssumeRoleProvider(sts.NewFromConfig(awsCfg), cfg.S3RoleARN, func(o *stscreds.AssumeRoleOptions) { o.RoleSessionName = "kinframe" })
+		awsCfg.Credentials = aws.NewCredentialsCache(provider, func(o *aws.CredentialsCacheOptions) { o.ExpiryWindow = time.Minute })
 	}
 	client := s3.NewFromConfig(awsCfg, func(o *s3.Options) {
 		if cfg.S3Endpoint != "" {
