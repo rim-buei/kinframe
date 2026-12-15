@@ -1,10 +1,6 @@
-# Deploy kinframe with AWS SAM
+# Architecture and operations
 
-For native Terraform resources, use the [Terraform guide](terraform.md) instead.
-
-This is the new AWS-only runtime for a **fresh library**. Test with disposable
-media before entrusting it with family originals. Do not point it at a
-legacy bucket. There is no SQLite import or migration from the Compose API.
+[Deploy with Terraform](terraform.md)
 
 ## Architecture
 
@@ -24,63 +20,33 @@ legacy bucket. There is no SQLite import or migration from the Compose API.
   EventBridge schedule queries the sparse DueWork index for missed and
   interrupted tasks. Revision-checked leases guard against duplicate
   delivery. Retrieval waits are rescheduled without a running Lambda.
-- No VPS, SQLite database, shared filesystem, access key or continuously
-  running worker is required. Both functions use execution roles.
+- Both functions use execution roles.
 
+## Login secret
 
-## First deployment
+Create a Google OAuth web client. In AWS Secrets Manager in the same
+region, create a secret named `kinframe/login` with these JSON fields.
+Use the real Google credentials and a fresh random session secret
+(for example, the output of `openssl rand -hex 32`). Never commit the
+values. Only the web function reads the secret.
 
-1. Use a dedicated AWS environment. Install Docker, the AWS CLI and AWS SAM
-   CLI. Select the desired profile and region, then check the caller before
-   deploying. SAM creates IAM roles and uses ECR for Lambda container images.
-   Review the change set and AWS costs before accepting.
+```json
+{
+  "client_id": "REPLACE_WITH_GOOGLE_CLIENT_ID",
+  "client_secret": "REPLACE_WITH_GOOGLE_CLIENT_SECRET",
+  "session_secret": "REPLACE_WITH_RANDOM_SECRET"
+}
+```
 
-   ```sh
-   export AWS_PROFILE=kinframe
-   export AWS_REGION=ap-northeast-1
-   aws sts get-caller-identity
-   sam validate --lint
-   sam build
-   ```
+## First login
 
-2. Create a Google OAuth web client. In AWS Secrets Manager in the same
-   region, create a secret named `kinframe/login` with these JSON fields.
-   Use the real Google credentials and a fresh random session secret
-   (for example, the output of `openssl rand -hex 32`). Never commit the
-   values. The web function receives them via CloudFormation dynamic
-   references. The worker does not receive them.
-
-   ```json
-   {
-     "client_id": "REPLACE_WITH_GOOGLE_CLIENT_ID",
-     "client_secret": "REPLACE_WITH_GOOGLE_CLIENT_SECRET",
-     "session_secret": "REPLACE_WITH_RANDOM_SECRET"
-   }
-   ```
-
-3. Deploy with a verified Gmail or Google Workspace administrator address.
-   Replace the example address. The deployment principal must be able to
-   read the secret. Do not pass secret values as stack parameters.
-
-   ```sh
-   sam deploy --stack-name kinframe --region "$AWS_REGION" \
-     --resolve-s3 --resolve-image-repos --capabilities CAPABILITY_IAM \
-     --confirm-changeset \
-     --parameter-overrides AdminEmail=owner@gmail.com LoginSecret=kinframe/login
-   ```
-
-4. Read the stack outputs. Register **GoogleCallback** verbatim as the
-   authorized redirect URI in Google Cloud. Open **Site**, the HTTPS
-   CloudFront URL. Use the root of this dedicated distribution. The
-   underlying API Gateway hostname is not the login origin.
-
-5. Sign in as the configured administrator. The first qualifying login
-   binds the instance administrator to that Google subject. Changing the
-   email parameter later does not reassign an existing administrator.
-   Create a space and album. Use a single-use invitation for another Google
-   account. Invitations expire after seven days. Only space owners can
-   change or remove members. An instance administrator has no automatic
-   access to another user's space.
+Sign in as the configured administrator. The first qualifying login
+binds the instance administrator to that Google subject. Changing the
+email parameter later does not reassign an existing administrator.
+Create a space and album. Use a single-use invitation for another Google
+account. Invitations expire after seven days. Only space owners can
+change or remove members. An instance administrator has no automatic
+access to another user's space.
 
 ## Acceptance checklist
 
@@ -113,15 +79,6 @@ and a spending budget before importing media. Inspect failed jobs before
 redriving. The scheduler retries unfinished work, including missed uploads.
 Do not apply storage-class rules to the whole bucket.
 
-Run `sam build` and repeat the deploy command for updates. A secret value
-change alone does not update an existing function. Use a new secret name
-and update LoginSecret when rotating credentials. Keep deployment records,
-the matching container images, secret recovery procedures and a separate
-backup of originals. DynamoDB recovery alone cannot restore deleted objects.
-The stack retains the media bucket and table on deletion or replacement.
-They continue to incur charges. Do not delete and recreate the stack as
-an upgrade mechanism.
-
 ## Scope and verification
 
 This runtime has its own HTML routes and uses upload-order pagination.
@@ -138,7 +95,6 @@ For an isolated test with no AWS account, run from the repository root:
 python3 -m venv /tmp/kinframe-cloud
 . /tmp/kinframe-cloud/bin/activate
 python -m pip install -r scripts/cloud-requirements.txt
-cfn-lint template.yaml
 python scripts/test_cloud.py
 go test -race ./...
 docker build -f Dockerfile.lambda -t kinframe:lambda-local .

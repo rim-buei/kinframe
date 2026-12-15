@@ -34,7 +34,6 @@ vendor/
 .docker/
 
 # Serverless build output
-.aws-sam/
 samconfig.toml
 
 # Local recovery snapshots

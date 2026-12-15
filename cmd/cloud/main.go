@@ -42,19 +42,18 @@ type secretReader interface {
 	GetSecretValue(context.Context, *secretsmanager.GetSecretValueInput, ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error)
 }
 
-// Terraform passes an ARN. SAM resolves the three environment variables itself.
 func loadLogin(ctx context.Context, client secretReader) (loginSettings, error) {
 	var settings loginSettings
-	if arn := os.Getenv("LOGIN_SECRET_ARN"); arn != "" {
-		out, err := client.GetSecretValue(ctx, &secretsmanager.GetSecretValueInput{SecretId: &arn})
-		if err != nil {
-			return settings, err
-		}
-		if out.SecretString == nil || json.Unmarshal([]byte(*out.SecretString), &settings) != nil {
-			return loginSettings{}, errors.New("invalid login secret JSON")
-		}
-	} else {
-		settings = loginSettings{ClientID: os.Getenv("GOOGLE_CLIENT_ID"), ClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"), SessionSecret: os.Getenv("SESSION_SECRET")}
+	arn := os.Getenv("LOGIN_SECRET_ARN")
+	if arn == "" {
+		return settings, errors.New("missing login secret ARN")
+	}
+	out, err := client.GetSecretValue(ctx, &secretsmanager.GetSecretValueInput{SecretId: &arn})
+	if err != nil {
+		return settings, err
+	}
+	if out.SecretString == nil || json.Unmarshal([]byte(*out.SecretString), &settings) != nil {
+		return loginSettings{}, errors.New("invalid login secret JSON")
 	}
 	if len(settings.SessionSecret) < 32 || settings.ClientID == "" || settings.ClientSecret == "" {
 		return loginSettings{}, errors.New("missing login configuration or short session key")

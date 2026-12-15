@@ -1,10 +1,7 @@
 # Deploy kinframe with Terraform
 
 This is a standalone deployment of the [serverless runtime](serverless.md).
-Terraform manages the AWS resources directly. It does not run SAM or
-CloudFormation. Use one deployment method per library. Applying this module
-creates a **new** distribution, library table and private bucket. It does
-not adopt existing SAM resources or migrate photos.
+Terraform creates a new distribution, library table and private bucket. It does not migrate existing resources or photos.
 
 ## Prerequisites
 
@@ -17,8 +14,7 @@ not adopt existing SAM resources or migrate photos.
   AWS account and region in Terraform and the AWS CLI. Execution roles for
   Web and Worker are created separately.
 - A Google OAuth web client and an existing Secrets Manager secret in the
-  deployment region. Follow [the login secret instructions](serverless.md#first-deployment),
-  step 2 only. Use the default Secrets Manager key. The JSON fields are
+  deployment region. Follow [the login secret instructions](serverless.md#login-secret). Use the default Secrets Manager key. The JSON fields are
   `client_id`, `client_secret` and `session_secret`. The session key must be
   at least 32 bytes. The secret **name** is the only secret input to
   Terraform. The Web function reads its value at cold start.

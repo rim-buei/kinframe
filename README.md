@@ -6,7 +6,7 @@ available while originals are in cold storage.
 
 ## AWS serverless
 
-[Deploy with Terraform](docs/terraform.md) · [Deploy with AWS SAM](docs/serverless.md)
+[Deploy with Terraform](docs/terraform.md) · [Architecture and operations](docs/serverless.md)
 
 The new runtime uses CloudFront, API Gateway, Go Lambda, DynamoDB, S3,
 EventBridge and SQS. Start with a fresh stack and disposable photos.

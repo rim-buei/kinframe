@@ -19,11 +19,8 @@ func (s secretStub) GetSecretValue(_ context.Context, in *secretsmanager.GetSecr
 
 func TestLoginSources(t *testing.T) {
 	t.Setenv("LOGIN_SECRET_ARN", "")
-	t.Setenv("GOOGLE_CLIENT_ID", "sam")
-	t.Setenv("GOOGLE_CLIENT_SECRET", "secret")
-	t.Setenv("SESSION_SECRET", "01234567890123456789012345678901")
-	if got, err := loadLogin(t.Context(), nil); err != nil || got.ClientID != "sam" {
-		t.Fatal("SAM login failed")
+	if _, err := loadLogin(t.Context(), nil); err == nil {
+		t.Fatal("missing secret ARN accepted")
 	}
 	t.Setenv("LOGIN_SECRET_ARN", "arn:test")
 	secret := secretStub(`{"client_id":"cloud","client_secret":"secret","session_secret":"01234567890123456789012345678901"}`)
