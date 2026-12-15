@@ -223,7 +223,7 @@ Resources:
       Policies:
         - Statement:
             - Effect: Allow
-              Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:PutItem]
+              Action: [dynamodb:GetItem, dynamodb:Query, dynamodb:PutItem, dynamodb:UpdateItem]
               Resource: [!GetAtt Library.Arn, !Sub '${Library.Arn}/index/DueWork']
             - Effect: Allow
               Action: [sqs:SendMessage, sqs:GetQueueAttributes, sqs:ReceiveMessage, sqs:DeleteMessage]

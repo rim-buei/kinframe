@@ -64,6 +64,9 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 		if r.Work != "pending" || (r.Due > now() && !firstUpload) {
 			continue
 		}
+		if r.State == "album-trash" {
+			r.State = "deleting"
+		}
 		if r.State == "trash" {
 			r.State = "purging"
 		}
@@ -78,14 +81,27 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 			log.Printf("work %s %s failed: %v", pk, sk, err)
 			r = original
 			if r.Attempts >= 5 {
-				r.finish("failed")
+				if r.State == "deleting" {
+					r.finish("delete-failed")
+				} else if r.State == "purging" {
+					r.finish("purge-failed")
+				} else {
+					r.finish("failed")
+				}
 			} else {
 				r.schedule(120)
 			}
 		} else {
 			r.Attempts = 0
 		}
-		if err = a.save(ctx, r); err != nil {
+		var originals, previews int64
+		if r.Accounted != original.Accounted {
+			originals, previews = r.Size, r.PreviewBytes
+			if !r.Accounted {
+				originals, previews = -originals, -previews
+			}
+		}
+		if err = a.commit(ctx, originals, previews, r); err != nil {
 			return err
 		}
 		if r.Work != "" && r.Due <= now() {
@@ -98,6 +114,8 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 }
 func (a *app) step(ctx context.Context, r *record) error {
 	switch r.State {
+	case "deleting":
+		return a.deleteAlbumPage(ctx, r)
 	case "export":
 		return a.export(ctx, r)
 	case "uploading":
@@ -110,6 +128,7 @@ func (a *app) step(ctx context.Context, r *record) error {
 				return err
 			}
 		}
+		r.Accounted = false
 		r.finish("deleted")
 		r.Expires = now() + 3600
 		return nil
@@ -152,6 +171,8 @@ func (a *app) ingest(ctx context.Context, r *record) error {
 	if err = a.objects.Put(ctx, storage.PreviewKey(r.Space, r.SK), bytes.NewReader(pr.JPEG), "image/jpeg"); err != nil {
 		return err
 	}
+	r.Accounted = true
+	r.PreviewBytes = int64(len(th.JPEG) + len(pr.JPEG))
 	r.MIME = mime
 	r.Captured = date
 	r.SHA256 = fmt.Sprintf("%x", sum.Sum(nil))

@@ -16,6 +16,9 @@ import (
 )
 
 type record struct {
+	Previous                     string
+	PreviewBytes                 int64
+	Accounted                    bool
 	Items                        []string `dynamodbav:",omitempty"`
 	PK, SK                       string
 	Rev                          int64
@@ -64,7 +67,21 @@ func (a *app) get(ctx context.Context, pk, sk string) (record, error) {
 
 // Each write checks the revision read by the caller. Related writes commit together.
 func (a *app) save(ctx context.Context, rows ...record) error {
+	return a.commit(ctx, 0, 0, rows...)
+}
+
+// Maintain a per-space total in the same transaction as the final media state.
+// Moving files within a space never changes the total.
+func (a *app) commit(ctx context.Context, originals, previews int64, rows ...record) error {
 	var writes []d.TransactWriteItem
+	if originals != 0 || previews != 0 {
+		writes = append(writes, d.TransactWriteItem{Update: &d.Update{
+			TableName: &a.table, Key: key(rows[0].Space, "usage"),
+			UpdateExpression:          aws.String("ADD #size :o, #previews :p"),
+			ExpressionAttributeNames:  map[string]string{"#size": "Size", "#previews": "PreviewBytes"},
+			ExpressionAttributeValues: attrs{":o": number(originals), ":p": number(previews)},
+		}})
+	}
 	for _, r := range rows {
 		if r.remove {
 			writes = append(writes, d.TransactWriteItem{Delete: &d.Delete{TableName: &a.table, Key: key(r.PK, r.SK), ConditionExpression: aws.String("Rev = :old"), ExpressionAttributeValues: attrs{":old": number(r.Rev)}}})

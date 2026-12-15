@@ -115,6 +115,11 @@ func TestCloudWorkflow(t *testing.T) {
 	check(a.handleWork(ctx, upload))
 	m, err := a.get(ctx, al, signed.ID)
 	check(err)
+	usage, err := a.get(ctx, u.Query().Get("space"), "usage")
+	check(err)
+	if usage.Size != int64(len(data)) || usage.PreviewBytes == 0 {
+		t.Fatal("usage after duplicate import", usage)
+	}
 	if m.State != "ready" || len(m.SHA256) != 64 {
 		t.Fatal(m)
 	}
@@ -180,5 +185,24 @@ func TestCloudWorkflow(t *testing.T) {
 	check(err)
 	if m.State != "deleted" {
 		t.Fatal(m.State)
+	}
+
+	usage, err = a.get(ctx, u.Query().Get("space"), "usage")
+	check(err)
+	if usage.Size != 0 || usage.PreviewBytes != 0 {
+		t.Fatal("usage after purge", usage)
+	}
+	request(target, "action=album-trash", "owner", 303)
+	request(target, "", "owner", 404)
+	request(target, "action=album-undo", "owner", 303)
+	request(target, "", "owner", 200)
+	request(target, "action=album-trash", "owner", 303)
+	request(target, "action=album-purge&confirm=wrong", "owner", 403)
+	request(target, "action=album-purge&confirm=Winter", "owner", 303)
+	run(u.Query().Get("space"), to)
+	gone, err := a.get(ctx, u.Query().Get("space"), to)
+	check(err)
+	if gone.State != "deleted" {
+		t.Fatal(gone)
 	}
 }

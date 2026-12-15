@@ -26,6 +26,7 @@ var script string
 var page = template.Must(template.New("library").Parse(markup))
 
 type screen struct {
+	Usage                     record
 	ExportState, ExportURL    string
 	User, Space, Album        record
 	Rows, Members, Targets    []record
@@ -209,6 +210,12 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 					cursor = next
 				}
 			}
+			if ui.Manage {
+				ui.Usage, err = a.get(ctx, sp, "usage")
+				if err != nil && !errors.Is(err, missing) {
+					return err
+				}
+			}
 			ui.Rows, ui.Next, err = a.list(ctx, sp, "A-", q.Get("after"))
 		} else {
 			if !strings.HasPrefix(al, "A-") {
@@ -221,6 +228,9 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 			ui.Path += "&album=" + al
 			if action != "" {
 				return a.change(w, r, ui, action, name)
+			}
+			if ui.Album.hidden() {
+				return missing
 			}
 			if sk := q.Get("export"); sk != "" {
 				if e := a.exportLink(ctx, &ui, sk); e != nil {
@@ -292,6 +302,12 @@ func (a *app) file(w http.ResponseWriter, r *http.Request, ui screen, sk string)
 func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
 	ctx := r.Context()
 	al := ui.Album
+	if strings.HasPrefix(action, "album-") {
+		return a.albumTrash(w, r, ui, action)
+	}
+	if al.hidden() {
+		return missing
+	}
 	if action == "zip" || action == "move" || action == "trash" {
 		return a.selection(w, r, ui, action)
 	}
@@ -362,6 +378,12 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 			return err
 		}
 		switch action {
+		case "cleanup":
+			if !ui.Manage || (m.State != "failed" && m.State != "purge-failed") {
+				return denied
+			}
+			m.State = "purging"
+			m.schedule(0)
 		case "undo", "purge":
 			if al.State != "hot" || m.State != "trash" || m.Due <= now() {
 				return denied
@@ -381,7 +403,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		if err = a.save(ctx, ui.Space, al, m); err != nil {
 			return err
 		}
-		if action == "purge" {
+		if m.State == "purging" {
 			a.notify(ctx, m)
 		}
 	}

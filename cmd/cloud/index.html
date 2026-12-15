@@ -26,6 +26,7 @@ small{display:block;color:#586461}p{overflow-wrap:anywhere}
 <section>{{range .Rows}}<article><a href="/?space={{.SK}}">{{.Name}}</a><small>{{.Role}}</small></article>{{end}}</section>
 {{else if not .Album.SK}}
 <h1>{{.Space.Name}}</h1>
+{{if .Manage}}<small>Stored originals · {{.Usage.Size}} bytes · Previews and thumbnails · {{.Usage.PreviewBytes}} bytes (including trash)</small>{{end}}
 {{if .Members}}<details><summary>Manage members</summary>
 {{range .Members}}<form method="post"><input type="hidden" name="user" value="{{.User}}">{{.Name}} · {{.Role}}
 <select name="role" required><option value="">Choose role</option><option>viewer</option><option>editor</option><option>admin</option><option>remove</option></select>
@@ -33,10 +34,17 @@ small{display:block;color:#586461}p{overflow-wrap:anywhere}
 {{if .Edit}}<form method="post"><input required name="name" placeholder="Album title"><button name="action" value="album">Create album</button></form>{{end}}
 {{if .Manage}}<form method="post"><select name="role"><option>viewer</option><option>editor</option>{{if eq .Space.Role "owner"}}<option>admin</option>{{end}}</select><button name="action" value="invite">Create single-use invite</button></form>
 {{if .Link}}<p>Copy this link within seven days<br>{{.Link}}</p>{{end}}{{end}}
-<section>{{range .Rows}}<article><a href="/?space={{.Space}}&amp;album={{.SK}}">{{.Name}}</a><small>{{.State}}</small></article>{{end}}</section>
+<section>{{range .Rows}}
+{{if or (eq .State "album-trash") (eq .State "delete-failed")}}
+{{if $.Edit}}<article>{{.Name}} · {{.State}}
+{{if eq .State "album-trash"}}<form method="post" action="/?space={{.Space}}&amp;album={{.SK}}"><button name="action" value="album-undo">Recover album</button></form>{{end}}
+{{if $.Manage}}<details><summary>Delete forever</summary>
+<form method="post" action="/?space={{.Space}}&amp;album={{.SK}}"><input required name="confirm" placeholder="Type the album title"><button name="action" value="album-purge">Confirm deletion</button></form></details>{{end}}</article>{{end}}
+{{else if and (ne .State "deleted") (ne .State "deleting")}}<article><a href="/?space={{.Space}}&amp;album={{.SK}}">{{.Name}}</a><small>{{.State}}</small></article>{{end}}{{end}}</section>
 {{else}}
 <nav><a href="/?space={{.Space.SK}}">{{.Space.Name}}</a> / {{.Album.Name}}</nav>
 <h1>{{.Album.Name}}</h1>
+{{if or (and .Edit (eq .Album.State "hot")) (and .Manage (eq .Album.State "glacier"))}}<details><summary>Delete album</summary><form method="post"><button name="action" value="album-trash">Move album to trash for 30 days</button></form></details>{{end}}
 {{if eq .Album.State "hot"}}
 {{if .Edit}}<details><summary>Rename album</summary><form method="post"><input name="name" required value="{{.Album.Name}}"><button name="action" value="rename">Save</button></form></details>
 <form id="upload"><input type="file" multiple required accept="image/*,video/*"><button>Upload</button><output></output></form><script defer src="/upload.js"></script>{{end}}
@@ -63,7 +71,8 @@ small{display:block;color:#586461}p{overflow-wrap:anywhere}
 {{else if and $.Edit (eq .State "trash")}}<article>{{.Name}} · Trash
 <form method="post"><input type="hidden" name="item" value="{{.SK}}"><button name="action" value="undo">Recover</button>
 {{if $.Manage}}<details><summary>Delete forever</summary><button name="action" value="purge">Confirm deletion</button></details>{{end}}</form></article>
-{{else if and $.Edit (or (eq .State "uploading") (eq .State "failed"))}}<article>{{.Name}} · {{.State}}</article>{{end}}{{end}}
+{{else if and $.Edit (or (eq .State "uploading") (eq .State "failed") (eq .State "purge-failed"))}}<article>{{.Name}} · {{.State}}
+{{if and $.Manage (ne .State "uploading")}}<form method="post"><input type="hidden" name="item" value="{{.SK}}"><button name="action" value="cleanup">Remove failed item</button></form>{{end}}</article>{{end}}{{end}}
 </section>
 {{end}}
 {{if .Next}}<nav><a href="{{.Path}}&amp;after={{.Next}}">Next page</a></nav>{{end}}
