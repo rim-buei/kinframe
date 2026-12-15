@@ -73,14 +73,19 @@ func photoOrientation(raw []byte) uint16 {
 }
 
 func captureTime(raw []byte) *time.Time {
+	t, _ := captureDate(raw)
+	return t
+}
+
+func captureDate(raw []byte) (*time.Time, bool) {
 	d := readEXIF(raw)
 	if d == nil {
-		return nil
+		return nil, false
 	}
 	data, order := d.data, d.order
 	pointer := d.find(d.primary, 0x8769, 4, 1)
 	if pointer == nil {
-		return nil
+		return nil, false
 	}
 	directory := order.Uint32(pointer)
 	ascii := func(tag uint16, size uint32) string {
@@ -98,14 +103,14 @@ func captureTime(raw []byte) *time.Time {
 	text := ascii(0x9003, 20) // DateTimeOriginal
 	t, err := time.Parse(layout, text)
 	if err != nil || t.Year() == 0 {
-		return nil
+		return nil, false
 	}
 	if offset := ascii(0x9011, 7); offset != "" { // OffsetTimeOriginal
 		if zoned, err := time.Parse(layout+"-07:00", text+offset); err == nil && zoned.Format("-07:00") == offset && offset[1:3] < "24" {
-			t = zoned
+			return &zoned, true
 		}
 	}
-	return &t
+	return &t, false
 }
 
 // Locate the Exif payload in the supported image containers.
@@ -157,11 +162,40 @@ func exifData(raw []byte) []byte {
 	return nil
 }
 
-// Keep the original offset for the calendar date shown in the gallery.
-func captureTimestamp(raw []byte) *string {
-	if t := captureTime(raw); t != nil {
-		value := t.Format(time.RFC3339)
-		return &value
+// Preserve the camera wall clock. The configured zone only supplies the
+// ordering instant when EXIF did not record an offset.
+func captureMetadata(raw []byte, zone *time.Location) (*string, *string, bool) {
+	t, known := captureDate(raw)
+	if t == nil {
+		return nil, nil, false
 	}
-	return nil
+	stamp := t.Format(time.RFC3339)
+	instant := *t
+	if !known {
+		stamp = t.Format(time.DateTime)
+		if zone != nil {
+			instant = time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, zone)
+		}
+	}
+	order := instant.UTC().Format(time.DateTime)
+	return &stamp, &order, known
+}
+
+func (m MediaItem) CaptureISO() string {
+	if m.CapturedAt == nil {
+		return ""
+	}
+	if m.CaptureOffsetKnown {
+		return m.CapturedAt.Format(time.RFC3339)
+	}
+	return m.CapturedAt.Format("2006-01-02T15:04:05")
+}
+func (m MediaItem) CaptureLabel() string {
+	if m.CapturedAt == nil {
+		return ""
+	}
+	if m.CaptureOffsetKnown {
+		return m.CapturedAt.Format("Jan 2, 2006 15:04:05 -07:00")
+	}
+	return m.CapturedAt.Format("Jan 2, 2006 15:04:05") + " (offset unknown)"
 }

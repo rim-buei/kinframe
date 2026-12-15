@@ -51,6 +51,7 @@ func NewServer(cfg config.Config, db *sql.DB, logger *slog.Logger, oidc auth.OID
 		library: library.Service{Spaces: space.NewStore(db), Media: media.NewStore(db, objects, cfg.MaxUploadBytes)},
 		jobs:    jobs.NewQueue(db),
 	}
+	s.library.Media.Location = cfg.Location
 	s.library.Media.Disk = &storage.DiskBudget{Minimum: cfg.MinFreeBytes}
 	_, s.usesS3 = objects.(*storage.S3Store)
 	if fs, ok := objects.(*storage.FSStore); ok {

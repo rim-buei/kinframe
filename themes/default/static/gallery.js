@@ -75,7 +75,8 @@ document.addEventListener("submit", event => {
     const movie = link.hasAttribute("data-video");
     count.textContent = `${movie ? "Video" : "Photo"} ${Number(viewer.dataset.first) + index} of ${viewer.dataset.total}`;
     error.hidden = true;
-    stage.hidden = info.hidden = zoom.hidden = movie;
+    stage.hidden = zoom.hidden = movie;
+    info.hidden = !link.dataset.details;
     image.hidden = movie;
     panel.textContent = link.dataset.details || "";
     transform(1);

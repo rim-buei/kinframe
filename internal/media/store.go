@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -67,6 +68,8 @@ type Album struct {
 
 // MediaItem is an uploaded photo or video.
 type MediaItem struct {
+	OriginalFilename    string
+	CaptureOffsetKnown  bool
 	ID                  string
 	AlbumID             string
 	SpaceID             string
@@ -81,7 +84,7 @@ type MediaItem struct {
 	CreatedAt           time.Time
 	IsCover             bool
 	CapturedAt          *time.Time
-	CameraDetails       string
+	Camera              Camera
 	DeletedAt           *time.Time
 	ThumbKey            string
 	PreviewKey          string
@@ -89,6 +92,7 @@ type MediaItem struct {
 
 // Store persists albums/media and writes objects via ObjectStore.
 type Store struct {
+	Location       *time.Location
 	Disk           *storage.DiskBudget
 	db             *sql.DB
 	objects        storage.ObjectStore
@@ -219,7 +223,7 @@ WHERE id=? AND archive_state='hot' AND deleted_at IS NULL AND `+activeAlbumSpace
 }
 
 // Normalize offsets for ordering while retaining the local date for display.
-const mediaDate = "COALESCE(datetime(m.captured_at), m.created_at)"
+const mediaDate = "COALESCE(m.capture_sort_at, m.created_at)"
 const newestMedia = mediaDate + " DESC, m.created_at DESC, m.sequence DESC"
 
 // ListMedia returns visible media by capture time, newest first.
@@ -233,7 +237,7 @@ func (s *Store) ListMediaSorted(ctx context.Context, albumID, mode string) ([]Me
 }
 
 const selectMedia = `SELECT m.id, m.album_id, m.space_id, m.kind, m.object_key, m.byte_size, m.content_type,
-       m.width, m.height, m.sha256_hex, m.uploaded_by_account_id, m.created_at, m.is_cover, m.captured_at, m.deleted_at, m.camera_details,
+       m.width, m.height, m.sha256_hex, m.uploaded_by_account_id, m.created_at, m.is_cover, m.captured_at, m.deleted_at, m.camera_json,m.original_filename,m.capture_offset_known,
        COALESCE(t.object_key, ''), COALESCE(p.object_key, '')
 FROM media m
 LEFT JOIN media_derivatives t ON t.media_id = m.id AND t.kind = 'thumb'
@@ -454,8 +458,9 @@ func (s *Store) finishUpload(ctx context.Context, opt UploadOptions, album Album
 	thumbKey := storage.ThumbKey(album.SpaceID, mediaID)
 	previewKey := storage.PreviewKey(album.SpaceID, mediaID)
 
-	var capturedAt *string
-	var details string
+	var capturedAt, sortAt *string
+	var known bool
+	var camera Camera
 	var width, height *int
 	var thumb, preview Derivative
 
@@ -484,8 +489,8 @@ func (s *Store) finishUpload(ctx context.Context, opt UploadOptions, album Album
 		if err != nil {
 			return MediaItem{}, err
 		}
-		capturedAt = captureTimestamp(photo)
-		details = cameraDetails(photo)
+		capturedAt, sortAt, known = captureMetadata(photo, s.Location)
+		camera = readCamera(photo)
 		width, height = &ow, &oh
 		thumb, preview = th, pr
 	case KindVideo:
@@ -502,6 +507,10 @@ func (s *Store) finishUpload(ctx context.Context, opt UploadOptions, album Album
 		thumb, preview = th, pr
 	}
 
+	details, err := json.Marshal(camera)
+	if err != nil {
+		return MediaItem{}, err
+	}
 	release, err := s.Disk.ReserveObjects(s.objects, size+int64(len(thumb.JPEG))+int64(len(preview.JPEG)))
 	if err != nil {
 		return MediaItem{}, err
@@ -563,9 +572,9 @@ RETURNING max_items`, album.ID, opt.UploadedByAccountID).Scan(&maxItems)
 			}
 		}
 		_, err = tx.ExecContext(ctx, `
-INSERT INTO media (id, album_id, space_id, kind, object_key, byte_size, content_type, width, height, sha256_hex, uploaded_by_account_id, upload_key, upload_album_id, captured_at, camera_details)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?)
-`, mediaID, album.ID, album.SpaceID, string(kind), origKey, size, opt.ContentType, width, height, checksum, opt.UploadedByAccountID, opt.UploadKey, sql.NullString{String: album.ID, Valid: opt.UploadKey != ""}, capturedAt, details)
+INSERT INTO media (id, album_id, space_id, kind, object_key, byte_size, content_type, width, height, sha256_hex, uploaded_by_account_id, upload_key, upload_album_id, captured_at, camera_json, original_filename, capture_sort_at, capture_offset_known)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULLIF(?, ''), ?, ?, ?, ?, ?, ?)
+`, mediaID, album.ID, album.SpaceID, string(kind), origKey, size, opt.ContentType, width, height, checksum, opt.UploadedByAccountID, opt.UploadKey, sql.NullString{String: album.ID, Valid: opt.UploadKey != ""}, capturedAt, string(details), safeFilename(opt.Filename), sortAt, known)
 		if err != nil {
 			return err
 		}
@@ -702,12 +711,16 @@ func scanAlbum(row scannable) (Album, error) {
 
 func scanMedia(row scannable) (MediaItem, error) {
 	var item MediaItem
+	var camera []byte
 	err := row.Scan(&item.ID, &item.AlbumID, &item.SpaceID, &item.Kind, &item.OriginalKey,
 		&item.ByteSize, &item.ContentType, &item.Width, &item.Height, &item.SHA256Hex,
 		&item.UploadedByAccountID, database.Time(&item.CreatedAt), &item.IsCover,
 		database.OptionalTime(&item.CapturedAt), database.OptionalTime(&item.DeletedAt),
-		&item.CameraDetails, &item.ThumbKey, &item.PreviewKey)
+		&camera, &item.OriginalFilename, &item.CaptureOffsetKnown, &item.ThumbKey, &item.PreviewKey)
 	if err != nil {
+		return MediaItem{}, err
+	}
+	if err := json.Unmarshal(camera, &item.Camera); err != nil {
 		return MediaItem{}, err
 	}
 	return item, nil

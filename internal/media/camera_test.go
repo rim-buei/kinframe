@@ -33,12 +33,12 @@ func TestCameraDetails(t *testing.T) {
 		order.PutUint32(b[80:], 1)
 		order.PutUint32(b[84:], 125)
 		raw := func() []byte { return append([]byte("\xff\xd8\xff\xe1\x00\x80Exif\x00\x00"), b...) }
-		if got := cameraDetails(raw()); got != "Camera · 1/125 s · ISO 400" {
+		if got := readCamera(raw()).String(); got != "Camera · 1/125 s · ISO 400" {
 			t.Fatal(got)
 		}
 		order.PutUint32(b[84:], 0)
 		order.PutUint32(b[18:], 0xffffffff)
-		if got := cameraDetails(raw()); strings.TrimSpace(got) != "ISO 400" {
+		if got := readCamera(raw()).String(); strings.TrimSpace(got) != "ISO 400" {
 			t.Fatal(got)
 		}
 	}

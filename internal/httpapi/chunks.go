@@ -3,6 +3,7 @@ package httpapi
 import (
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"sync"
@@ -241,10 +242,15 @@ func (s *Server) handleChunk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	offset += n
+	filename, err := url.PathUnescape(r.Header.Get("Upload-Filename"))
+	if err != nil {
+		writeJSON(w, 400, map[string]string{"error": "Invalid filename"})
+		return
+	}
 	item, err := s.library.Media.UploadMedia(r.Context(), media.UploadOptions{
 		SkipDuplicates: r.URL.Query().Get("duplicates") == "skip",
 		AlbumID:        id.album, UploadedByAccountID: id.account, UploadKey: id.key, Size: total,
-		ContentType: ct, Staged: u.file,
+		Filename: filename, ContentType: ct, Staged: u.file,
 	})
 	if err == media.ErrDuplicate {
 		w.WriteHeader(http.StatusNoContent)

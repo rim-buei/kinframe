@@ -210,7 +210,7 @@
         update(offset / file.size);
         const response = await fetch(url + policy(), {
           method: "PUT",
-          headers: { "Content-Type": type, "Upload-Offset": String(offset), "Upload-Length": String(file.size) },
+          headers: { "Content-Type": type, "Upload-Offset": String(offset), "Upload-Length": String(file.size), "Upload-Filename": encodeURIComponent(file.name) },
           body: file.slice(offset, end)
         });
         if (!response.ok) throw new Error((await response.json()).error);

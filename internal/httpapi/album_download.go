@@ -2,10 +2,10 @@ package httpapi
 
 import (
 	"archive/zip"
-	"bufio"
+
 	"fmt"
 	"io"
-	"mime"
+
 	"net/http"
 
 	"github.com/rim-buei/kinframe/internal/media"
@@ -76,31 +76,20 @@ func (s *Server) addOriginal(r *http.Request, archive *zip.Writer, index int, al
 	if item.AlbumID != albumID || item.DeletedAt != nil {
 		return media.ErrNotFound
 	}
-	src, ct, err := s.library.Media.OpenObject(r.Context(), item, "original")
+	src, _, err := s.library.Media.OpenObject(r.Context(), item, "original")
 	if err != nil {
 		return err
 	}
 	defer src.Close()
-	reader := bufio.NewReader(src)
-	prefix, _ := reader.Peek(512)
-	ct, _, _ = mime.ParseMediaType(ct)
-	if item.Kind == media.KindPhoto && ct != "image/heic" && ct != "image/heif" {
-		ct = http.DetectContentType(prefix)
-	}
-	ext := map[string]string{"image/heic": ".heic", "image/heif": ".heif", "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif",
-		"video/mp4": ".mp4", "video/quicktime": ".mov", "video/webm": ".webm", "video/x-m4v": ".m4v"}[ct]
-	if ext == "" {
-		ext = ".bin"
-	}
 	date := item.CreatedAt
 	if item.CapturedAt != nil {
 		date = *item.CapturedAt
 	}
-	entry, err := archive.CreateHeader(&zip.FileHeader{Name: fmt.Sprintf("%04d-%s%s", index, date.Format("20060102-150405"), ext), Method: zip.Store, Modified: date})
+	entry, err := archive.CreateHeader(&zip.FileHeader{Name: fmt.Sprintf("%04d-%s", index, item.DownloadName()), Method: zip.Store, Modified: date})
 	if err != nil {
 		return err
 	}
-	n, err := io.Copy(entry, reader)
+	n, err := io.Copy(entry, src)
 	if err == nil && n != item.ByteSize {
 		return io.ErrUnexpectedEOF
 	}

@@ -8,10 +8,12 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	_ "time/tzdata"
 )
 
 // Config holds runtime settings for app and worker.
 type Config struct {
+	Location           *time.Location
 	MinFreeBytes       int64
 	TrustCaddy         bool
 	AdminEmail         string
@@ -77,7 +79,12 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	location, err := time.LoadLocation(getenv("TIMEZONE", "UTC"))
+	if err != nil {
+		return Config{}, fmt.Errorf("TIMEZONE: %w", err)
+	}
 	cfg := Config{
+		Location:            location,
 		MinFreeBytes:        minimum,
 		TrustCaddy:          trustCaddy,
 		AdminEmail:          strings.TrimSpace(os.Getenv("ADMIN_EMAIL")),

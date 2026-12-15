@@ -74,7 +74,7 @@ func TestAlbumCovers(t *testing.T) {
 
 func TestAlbumCaptureDate(t *testing.T) {
 	s := albumServer(t)
-	if _, err := s.db.Exec("UPDATE media SET captured_at='2021-01-02T00:15:00+09:00' WHERE id='p'"); err != nil {
+	if _, err := s.db.Exec("UPDATE media SET capture_offset_known=1,capture_sort_at='2021-01-01 15:15:00',captured_at='2021-01-02T00:15:00+09:00' WHERE id='p'"); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ path, want string }{

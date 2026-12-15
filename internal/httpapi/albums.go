@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"io"
+	"mime"
 	"net/http"
 	"strconv"
 	"time"
@@ -28,21 +29,24 @@ func albumJSON(a media.Album) map[string]any {
 
 func mediaJSON(m media.MediaItem) map[string]any {
 	return map[string]any{
-		"id":           m.ID,
-		"album_id":     m.AlbumID,
-		"space_id":     m.SpaceID,
-		"kind":         m.Kind,
-		"byte_size":    m.ByteSize,
-		"content_type": m.ContentType,
-		"width":        m.Width,
-		"height":       m.Height,
-		"checksum":     m.SHA256Hex,
-		"uploaded_by":  m.UploadedByAccountID,
-		"captured_at":  m.CapturedAt,
-		"created_at":   m.CreatedAt.UTC().Format(time.RFC3339),
-		"thumb_url":    "/api/media/" + m.ID + "/file?kind=thumb",
-		"preview_url":  "/api/media/" + m.ID + "/file?kind=preview",
-		"original_url": "/api/media/" + m.ID + "/file?kind=original",
+		"id":                   m.ID,
+		"album_id":             m.AlbumID,
+		"space_id":             m.SpaceID,
+		"kind":                 m.Kind,
+		"byte_size":            m.ByteSize,
+		"content_type":         m.ContentType,
+		"width":                m.Width,
+		"height":               m.Height,
+		"checksum":             m.SHA256Hex,
+		"uploaded_by":          m.UploadedByAccountID,
+		"captured_at":          nullIfEmpty(m.CaptureISO()),
+		"capture_offset_known": m.CaptureOffsetKnown,
+		"camera":               m.Camera,
+		"original_filename":    m.OriginalFilename,
+		"created_at":           m.CreatedAt.UTC().Format(time.RFC3339),
+		"thumb_url":            "/api/media/" + m.ID + "/file?kind=thumb",
+		"preview_url":          "/api/media/" + m.ID + "/file?kind=preview",
+		"original_url":         "/api/media/" + m.ID + "/file?kind=original",
 	}
 }
 
@@ -232,6 +236,7 @@ func (s *Server) handleMediaFile(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", ct)
 	if kind == "original" {
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": item.DownloadName()}))
 		if item.Kind == media.KindVideo {
 			if file, ok := rc.(io.ReadSeeker); ok {
 				http.ServeContent(w, r, "", time.Time{}, file)

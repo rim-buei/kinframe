@@ -70,3 +70,21 @@ func TestCaptureOrderAndCover(t *testing.T) {
 		t.Fatal(cards, err)
 	}
 }
+
+func TestUnzonedCameraDateAndFilename(t *testing.T) {
+	st, space, user := setupMedia(t)
+	st.Location = time.FixedZone("JST", 9*3600)
+	a, err := st.CreateAlbum(t.Context(), space, "Tokyo", "", user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := exifJPEG(t, binary.BigEndian, "2024:01:01 00:15:00", "")
+	item, err := st.UploadMedia(t.Context(), UploadOptions{AlbumID: a.ID, UploadedByAccountID: user, Filename: "../family\\写真.JPG", ContentType: "image/jpeg", Body: bytes.NewReader(raw)})
+	if err != nil || item.CaptureOffsetKnown || item.CaptureISO() != "2024-01-01T00:15:00" || item.DownloadName() != "写真.JPG" {
+		t.Fatal(item, err)
+	}
+	var sortAt string
+	if err := st.db.QueryRow("SELECT capture_sort_at FROM media WHERE id=?", item.ID).Scan(&sortAt); err != nil || sortAt != "2023-12-31 15:15:00" {
+		t.Fatal(sortAt, err)
+	}
+}

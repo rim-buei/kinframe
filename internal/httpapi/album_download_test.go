@@ -55,7 +55,7 @@ func TestDownloadSelection(t *testing.T) {
 		}
 		raw, err := io.ReadAll(r)
 		r.Close()
-		if err != nil || !bytes.Equal(raw, photo) || !strings.HasSuffix(f.Name, ".jpg") {
+		if err != nil || !bytes.Equal(raw, photo) || !strings.HasSuffix(f.Name, "-photo.jpg") {
 			t.Fatal(f.Name, err)
 		}
 	}

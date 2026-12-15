@@ -111,9 +111,9 @@
       <label class="pick"><input type="checkbox" form="selection" name="media" value="{{.ID}}" aria-label="Select {{.Kind}} {{itemNumber $i}}"></label>
       {{end}}
       {{if eq .Kind "photo"}}
-      <a data-photo data-details="{{with .CapturedAt}}Taken {{.Format "Jan 2, 2006 15:04:05 -07:00"}}{{else}}Uploaded {{.CreatedAt.Format "Jan 2, 2006"}}{{end}}{{if and .Width .Height}} · {{.Width}} × {{.Height}}{{end}} · {{fileSize .ByteSize}}{{if .CameraDetails}} · {{.CameraDetails}}{{end}}" {{if eq $.Album.ArchiveState "hot"}}data-original="/api/media/{{.ID}}/file?kind=original" data-filename="kinframe-{{.ID}}"{{end}} href="/api/media/{{.ID}}/file?kind=preview"><img loading="lazy" src="/api/media/{{.ID}}/file?kind=thumb" alt="View photo {{itemNumber $i}}"></a>
+      <a data-photo data-details="{{.DownloadName}} · {{if .CapturedAt}}Taken {{.CaptureLabel}}{{else}}Uploaded {{localTime .CreatedAt $.Zone "Jan 2, 2006"}}{{end}}{{if and .Width .Height}} · {{.Width}} × {{.Height}}{{end}} · {{fileSize .ByteSize}}{{if .CameraDetails}} · {{.CameraDetails}}{{end}}" {{if eq $.Album.ArchiveState "hot"}}data-original="/api/media/{{.ID}}/file?kind=original" data-filename="{{.DownloadName}}"{{end}} href="/api/media/{{.ID}}/file?kind=preview"><img loading="lazy" src="/api/media/{{.ID}}/file?kind=thumb" alt="View photo {{itemNumber $i}}"></a>
       {{else if eq $.Album.ArchiveState "hot"}}
-      <a class="video-tile" data-video data-compatible="/api/media/{{.ID}}/compatible" data-poster="/api/media/{{.ID}}/file?kind=preview" data-filename="kinframe-{{.ID}}" href="/api/media/{{.ID}}/file?kind=original">
+      <a class="video-tile" data-video data-details="{{.DownloadName}} · {{fileSize .ByteSize}}" data-compatible="/api/media/{{.ID}}/compatible" data-poster="/api/media/{{.ID}}/file?kind=preview" data-filename="{{.DownloadName}}" href="/api/media/{{.ID}}/file?kind=original">
         <img loading="lazy" src="/api/media/{{.ID}}/file?kind=thumb" alt="Play video {{itemNumber $i}}">
         <span aria-hidden="true">▶ Video</span>
       </a>
@@ -128,10 +128,10 @@
           <summary aria-label="Options for {{.Kind}} {{itemNumber $i}}">•••</summary>
           <div class="menu">{{end}}
         {{if .IsCover}}<strong>Cover</strong>{{end}}
-        {{with .CapturedAt}}
-        <time datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}" title="Taken {{.Format "Jan 2, 2006 15:04:05 -07:00"}}">{{.Format "Jan 2, 2006"}}</time>
+        {{if .CapturedAt}}
+        <time datetime="{{.CaptureISO}}" title="Taken {{.CaptureLabel}}">{{.CapturedAt.Format "Jan 2, 2006"}}</time>
         {{else}}
-        <time datetime="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}">Uploaded {{.CreatedAt.Format "Jan 2, 2006"}}</time>
+        <time datetime="{{.CreatedAt.Format "2006-01-02T15:04:05Z07:00"}}">Uploaded {{localTime .CreatedAt $.Zone "Jan 2, 2006"}}</time>
         {{end}}
         {{if $editable}}
         {{if eq .Kind "photo"}}

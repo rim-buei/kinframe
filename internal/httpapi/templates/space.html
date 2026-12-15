@@ -41,7 +41,7 @@
           <span class="cover-placeholder">{{if .Count}}Videos only{{else}}Empty album{{end}}</span>
           {{end}}
           <strong>{{.Title}}</strong>
-          <span class="album-info">{{.Count}} {{if eq .Count 1}}item{{else}}items{{end}} · Created {{.CreatedAt.Format "Jan 2, 2006"}}</span>
+          <span class="album-info">{{.Count}} {{if eq .Count 1}}item{{else}}items{{end}} · Created {{localTime .CreatedAt $.Zone "Jan 2, 2006"}}</span>
           {{if ne .ArchiveState "hot"}}<span class="state state-{{.ArchiveState}}">{{archiveLabel .ArchiveState}}</span>{{end}}
         </a>
       </li>

@@ -35,6 +35,7 @@ func TestChunkResume(t *testing.T) {
 		t.Helper()
 		r := httptest.NewRequestWithContext(ctx, "PUT", path, bytes.NewReader(data))
 		r.Header.Set("Upload-Length", strconv.Itoa(len(raw)))
+		r.Header.Set("Upload-Filename", "trip%20photo.jpg")
 		r.Header.Set("Upload-Offset", strconv.FormatInt(offset, 10))
 		r.Header.Set("Content-Type", "image/jpeg")
 		w := httptest.NewRecorder()
@@ -91,6 +92,9 @@ func TestChunkResume(t *testing.T) {
 	items, err := s.library.Media.ListMedia(ctx, "b")
 	if err != nil || len(items) != 1 {
 		t.Fatal(err, len(items))
+	}
+	if items[0].OriginalFilename != "trip photo.jpg" {
+		t.Fatal(items[0].OriginalFilename)
 	}
 	r, _, err := s.library.Media.OpenObject(ctx, items[0], "original")
 	if err != nil {

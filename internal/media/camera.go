@@ -5,38 +5,62 @@ import (
 	"strings"
 )
 
-// Keep only a small allowlist of display fields. Never follow the GPS IFD.
-func cameraDetails(raw []byte) string {
+// Camera stores only selected EXIF fields. Never follow the GPS IFD.
+type Camera struct {
+	Make            string  `json:"make,omitempty"`
+	Model           string  `json:"model,omitempty"`
+	Lens            string  `json:"lens,omitempty"`
+	FocalMM         float64 `json:"focal_mm,omitempty"`
+	Aperture        float64 `json:"aperture,omitempty"`
+	ExposureSeconds float64 `json:"exposure_seconds,omitempty"`
+	ISO             uint16  `json:"iso,omitempty"`
+}
+
+func readCamera(raw []byte) Camera {
+	var c Camera
 	d := readEXIF(raw)
 	if d == nil {
-		return ""
+		return c
 	}
+	c.Make = d.text(d.primary, 0x010f)
+	c.Model = d.text(d.primary, 0x0110)
+	if p := d.find(d.primary, 0x8769, 4, 1); p != nil {
+		off := d.order.Uint32(p)
+		c.Lens = d.text(off, 0xa434)
+		c.FocalMM = d.rational(off, 0x920a)
+		c.Aperture = d.rational(off, 0x829d)
+		c.ExposureSeconds = d.rational(off, 0x829a)
+		if v := d.find(off, 0x8827, 3, 1); v != nil {
+			c.ISO = d.order.Uint16(v)
+		}
+	}
+	return c
+}
+
+func (m MediaItem) CameraDetails() string { return m.Camera.String() }
+
+func (c Camera) String() string {
 	var parts []string
-	add := func(v string) {
+	for _, v := range []string{strings.TrimSpace(c.Make + " " + c.Model), c.Lens} {
 		if v != "" {
 			parts = append(parts, v)
 		}
 	}
-	add(strings.TrimSpace(d.text(d.primary, 0x010f) + " " + d.text(d.primary, 0x0110)))
-	if p := d.find(d.primary, 0x8769, 4, 1); p != nil {
-		off := d.order.Uint32(p)
-		add(d.text(off, 0xa434))
-		if n := d.rational(off, 0x920a); n > 0 {
-			add(fmt.Sprintf("%.4g mm", n))
+	if c.FocalMM > 0 {
+		parts = append(parts, fmt.Sprintf("%.4g mm", c.FocalMM))
+	}
+	if c.Aperture > 0 {
+		parts = append(parts, fmt.Sprintf("f/%.3g", c.Aperture))
+	}
+	if n := c.ExposureSeconds; n > 0 {
+		if n < 0.5 {
+			parts = append(parts, fmt.Sprintf("1/%.0f s", 1/n))
+		} else {
+			parts = append(parts, fmt.Sprintf("%.4g s", n))
 		}
-		if n := d.rational(off, 0x829d); n > 0 {
-			add(fmt.Sprintf("f/%.3g", n))
-		}
-		if n := d.rational(off, 0x829a); n > 0 {
-			if n < 0.5 {
-				add(fmt.Sprintf("1/%.0f s", 1/n))
-			} else {
-				add(fmt.Sprintf("%.4g s", n))
-			}
-		}
-		if val := d.find(off, 0x8827, 3, 1); val != nil {
-			add(fmt.Sprintf("ISO %d", d.order.Uint16(val)))
-		}
+	}
+	if c.ISO > 0 {
+		parts = append(parts, fmt.Sprintf("ISO %d", c.ISO))
 	}
 	return strings.Join(parts, " · ")
 }

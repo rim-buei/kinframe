@@ -22,7 +22,7 @@
       <div class="album-card">
         <span class="cover-placeholder">Album · {{.Included}} to restore</span>
         <strong>{{.AlbumTitle}}</strong>
-        <span class="album-info">Deleted {{.DeletedAt.Format "02 Jan 2006 · 15:04 UTC"}}</span>
+        <span class="album-info">Deleted {{localTime .DeletedAt $.Zone "02 Jan 2006 · 15:04 MST"}}</span>
         {{if .Separate}}<span class="album-info">{{.Separate}} more in Trash. Restore this album first, then select those items separately.</span>{{end}}
         <form method="post" action="{{$base}}/albums/{{.ID}}/restore">
           <button>Restore album</button>
@@ -41,7 +41,7 @@
       <label class="album-card">
         {{if .HasThumb}}<img loading="lazy" src="{{$base}}/media/{{.ID}}/thumb" alt="">{{else}}<span class="cover-placeholder">{{.Kind}}</span>{{end}}
         <strong>{{.AlbumTitle}}</strong>
-        <span class="album-info">Deleted {{.DeletedAt.Format "02 Jan 2006 · 15:04 UTC"}}</span>
+        <span class="album-info">Deleted {{localTime .DeletedAt $.Zone "02 Jan 2006 · 15:04 MST"}}</span>
         {{if eq .State "hot"}}
         <span><input type="checkbox" name="media" value="{{.ID}}" form="recover"> Select {{.Kind}}</span>
         {{else}}<span class="album-info">{{archiveLabel .State}} · Wait for the album to be available.</span>{{end}}

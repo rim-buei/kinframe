@@ -45,7 +45,7 @@
   {{range .Deleted}}
   <section class="removed">
     <h3>{{.Name}}</h3>
-    <span class="meta">Deleted {{.DeletedAt.Format "02 Jan 2006 · 15:04 UTC"}}</span>
+    <span class="meta">Deleted {{localTime .DeletedAt $.Zone "02 Jan 2006 · 15:04 MST"}}</span>
     <form method="post" action="/spaces/{{.ID}}/restore">
       <button>Restore space</button>
     </form>

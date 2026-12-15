@@ -76,13 +76,17 @@ CREATE TABLE media (
     uploaded_by_account_id TEXT NOT NULL REFERENCES accounts(id),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     deleted_at TEXT,
+    original_filename TEXT NOT NULL DEFAULT '',
     captured_at TEXT,
+    capture_offset_known INTEGER NOT NULL DEFAULT 0 CHECK (capture_offset_known IN (0,1)),
+    capture_sort_at TEXT,
     is_cover INTEGER NOT NULL DEFAULT 0 CHECK (is_cover IN (0,1)),
     upload_key TEXT,
     -- Keep the retry scope even after the source album is purged.
     upload_album_id TEXT CHECK ((upload_key IS NULL) = (upload_album_id IS NULL)),
     deleted_with_album INTEGER NOT NULL DEFAULT 0 CHECK (deleted_with_album IN (0,1) AND (deleted_with_album=0 OR deleted_at IS NOT NULL)),
-    camera_details TEXT NOT NULL DEFAULT '',
+    camera_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(camera_json)),
+    CHECK ((captured_at IS NULL) = (capture_sort_at IS NULL)),
     FOREIGN KEY (album_id, space_id) REFERENCES albums(id, space_id)
 );
 
@@ -133,11 +137,11 @@ CREATE INDEX albums_space ON albums(space_id);
 CREATE INDEX media_album ON media(album_id);
 CREATE INDEX jobs_status_run_after ON jobs(status, run_after);
 
-CREATE INDEX media_capture_order ON media(album_id, COALESCE(datetime(captured_at), created_at), created_at, sequence)
+CREATE INDEX media_capture_order ON media(album_id, COALESCE(capture_sort_at, created_at), created_at, sequence)
     WHERE deleted_at IS NULL;
 CREATE INDEX media_upload_order ON media(album_id, created_at, sequence)
     WHERE deleted_at IS NULL;
-CREATE INDEX media_cover_order ON media(album_id, is_cover, COALESCE(datetime(captured_at), created_at), created_at, sequence)
+CREATE INDEX media_cover_order ON media(album_id, is_cover, COALESCE(capture_sort_at, created_at), created_at, sequence)
     WHERE deleted_at IS NULL AND kind='photo';
 
 CREATE TABLE object_cleanup (
