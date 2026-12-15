@@ -39,6 +39,7 @@ If deployment used `-p`, export the matching `COMPOSE_PROJECT_NAME` too.
 
 ```sh
 export COMPOSE_FILE=docker-compose.yml:docker-compose.production.yml
+if [ -n "${KINFRAME_RELEASE:-}" ]; then export COMPOSE_FILE="$COMPOSE_FILE:docker-compose.release.yml"; fi
 docker compose ps --all
 SNAP="$HOME/kinframe-backups/$(date -u +%Y%m%dT%H%M%SZ)"
 ```
@@ -103,7 +104,8 @@ on the snapshot.
 python3 scripts/backup.py verify "$SNAP"
 export COMPOSE_PROJECT_NAME="kinframe-recovery-$(date -u +%Y%m%d%H%M%S)"
 docker compose config --quiet
-docker compose build app worker
+# Skip the build for pinned deployments with the matching local image.
+if [ -z "${KINFRAME_RELEASE:-}" ]; then docker compose build app worker; fi
 python3 scripts/backup.py restore "$SNAP" --compose
 ```
 
