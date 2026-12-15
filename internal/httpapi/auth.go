@@ -133,6 +133,10 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !s.allowLogin(r.Context(), ident, st.ReturnTo) {
+		http.Redirect(w, r, "/login?error="+url.QueryEscape("Sign-in unavailable. Use an active invitation or contact the administrator."), http.StatusFound)
+		return
+	}
 	account, err := auth.UpsertAccount(r.Context(), s.db, ident)
 	if err != nil {
 		s.logger.Error("upsert account", "err", err)

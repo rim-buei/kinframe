@@ -12,6 +12,9 @@ import (
 
 // Config holds runtime settings for app and worker.
 type Config struct {
+	AdminEmail         string
+	RegistrationMode   string
+	SpaceCreationMode  string
 	HTTPAddr           string
 	DatabasePath       string
 	PublicBaseURL      string
@@ -65,6 +68,9 @@ func Load() (Config, error) {
 	}
 
 	cfg := Config{
+		AdminEmail:          strings.TrimSpace(os.Getenv("ADMIN_EMAIL")),
+		RegistrationMode:    getenv("REGISTRATION_MODE", "open"),
+		SpaceCreationMode:   getenv("SPACE_CREATION_MODE", "all"),
 		TrashRetentionDays:  int(retentionDays),
 		HTTPAddr:            getenv("HTTP_ADDR", ":8080"),
 		DatabasePath:        getenv("DATABASE_PATH", "/data/app.db"),

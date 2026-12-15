@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"net"
+	"net/mail"
 	"net/url"
 	"strings"
 )
@@ -10,6 +11,18 @@ import (
 // ValidateAuth allows HTTP and the fake provider only for local development.
 // Workers do not load session keys or serve browser requests.
 func (c Config) ValidateAuth() error {
+	if c.RegistrationMode != "" && c.RegistrationMode != "open" && c.RegistrationMode != "invite_only" {
+		return errors.New("REGISTRATION_MODE must be open or invite_only")
+	}
+	if c.SpaceCreationMode != "" && c.SpaceCreationMode != "all" && c.SpaceCreationMode != "admin_only" {
+		return errors.New("SPACE_CREATION_MODE must be all or admin_only")
+	}
+	if c.AdminEmail != "" || c.RegistrationMode == "invite_only" || c.SpaceCreationMode == "admin_only" {
+		addr, err := mail.ParseAddress(c.AdminEmail)
+		if err != nil || addr.Address != c.AdminEmail {
+			return errors.New("set ADMIN_EMAIL to a Gmail or Google Workspace address")
+		}
+	}
 	secret := strings.TrimSpace(c.SessionSecret)
 	if secret == "" || secret == "change-me-to-a-long-random-string" {
 		return errors.New("set SESSION_SECRET to a private random value")

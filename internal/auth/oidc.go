@@ -27,6 +27,7 @@ const (
 
 // Identity is the verified subject from an ID token / userinfo response.
 type Identity struct {
+	GoogleHosted    bool
 	Provider        Provider
 	ProviderSubject string
 	Email           string
@@ -102,15 +103,21 @@ func (c *RealOIDC) Exchange(ctx context.Context, state OIDCState, code string) (
 	}
 
 	var claims struct {
-		Email   string `json:"email"`
-		Name    string `json:"name"`
-		Picture string `json:"picture"`
+		Verified bool   `json:"email_verified"`
+		Domain   string `json:"hd"`
+		Email    string `json:"email"`
+		Name     string `json:"name"`
+		Picture  string `json:"picture"`
 	}
 	if err := idToken.Claims(&claims); err != nil {
 		return Identity{}, fmt.Errorf("id_token claims: %w", err)
 	}
 
+	if !claims.Verified || claims.Email == "" {
+		return Identity{}, errors.New("verified Google email required")
+	}
 	return Identity{
+		GoogleHosted:    claims.Domain != "" || strings.HasSuffix(strings.ToLower(claims.Email), "@gmail.com"),
 		Provider:        state.Provider,
 		ProviderSubject: idToken.Subject,
 		Email:           claims.Email,

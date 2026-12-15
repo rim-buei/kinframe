@@ -11,6 +11,7 @@
 <main class="wrap spaces">
   <div class="heading">
     <h1>Your spaces</h1>
+    {{if .CanCreateSpace}}
     <details class="create" {{if not .Spaces}}open{{end}}>
       <summary class="primary">New space</summary>
       <form class="stack" method="post" action="/spaces">
@@ -18,6 +19,7 @@
         <button type="submit">Create space</button>
       </form>
     </details>
+    {{end}}
   </div>
   {{template "flash" .}}
   {{if .Spaces}}
@@ -35,7 +37,7 @@
     {{end}}
   </ul>
   {{else}}
-  <p class="empty">No spaces yet. Create one to invite family.</p>
+  <p class="empty">No spaces yet. {{if .CanCreateSpace}}Create one to invite family.{{else}}Open an invitation link to join a space.{{end}}</p>
   {{end}}
   {{if .Deleted}}
   <h2 class="section-title">Deleted spaces</h2>

@@ -17,6 +17,10 @@ func (s *Server) handleSpacesHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost {
+		if !s.canCreateSpace(a) {
+			s.pageError(w, r, space.ErrForbidden)
+			return
+		}
 		name := strings.TrimSpace(r.FormValue("name"))
 		sw, err := s.library.Spaces.CreateSpace(r.Context(), name, a.ID)
 		if err != nil {
@@ -41,8 +45,9 @@ func (s *Server) renderSpacesHome(w http.ResponseWriter, r *http.Request, a auth
 		return
 	}
 	s.renderPage(w, "spaces", map[string]any{
-		"DisplayName": a.DisplayName,
-		"Spaces":      list, "Deleted": deleted,
+		"DisplayName":    a.DisplayName,
+		"CanCreateSpace": s.canCreateSpace(a),
+		"Spaces":         list, "Deleted": deleted,
 		"Error": errMsg,
 	})
 }

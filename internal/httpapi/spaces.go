@@ -50,6 +50,11 @@ func (s *Server) handleCreateSpace(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if !s.canCreateSpace(a) {
+		s.apiError(w, r, space.ErrForbidden)
+		return
+	}
+
 	var body struct {
 		Name string `json:"name"`
 	}

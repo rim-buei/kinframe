@@ -29,6 +29,9 @@ services:
     command: ["app"]
     environment:
       <<: *shared-environment
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      REGISTRATION_MODE: ${REGISTRATION_MODE:-open}
+      SPACE_CREATION_MODE: ${SPACE_CREATION_MODE:-all}
       HTTP_ADDR: ":8080"
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}

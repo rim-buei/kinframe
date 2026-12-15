@@ -53,6 +53,13 @@ allow inbound TCP ports 80 and 443. Copy `.env.example` to `.env` on a new
 installation only. Set the following values in the private `.env` file:
 
 - `KINFRAME_DOMAIN`: the bare hostname, for example `photos.example.org`.
+- `ADMIN_EMAIL`: verified Gmail or Google Workspace address allowed to create
+  spaces and sign in without an invitation. This grants no membership in
+  other spaces. Production Compose defaults to `REGISTRATION_MODE=invite_only`
+  and `SPACE_CREATION_MODE=admin_only`. Members can sign in directly. New
+  guests must open a valid link before signing in and explicitly accept it.
+  Local Compose and native runs default to `open` and `all`. Set both modes
+  explicitly for a public native installation.
 - `SESSION_SECRET`: generate once with `openssl rand -hex 32`. Keep it stable.
   Changing it signs everyone out.
 - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: register
