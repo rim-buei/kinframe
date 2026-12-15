@@ -1,0 +1,78 @@
+package main
+
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/aws/aws-lambda-go/events"
+	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
+	"github.com/rim-buei/kinframe/internal/auth"
+)
+
+type googleStub struct{}
+
+func (googleStub) Configured(p auth.Provider) bool { return p == auth.ProviderGoogle }
+func (googleStub) AuthCodeURL(_ auth.Provider, state string) (string, error) {
+	return "https://accounts.example/?state=" + url.QueryEscape(state), nil
+}
+func (googleStub) Exchange(_ context.Context, _ auth.OIDCState, code string) (auth.Identity, error) {
+	if code != "ok" {
+		return auth.Identity{}, denied
+	}
+	return auth.Identity{ProviderSubject: "owner", GoogleHosted: true, Email: "owner@gmail.com"}, nil
+}
+
+func invoke(t *testing.T, a *app, method, path, query string, cookies ...string) events.APIGatewayV2HTTPResponse {
+	t.Helper()
+	event := events.APIGatewayV2HTTPRequest{Version: "2.0", RawPath: path, RawQueryString: query, Cookies: cookies, Headers: map[string]string{"host": "api.example"}}
+	event.RequestContext.DomainName = "api.example"
+	event.RequestContext.HTTP.Method = method
+	event.RequestContext.HTTP.Path = path
+	res, err := httpadapter.NewV2(a).ProxyWithContext(t.Context(), event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+func TestGateway(t *testing.T) {
+	a := &app{origin: "https://family.example", oidc: googleStub{}}
+	a.seal, _ = auth.NewSealer(strings.Repeat("x", 32))
+	if got := invoke(t, a, "GET", "/", ""); got.StatusCode != 200 || !strings.Contains(got.Body, "Continue with Google") {
+		t.Fatal(got.StatusCode)
+	}
+	if got := invoke(t, a, "POST", "/", ""); got.StatusCode != 403 {
+		t.Fatal(got.StatusCode)
+	}
+	if got := invoke(t, a, "GET", "/auth/callback/google", "state=bad"); got.StatusCode != 403 {
+		t.Fatal(got.StatusCode)
+	}
+	if got := invoke(t, a, "GET", "/login", ""); got.StatusCode != 302 || len(got.Cookies) != 1 || !strings.Contains(got.Cookies[0], "HttpOnly") {
+		t.Fatal(got.StatusCode)
+	}
+}
+func ownerLogin(t *testing.T, a *app) string {
+	t.Helper()
+	a.admin = "owner@gmail.com"
+	a.oidc = googleStub{}
+	a.seal, _ = auth.NewSealer(strings.Repeat("x", 32))
+	start := invoke(t, a, "GET", "/login", "")
+	state, err := http.ParseSetCookie(start.Cookies[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := invoke(t, a, "GET", "/auth/callback/google", "code=ok&state="+url.QueryEscape(state.Value), state.Name+"="+state.Value)
+	if res.StatusCode != 303 {
+		t.Fatal(res.StatusCode)
+	}
+	for _, raw := range res.Cookies {
+		c, err := http.ParseSetCookie(raw)
+		if err == nil && c.Name == "__Host-session" && c.Secure && c.HttpOnly {
+			return c.Value
+		}
+	}
+	t.Fatal("missing session")
+	return ""
+}

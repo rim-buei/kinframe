@@ -45,6 +45,9 @@ func main() {
 		lambda.Start(a.handleWork)
 		return
 	}
+	if len(os.Getenv("SESSION_SECRET")) < 32 || os.Getenv("GOOGLE_CLIENT_ID") == "" || os.Getenv("GOOGLE_CLIENT_SECRET") == "" || a.admin == "" || !strings.HasPrefix(a.origin, "https://") {
+		log.Fatal("missing login configuration or short session key")
+	}
 	a.seal, err = auth.NewSealer(os.Getenv("SESSION_SECRET"))
 	if err != nil {
 		log.Fatal(err)
@@ -144,7 +147,7 @@ func (a *app) callback(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	if st.ReturnTo != "" {
-		if _, err = a.get(ctx, "invite", digest(st.ReturnTo)); err != nil {
+		if inv, err := a.get(ctx, "invite", digest(st.ReturnTo)); err != nil || inv.State != "open" {
 			return denied
 		}
 	}

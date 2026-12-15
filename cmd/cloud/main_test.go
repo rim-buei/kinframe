@@ -42,7 +42,8 @@ func TestCloudWorkflow(t *testing.T) {
 	obj, err := storage.NewS3Store(ctx, config.Config{S3Region: cfg.Region, S3Endpoint: endpoint, S3Bucket: "family", S3AccessKeyID: "test", S3SecretAccessKey: "test"})
 	check(err)
 	a := app{db: dynamodb.NewFromConfig(cfg), objects: obj, signer: s3.NewPresignClient(s3.NewFromConfig(cfg, func(o *s3.Options) { o.UsePathStyle = true })), queue: sqs.NewFromConfig(cfg), queueURL: os.Getenv("MOTO_QUEUE"), table: "library", bucket: "family", origin: "https://family.example"}
-	check(a.save(ctx, record{PK: "instance", SK: "owner", User: "U-owner"}, record{PK: "session", SK: digest("owner"), User: "U-owner"}, record{PK: "session", SK: digest("guest"), User: "U-guest"}))
+	owner := ownerLogin(t, &a)
+	check(a.save(ctx, record{PK: "session", SK: digest("guest"), User: "U-guest"}))
 	request := func(path, body, who string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		method := "GET"
@@ -52,6 +53,9 @@ func TestCloudWorkflow(t *testing.T) {
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		r.Header.Set("Origin", a.origin)
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		if who == "owner" {
+			who = owner
+		}
 		r.AddCookie(&http.Cookie{Name: "__Host-session", Value: who})
 		w := httptest.NewRecorder()
 		a.ServeHTTP(w, r)

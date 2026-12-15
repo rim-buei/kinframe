@@ -59,3 +59,24 @@ jobs:
         run: python3 -B scripts/test_backup.py
       - run: docker build --build-arg REVISION="$GITHUB_SHA" -t kinframe:ci .
       - run: docker run --rm --network none kinframe:ci version | grep -F "kinframe $(cat cmd/kinframe/VERSION) ($GITHUB_SHA) schema 1"
+
+  cloud:
+    name: Serverless stack and isolated AWS workflow
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.x'
+      - name: Validate SAM and run the local AWS integration test
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cloud"
+          source "$RUNNER_TEMP/cloud/bin/activate"
+          python -m pip install -r scripts/cloud-requirements.txt
+          cfn-lint template.yaml
+          python scripts/test_cloud.py
+          node --check cmd/cloud/upload.js
+      - run: docker build -f Dockerfile.lambda -t kinframe:lambda-ci .
