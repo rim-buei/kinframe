@@ -18,6 +18,7 @@ func (googleStub) Configured(p auth.Provider) bool { return p == auth.ProviderGo
 func (googleStub) AuthCodeURL(_ auth.Provider, state string) (string, error) {
 	return "https://accounts.example/?state=" + url.QueryEscape(state), nil
 }
+
 func (googleStub) Exchange(_ context.Context, _ auth.OIDCState, code string) (auth.Identity, error) {
 	if code != "ok" {
 		return auth.Identity{}, denied
@@ -37,6 +38,7 @@ func invoke(t *testing.T, a *app, method, path, query string, cookies ...string)
 	}
 	return res
 }
+
 func TestGateway(t *testing.T) {
 	a := &app{origin: "https://family.example", oidc: googleStub{}}
 	a.seal, _ = auth.NewSealer(strings.Repeat("x", 32))
@@ -53,6 +55,7 @@ func TestGateway(t *testing.T) {
 		t.Fatal(got.StatusCode)
 	}
 }
+
 func ownerLogin(t *testing.T, a *app) string {
 	t.Helper()
 	a.admin = "owner@gmail.com"

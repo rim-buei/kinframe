@@ -7,11 +7,12 @@ import (
 
 func (r album) hidden() bool {
 	switch r.State {
-	case "album-trash", "deleting", "delete-failed", "deleted":
+	case stateAlbumTrash, stateDeleting, stateDeleteFailed, stateDeleted:
 		return true
 	}
 	return false
 }
+
 func (a *app) albumTrash(w http.ResponseWriter, r *http.Request, ui screen, action string) error {
 	al := ui.Album
 	if !ui.Edit {
@@ -19,17 +20,17 @@ func (a *app) albumTrash(w http.ResponseWriter, r *http.Request, ui screen, acti
 	}
 	switch action {
 	case "album-trash":
-		if al.State != "hot" && al.State != "glacier" {
+		if al.State != stateHot && al.State != stateGlacier {
 			return invalid
 		}
-		if al.State == "glacier" && !ui.Manage {
+		if al.State == stateGlacier && !ui.Manage {
 			return denied
 		}
 		al.Previous = al.State
-		al.State = "album-trash"
+		al.State = stateAlbumTrash
 		al.schedule(30 * 86400)
 	case "album-undo":
-		if al.State != "album-trash" || al.Due <= now() {
+		if al.State != stateAlbumTrash || al.Due <= now() {
 			return invalid
 		}
 		al.finish(al.Previous)
@@ -37,11 +38,11 @@ func (a *app) albumTrash(w http.ResponseWriter, r *http.Request, ui screen, acti
 		if !ui.Manage || r.PostFormValue("confirm") != al.Name {
 			return denied
 		}
-		if al.State != "album-trash" && al.State != "delete-failed" {
+		if al.State != stateAlbumTrash && al.State != stateDeleteFailed {
 			return invalid
 		}
 		al.Previous = al.State
-		al.State = "deleting"
+		al.State = stateDeleting
 		al.schedule(0)
 	default:
 		return invalid
@@ -49,7 +50,7 @@ func (a *app) albumTrash(w http.ResponseWriter, r *http.Request, ui screen, acti
 	if err := a.save(r.Context(), ui.Space, al); err != nil {
 		return err
 	}
-	if al.State == "deleting" {
+	if al.State == stateDeleting {
 		a.notify(r.Context(), al)
 	}
 	http.Redirect(w, r, "/?space="+al.Space, 303)
@@ -65,17 +66,17 @@ func (a *app) deleteAlbumPage(ctx context.Context, album *album) error {
 	}
 	for _, m := range rows {
 		switch m.State {
-		case "deleted":
+		case stateDeleted:
 			continue
-		case "uploading", "purging":
+		case stateUploading, statePurging:
 			album.Waiting = true
-		case "purge-failed":
-			if album.Previous != "delete-failed" {
+		case statePurgeFailed:
+			if album.Previous != stateDeleteFailed {
 				return invalid
 			}
 			fallthrough
 		default:
-			m.State = "purging"
+			m.State = statePurging
 			m.schedule(0)
 			if err := a.save(ctx, m); err != nil {
 				return err
@@ -89,11 +90,11 @@ func (a *app) deleteAlbumPage(ctx context.Context, album *album) error {
 	case next != "":
 		album.schedule(0)
 	case album.Waiting:
-		album.Previous = "album-trash"
+		album.Previous = stateAlbumTrash
 		album.Waiting = false
 		album.schedule(60)
 	default:
-		album.finish("deleted")
+		album.finish(stateDeleted)
 		album.Expires = now() + 3600
 	}
 	return nil

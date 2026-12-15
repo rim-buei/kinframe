@@ -1,0 +1,123 @@
+package library
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/rim-buei/kinframe/internal/storage"
+)
+
+func (a *app) file(w http.ResponseWriter, r *http.Request, ui screen, sk string) error {
+	if !strings.HasPrefix(sk, "M-") {
+		return invalid
+	}
+	m, err := get[mediaItem](r.Context(), a, ui.Album.SK, sk)
+	if err != nil {
+		return err
+	}
+	if m.State != stateReady {
+		return denied
+	}
+	var key string
+	switch r.URL.Query().Get("view") {
+	case "thumb":
+		key = storage.ThumbKey(m.Space, m.SK)
+	case "preview":
+		key = storage.PreviewKey(m.Space, m.SK)
+	case "original":
+		if ui.Album.State != stateHot {
+			return denied
+		}
+		key = storage.OriginalKey(m.Space, m.SK)
+	default:
+		return invalid
+	}
+	dest, err := a.objects.PresignGet(r.Context(), key, 10*time.Minute)
+	if err != nil {
+		return err
+	}
+	http.Redirect(w, r, dest, 302)
+	return nil
+}
+
+func (a *app) upload(w http.ResponseWriter, r *http.Request, ui screen, name string) error {
+	ctx := r.Context()
+	al := ui.Album
+	if al.State != stateHot || name == "" {
+		return invalid
+	}
+	n, err := strconv.ParseInt(r.PostFormValue("size"), 10, 64)
+	if err != nil || n < 1 || n > 100<<20 {
+		return invalid
+	}
+	mime := r.PostFormValue("mime")
+	kind := "photo"
+	if strings.HasPrefix(mime, "video/") {
+		kind = "video"
+	} else if !strings.HasPrefix(mime, "image/") {
+		return invalid
+	}
+	m := mediaItem{task: task{metadata: metadata{PK: al.SK, SK: fmt.Sprintf("M-%013d-%s", time.Now().UnixMilli(), id())}, Space: al.Space, State: stateUploading}, Album: al.SK, User: ui.User.User, Name: name, Kind: kind, MIME: mime, Size: n}
+	m.schedule(960)
+	signed, err := a.signer.PresignPostObject(ctx, &s3.PutObjectInput{Bucket: &a.bucket, Key: aws.String("incoming/" + m.PK + "/" + m.SK)}, func(o *s3.PresignPostOptions) {
+		o.Expires = 15 * time.Minute
+		o.Conditions = []any{[]any{"content-length-range", n, n}}
+	})
+	if err != nil {
+		return err
+	}
+	if err = a.save(ctx, ui.Space, al, m); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	return json.NewEncoder(w).Encode(map[string]any{"url": signed.URL, "fields": signed.Values, "id": m.SK})
+}
+
+func (a *app) changeMedia(w http.ResponseWriter, r *http.Request, ui screen, action string) error {
+	ctx := r.Context()
+	al := ui.Album
+	sk := r.PostFormValue("item")
+	if !strings.HasPrefix(sk, "M-") {
+		return invalid
+	}
+	m, err := get[mediaItem](ctx, a, al.SK, sk)
+	if err != nil {
+		return err
+	}
+	switch action {
+	case "cleanup":
+		if !ui.Manage || (m.State != stateFailed && m.State != statePurgeFailed) {
+			return denied
+		}
+		m.State = statePurging
+		m.schedule(0)
+	case "undo", "purge":
+		if al.State != stateHot || m.State != stateTrash || m.Due <= now() {
+			return denied
+		}
+		if action == "purge" {
+			if !ui.Manage {
+				return denied
+			}
+			m.State = statePurging
+			m.schedule(0)
+		} else {
+			m.finish(stateReady)
+		}
+	default:
+		return invalid
+	}
+	if err = a.save(ctx, ui.Space, al, m); err != nil {
+		return err
+	}
+	if m.State == statePurging {
+		a.notify(ctx, m)
+	}
+	return redirect(w, r, ui.Path)
+}

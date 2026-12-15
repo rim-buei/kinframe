@@ -31,3 +31,17 @@ func TestFlatMediaAttributes(t *testing.T) {
 		}
 	}
 }
+
+func TestMembershipPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		role                      string
+		manage, edit, inviteAdmin bool
+	}{
+		{roleOwner, true, true, true}, {roleAdmin, true, true, false}, {roleEditor, false, true, false}, {roleViewer, false, false, false}, {"unknown", false, false, false},
+	} {
+		m := membership{Role: tc.role}
+		if m.canManage() != tc.manage || m.canEdit() != tc.edit || m.canInvite(roleAdmin) != tc.inviteAdmin || m.canInvite(roleEditor) != tc.manage || m.canInvite(roleViewer) != tc.manage || m.canInvite(roleOwner) || m.canInvite("unknown") {
+			t.Errorf("unexpected privileges for %s", tc.role)
+		}
+	}
+}

@@ -126,9 +126,11 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(code), code)
 	}
 }
+
 func cookie(w http.ResponseWriter, name, value string, age int) {
 	http.SetCookie(w, &http.Cookie{Name: name, Value: value, MaxAge: age, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
+
 func (a *app) login(w http.ResponseWriter, r *http.Request) error {
 	st, err := auth.NewOIDCState(auth.ProviderGoogle, r.URL.Query().Get("invite"))
 	if err != nil {
@@ -149,6 +151,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) error {
 	http.Redirect(w, r, dest, 302)
 	return nil
 }
+
 func (a *app) callback(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	c, err := r.Cookie("__Host-state")
@@ -189,7 +192,7 @@ func (a *app) callback(w http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	if st.ReturnTo != "" {
-		if inv, err := get[invitation](ctx, a, "invite", digest(st.ReturnTo)); err != nil || inv.State != "open" {
+		if inv, err := get[invitation](ctx, a, "invite", digest(st.ReturnTo)); err != nil || inv.State != stateOpen {
 			return denied
 		}
 	}

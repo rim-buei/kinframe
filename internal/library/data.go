@@ -104,18 +104,7 @@ func list[T item](ctx context.Context, a *app, pk, prefix, after string) ([]T, s
 	}
 	return rows, next, nil
 }
-func (r *task) schedule(delay int64) {
-	r.Work = "pending"
-	r.Due = now() + delay
-}
-func (r *task) finish(state string) {
 
-	r.State = state
-	r.Work = ""
-	r.Due = 0
-
-	r.Attempts = 0
-}
 func (a *app) send(ctx context.Context, row item) error {
 	r := row.meta()
 	_, err := a.queue.SendMessage(ctx, &sqs.SendMessageInput{QueueUrl: &a.queueURL, MessageBody: aws.String(r.PK + "/" + r.SK)})

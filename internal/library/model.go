@@ -12,26 +12,32 @@ type metadata struct {
 func (m metadata) meta() metadata { return m }
 
 type item interface{ meta() metadata }
+
 type administrator struct {
 	metadata
 	User string
 }
+
 type session struct {
 	metadata
 	User, Name string
 }
+
 type membership struct {
 	metadata
 	Space, User, Name, Role string
 }
+
 type invitation struct {
 	metadata
 	Space, Name, Role, State string
 }
+
 type spaceUsage struct {
 	metadata
 	Size, PreviewBytes int64
 }
+
 type task struct {
 	metadata
 	Space, State string
@@ -47,16 +53,34 @@ type album struct {
 	Name, Album, Previous, Cursor string
 	Waiting                       bool
 }
+
 type mediaItem struct {
 	task
 	Album, User, Name, Kind, MIME, Captured, SHA256 string
 	Size, PreviewBytes                              int64
 	Accounted                                       bool
 }
+
 type exportJob struct {
 	task
 	User  string
 	Items []string `dynamodbav:",omitempty"`
 }
 
-func (r *album) finish(state string) { r.Waiting = false; r.Cursor = ""; r.task.finish(state) }
+func (r *album) finish(state string) {
+	r.Waiting = false
+	r.Cursor = ""
+	r.task.finish(state)
+}
+
+func (r *task) schedule(delay int64) {
+	r.Work = workPending
+	r.Due = now() + delay
+}
+
+func (r *task) finish(state string) {
+	r.State = state
+	r.Work = ""
+	r.Due = 0
+	r.Attempts = 0
+}

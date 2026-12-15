@@ -19,7 +19,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 	ctx := r.Context()
 	al := ui.Album
 	items := r.PostForm["item"]
-	if al.State != "hot" || len(items) == 0 || len(items) > 48 {
+	if al.State != stateHot || len(items) == 0 || len(items) > 48 {
 		return invalid
 	}
 	if !ui.Edit && action != "zip" {
@@ -35,7 +35,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		if err != nil {
 			return err
 		}
-		if dest.State != "hot" {
+		if dest.State != stateHot {
 			return denied
 		}
 		writes = append(writes, dest)
@@ -51,7 +51,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		if err != nil {
 			return err
 		}
-		if m.State != "ready" {
+		if m.State != stateReady {
 			return denied
 		}
 		switch action {
@@ -66,7 +66,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 			m.remove = true
 			writes = append(writes, moved)
 		case "trash":
-			m.State = "trash"
+			m.State = stateTrash
 			m.schedule(30 * 86400)
 		default:
 			return invalid
@@ -78,7 +78,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		if size > exportLimit {
 			return invalid
 		}
-		job := exportJob{task: task{metadata: metadata{PK: al.SK, SK: "Z-" + id(), Expires: now() + 3600}, Space: al.Space, State: "export"}, User: ui.User.User, Items: items}
+		job := exportJob{task: task{metadata: metadata{PK: al.SK, SK: "Z-" + id(), Expires: now() + 3600}, Space: al.Space, State: stateExport}, User: ui.User.User, Items: items}
 		job.schedule(0)
 		if err := a.save(ctx, job); err != nil {
 			return err
@@ -102,7 +102,7 @@ func (a *app) checkExport(ctx context.Context, job exportJob) ([]mediaItem, erro
 	if err != nil {
 		return nil, err
 	}
-	if al.State != "hot" {
+	if al.State != stateHot {
 		return nil, denied
 	}
 	var rows []mediaItem
@@ -113,7 +113,7 @@ func (a *app) checkExport(ctx context.Context, job exportJob) ([]mediaItem, erro
 			return nil, err
 		}
 		size += m.Size
-		if m.State != "ready" || size > exportLimit {
+		if m.State != stateReady || size > exportLimit {
 			return nil, denied
 		}
 		rows = append(rows, m)
@@ -161,7 +161,7 @@ func (a *app) export(ctx context.Context, job *exportJob) error {
 	if err = a.objects.Put(ctx, "exports/"+job.SK+".zip", file, "application/zip"); err != nil {
 		return err
 	}
-	job.finish("available")
+	job.finish(stateAvailable)
 	return nil
 }
 
@@ -177,7 +177,7 @@ func (a *app) exportLink(ctx context.Context, ui *screen, sk string) error {
 		return denied
 	}
 	ui.ExportState = job.State
-	if job.State == "available" {
+	if job.State == stateAvailable {
 		if _, err = a.checkExport(ctx, job); err != nil {
 			return err
 		}

@@ -1,0 +1,148 @@
+package library
+
+import (
+	"errors"
+	"net/http"
+	"strings"
+)
+
+func (a *app) invitePage(w http.ResponseWriter, r *http.Request, ui screen, invite, action string) error {
+	ctx := r.Context()
+	uid := ui.User.User
+	inv, err := get[invitation](ctx, a, "invite", digest(invite))
+	if err != nil {
+		return err
+	}
+	if inv.State != stateOpen {
+		return missing
+	}
+	ui.Invite = invite
+	if action == "accept" {
+		inv.State = stateUsed
+		member := membership{metadata: metadata{PK: uid, SK: inv.Space}, Space: inv.Space, Name: inv.Name, Role: inv.Role, User: uid}
+		mirror := membership{metadata: metadata{PK: inv.Space, SK: uid}, Name: ui.User.Name, User: uid, Role: inv.Role}
+		if err = a.save(ctx, inv, member, mirror); err != nil {
+			return err
+		}
+		return redirect(w, r, "/?space="+inv.Space)
+	}
+	return page.Execute(w, ui)
+}
+
+func (a *app) spacesPage(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
+	ctx := r.Context()
+	uid := ui.User.User
+	owner, err := get[administrator](ctx, a, "instance", "owner")
+	if err != nil && !errors.Is(err, missing) {
+		return err
+	}
+	ui.Admin = owner.User == uid
+	if action == "space" && ui.Admin && name != "" {
+		sp := "S-" + id()
+		if err = a.save(ctx, membership{metadata: metadata{PK: uid, SK: sp}, Space: sp, Name: name, User: uid, Role: roleOwner}); err != nil {
+			return err
+		}
+		return redirect(w, r, "/?space="+sp)
+	}
+	if action != "" {
+		return denied
+	}
+	ui.Spaces, ui.Next, err = list[membership](ctx, a, uid, "S-", r.URL.Query().Get("after"))
+	ui.Path = "/?"
+	if err != nil {
+		return err
+	}
+	return page.Execute(w, ui)
+}
+
+func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
+	ctx := r.Context()
+	sp := ui.Space.SK
+	var err error
+	switch action {
+	case "membership":
+		return a.changeMembership(w, r, ui)
+	case "album":
+		if !ui.Edit || name == "" {
+			return denied
+		}
+		al := "A-" + id()
+		if err = a.save(ctx, ui.Space, album{task: task{metadata: metadata{PK: sp, SK: al}, Space: sp, State: stateHot}, Album: al, Name: name}); err != nil {
+			return err
+		}
+		return redirect(w, r, ui.Path+"&album="+al)
+	case "invite":
+		role := r.PostFormValue("role")
+		if !ui.Space.canInvite(role) {
+			return denied
+		}
+		token := id() + id()
+		if err = a.save(ctx, ui.Space, invitation{metadata: metadata{PK: "invite", SK: digest(token), Expires: now() + 604800}, Name: ui.Space.Name, Space: sp, Role: role, State: stateOpen}); err != nil {
+			return err
+		}
+		ui.Link = a.origin + "/?invite=" + token
+	case "":
+	default:
+		return invalid
+	}
+	if ui.Space.Role == roleOwner {
+		cursor := ""
+		for {
+			rows, next, e := list[membership](ctx, a, sp, "U-", cursor)
+			if e != nil {
+				return e
+			}
+			ui.Members = append(ui.Members, rows...)
+			if next == "" {
+				break
+			}
+			cursor = next
+		}
+	}
+	if ui.Manage {
+		ui.Usage, err = get[spaceUsage](ctx, a, sp, "usage")
+		if err != nil && !errors.Is(err, missing) {
+			return err
+		}
+	}
+	ui.Albums, ui.Next, err = list[album](ctx, a, sp, "A-", r.URL.Query().Get("after"))
+	if err != nil {
+		return err
+	}
+	return page.Execute(w, ui)
+}
+
+func (a *app) changeMembership(w http.ResponseWriter, r *http.Request, ui screen) error {
+	ctx := r.Context()
+	sp, uid := ui.Space.SK, ui.User.User
+	if ui.Space.Role != roleOwner {
+		return denied
+	}
+	user := r.PostFormValue("user")
+	role := r.PostFormValue("role")
+	if !strings.HasPrefix(user, "U-") || user == uid {
+		return invalid
+	}
+	member, err := get[membership](ctx, a, user, sp)
+	if err != nil {
+		return err
+	}
+	mirror, err := get[membership](ctx, a, sp, user)
+	if err != nil {
+		return err
+	}
+	switch role {
+	case "remove":
+		member.remove = true
+		mirror.remove = true
+	case roleAdmin, roleEditor, roleViewer:
+		member.Role = role
+		mirror.Role = role
+	default:
+		return invalid
+	}
+	if err = a.save(ctx, member, mirror); err != nil {
+		return err
+	}
+	return redirect(w, r, ui.Path)
+}

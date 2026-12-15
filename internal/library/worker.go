@@ -23,7 +23,7 @@ func digest(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))
 
 // The scheduled sweep recovers interrupted jobs and missed queue submissions.
 func (a *app) sweep(ctx context.Context) error {
-	out, err := a.db.Query(ctx, &dynamodb.QueryInput{TableName: &a.table, IndexName: aws.String("DueWork"), KeyConditionExpression: aws.String("#w = :w AND #d <= :t"), ExpressionAttributeNames: map[string]string{"#w": "Work", "#d": "Due"}, ExpressionAttributeValues: attrs{":w": str("pending"), ":t": number(now())}, Limit: aws.Int32(100)})
+	out, err := a.db.Query(ctx, &dynamodb.QueryInput{TableName: &a.table, IndexName: aws.String("DueWork"), KeyConditionExpression: aws.String("#w = :w AND #d <= :t"), ExpressionAttributeNames: map[string]string{"#w": "Work", "#d": "Due"}, ExpressionAttributeValues: attrs{":w": str(workPending), ":t": number(now())}, Limit: aws.Int32(100)})
 	if err != nil {
 		return err
 	}
@@ -73,27 +73,28 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 func runTask[T item, P interface {
 	*T
 	job() *task
+	finish(string)
 }](ctx context.Context, a *app, pk, sk string, upload bool, step func(context.Context, P) error) error {
 	row, err := get[T](ctx, a, pk, sk)
-	r := P(&row).job()
 	if errors.Is(err, missing) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if upload && r.State != "uploading" {
+	r := P(&row).job()
+	if upload && r.State != stateUploading {
 		return nil
 	}
 	firstUpload := upload && r.Attempts == 0
-	if r.Work != "pending" || (r.Due > now() && !firstUpload) {
+	if r.Work != workPending || (r.Due > now() && !firstUpload) {
 		return nil
 	}
-	if r.State == "album-trash" {
-		r.State = "deleting"
+	if r.State == stateAlbumTrash {
+		r.State = stateDeleting
 	}
-	if r.State == "trash" {
-		r.State = "purging"
+	if r.State == stateTrash {
+		r.State = statePurging
 	}
 	r.Due = now() + 360
 	r.Attempts++
@@ -106,12 +107,12 @@ func runTask[T item, P interface {
 		log.Printf("work %s %s failed: %v", pk, sk, err)
 		row = original
 		if r.Attempts >= 5 {
-			if r.State == "deleting" {
-				r.finish("delete-failed")
-			} else if r.State == "purging" {
-				r.finish("purge-failed")
+			if r.State == stateDeleting {
+				P(&row).finish(stateDeleteFailed)
+			} else if r.State == statePurging {
+				P(&row).finish(statePurgeFailed)
 			} else {
-				r.finish("failed")
+				P(&row).finish(stateFailed)
 			}
 		} else {
 			r.schedule(120)
@@ -138,9 +139,9 @@ func usageOf(row item) spaceUsage {
 
 func (a *app) albumStep(ctx context.Context, r *album) error {
 	switch r.State {
-	case "deleting":
+	case stateDeleting:
 		return a.deleteAlbumPage(ctx, r)
-	case "archiving", "restoring":
+	case stateArchiving, stateRestoring:
 		return a.transition(ctx, r)
 	}
 	return invalid
@@ -148,21 +149,22 @@ func (a *app) albumStep(ctx context.Context, r *album) error {
 
 func (a *app) mediaStep(ctx context.Context, r *mediaItem) error {
 	switch r.State {
-	case "uploading":
+	case stateUploading:
 		return a.ingest(ctx, r)
-	case "trash", "purging":
+	case stateTrash, statePurging:
 		for _, key := range []string{storage.OriginalKey(r.Space, r.SK), storage.ThumbKey(r.Space, r.SK), storage.PreviewKey(r.Space, r.SK)} {
 			if err := a.objects.Delete(ctx, key); err != nil {
 				return err
 			}
 		}
 		r.Accounted = false
-		r.finish("deleted")
+		r.finish(stateDeleted)
 		r.Expires = now() + 3600
 		return nil
 	}
 	return invalid
 }
+
 func (a *app) ingest(ctx context.Context, r *mediaItem) error {
 	src, err := a.objects.Get(ctx, "incoming/"+r.PK+"/"+r.SK)
 	if err != nil {
@@ -204,7 +206,7 @@ func (a *app) ingest(ctx context.Context, r *mediaItem) error {
 	r.MIME = mime
 	r.Captured = date
 	r.SHA256 = fmt.Sprintf("%x", sum.Sum(nil))
-	r.finish("ready")
+	r.finish(stateReady)
 	return nil
 }
 
@@ -215,18 +217,18 @@ func (a *app) transition(ctx context.Context, r *album) error {
 	if err != nil {
 		return err
 	}
-	target, state := storage.ClassStandard, "hot"
-	if r.State == "archiving" {
+	target, state := storage.ClassStandard, stateHot
+	if r.State == stateArchiving {
 		target = storage.ClassGlacier
-		state = "glacier"
+		state = stateGlacier
 	}
 	waiting := false
 	for _, m := range rows {
-		if m.State == "uploading" {
+		if m.State == stateUploading {
 			waiting = true
 			continue
 		}
-		if m.State != "ready" {
+		if m.State != stateReady {
 			continue
 		}
 		actual, err := a.objects.ReconcileOriginal(ctx, storage.OriginalKey(r.Space, m.SK), target)
@@ -251,4 +253,10 @@ func (a *app) transition(ctx context.Context, r *album) error {
 	}
 	r.finish(state)
 	return nil
+}
+
+func (a *app) notify(ctx context.Context, r item) {
+	if err := a.send(ctx, r); err != nil {
+		log.Printf("scheduled retry for %s: %T", r.meta().SK, err)
+	}
 }
