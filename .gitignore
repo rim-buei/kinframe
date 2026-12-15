@@ -33,6 +33,10 @@ vendor/
 # Docker
 .docker/
 
+# Serverless build output
+.aws-sam/
+samconfig.toml
+
 # Local recovery snapshots
 /backups/
 kinframe.tar

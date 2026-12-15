@@ -44,7 +44,9 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 		return a.sweep(ctx)
 	}
 	for _, msg := range event.Records {
-		pk, sk, ok := strings.Cut(msg.Body, "/")
+		body := strings.Trim(msg.Body, `"`)
+		key, upload := strings.CutPrefix(body, "incoming/")
+		pk, sk, ok := strings.Cut(key, "/")
 		if !ok {
 			return invalid
 		}
@@ -55,7 +57,11 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 		if err != nil {
 			return err
 		}
-		if r.Work != "pending" || r.Due > now() {
+		if upload && r.State != "uploading" {
+			continue
+		}
+		firstUpload := upload && r.Attempts == 0
+		if r.Work != "pending" || (r.Due > now() && !firstUpload) {
 			continue
 		}
 		if r.State == "trash" {
@@ -109,7 +115,7 @@ func (a *app) step(ctx context.Context, r *record) error {
 	return invalid
 }
 func (a *app) ingest(ctx context.Context, r *record) error {
-	src, err := a.objects.Get(ctx, "incoming/"+r.SK)
+	src, err := a.objects.Get(ctx, "incoming/"+r.PK+"/"+r.SK)
 	if err != nil {
 		return err
 	}
@@ -180,13 +186,16 @@ func (a *app) transition(ctx context.Context, r *record) error {
 			waiting = true
 		}
 	}
-	if waiting {
-		r.schedule(600)
-		return nil
-	}
+	r.Waiting = r.Waiting || waiting
 	if next != "" {
 		r.Cursor = next
 		r.schedule(0)
+		return nil
+	}
+	if r.Waiting {
+		r.Cursor = ""
+		r.Waiting = false
+		r.schedule(600)
 		return nil
 	}
 	r.finish(state)

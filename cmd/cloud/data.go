@@ -21,6 +21,7 @@ type record struct {
 	Name, Role, State            string
 	Space, Album, User           string
 	Kind, MIME, Captured, SHA256 string
+	Waiting                      bool
 	remove                       bool
 	Size                         int64
 	Expires                      int64  `dynamodbav:",omitempty"`
@@ -109,6 +110,7 @@ func (r *record) schedule(delay int64) {
 	r.Due = now() + delay
 }
 func (r *record) finish(state string) {
+	r.Waiting = false
 	r.State = state
 	r.Work = ""
 	r.Due = 0

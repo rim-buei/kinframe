@@ -98,7 +98,7 @@ func TestCloudWorkflow(t *testing.T) {
 	if resp.StatusCode >= 300 {
 		t.Fatal(resp.Status)
 	}
-	request(album, "action=complete&item="+signed.ID, "owner", 202)
+
 	check(a.sweep(ctx))
 	u, err := url.Parse(album)
 	check(err)
@@ -108,7 +108,9 @@ func TestCloudWorkflow(t *testing.T) {
 		check(a.handleWork(ctx, event))
 	}
 	al := u.Query().Get("album")
-	run(al, signed.ID)
+	upload := events.SQSEvent{Records: []events.SQSMessage{{Body: fmt.Sprintf("%q", signed.Fields["key"])}}}
+	check(a.handleWork(ctx, upload))
+	check(a.handleWork(ctx, upload))
 	m, err := a.get(ctx, al, signed.ID)
 	check(err)
 	if m.State != "ready" || len(m.SHA256) != 64 {

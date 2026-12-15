@@ -1,3 +1,5 @@
+//go:build !kinframe_cloud
+
 // Package db opens SQLite (WAL) and initializes empty databases.
 package db
 

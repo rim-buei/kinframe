@@ -331,7 +331,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		}
 		m := record{PK: al.SK, SK: fmt.Sprintf("M-%013d-%s", time.Now().UnixMilli(), id()), Space: al.Space, Album: al.SK, User: ui.User.User, Name: name, Kind: kind, MIME: mime, Size: n, State: "uploading"}
 		m.schedule(960)
-		signed, err := a.signer.PresignPostObject(ctx, &s3.PutObjectInput{Bucket: &a.bucket, Key: aws.String("incoming/" + m.SK)}, func(o *s3.PresignPostOptions) {
+		signed, err := a.signer.PresignPostObject(ctx, &s3.PutObjectInput{Bucket: &a.bucket, Key: aws.String("incoming/" + m.PK + "/" + m.SK)}, func(o *s3.PresignPostOptions) {
 			o.Expires = 15 * time.Minute
 			o.Conditions = []any{[]any{"content-length-range", n, n}}
 		})
@@ -353,17 +353,6 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 			return err
 		}
 		switch action {
-		case "complete":
-			if m.State != "uploading" || m.User != ui.User.User || m.Attempts != 0 {
-				return denied
-			}
-			m.schedule(0)
-			if err = a.save(ctx, m); err != nil {
-				return err
-			}
-			a.notify(ctx, m)
-			w.WriteHeader(202)
-			return nil
 		case "move":
 			target := r.PostFormValue("target")
 			if !strings.HasPrefix(target, "A-") || target == al.SK || al.State != "hot" || m.State != "ready" {
