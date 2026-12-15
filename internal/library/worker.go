@@ -89,7 +89,7 @@ func runTask[T item, P interface {
 	job() *task
 	finish(string)
 }](ctx context.Context, a *app, pk, sk string, upload bool, step func(context.Context, P) error) error {
-	row, err := get[T](ctx, a, pk, sk)
+	row, err := loadItem[T](ctx, a, pk, sk)
 	if errors.Is(err, missing) {
 		return nil
 	}
@@ -104,6 +104,12 @@ func runTask[T item, P interface {
 	if r.Work != workPending || (r.Due > now() && !firstUpload) {
 		return nil
 	}
+	// TTL deletion is asynchronous. Retire expired exports immediately so
+	// the earliest 100 due keys cannot crowd out newer work.
+	if r.Expires != 0 && r.Expires <= now() {
+		P(&row).finish(stateFailed)
+		return a.save(ctx, row)
+	}
 	if r.State == stateAlbumTrash {
 		r.State = stateDeleting
 	}
@@ -117,7 +123,7 @@ func runTask[T item, P interface {
 		if err := a.save(ctx, row); err != nil {
 			return err
 		}
-		log.Printf("task_exhausted state=%s reason=expired_lease", r.State)
+		log.Printf("task_exhausted state=%s item=%s reason=expired_lease", r.State, r.SK)
 		return nil
 	}
 	r.Due = now() + 360
@@ -152,7 +158,7 @@ func runTask[T item, P interface {
 		return err
 	}
 	if exhausted {
-		log.Printf("task_exhausted state=%s reason=step_error", r.State)
+		log.Printf("task_exhausted state=%s item=%s reason=step_error", r.State, r.SK)
 	}
 	if r.Work != "" && r.Due <= now() {
 		return a.send(ctx, row)

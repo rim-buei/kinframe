@@ -245,6 +245,18 @@ func TestCloudWorkflow(t *testing.T) {
 	if gone.State != "deleted" {
 		t.Fatal(gone)
 	}
+	expired := exportJob{task: task{metadata: metadata{PK: al, SK: "Z-" + id(), Expires: now() - 1}, State: stateExport}}
+	expired.schedule(0)
+	check(a.save(ctx, expired))
+	run(al, expired.SK)
+	if _, err := get[exportJob](ctx, &a, al, expired.SK); err != missing {
+		t.Fatal("expired export accessible")
+	}
+	retired, err := loadItem[exportJob](ctx, &a, al, expired.SK)
+	check(err)
+	if retired.Work != "" || retired.Due != 0 {
+		t.Fatal("expired export still scheduled")
+	}
 	// Simulate repeated hard timeouts and a final failed side effect.
 	for _, attempts := range []int{maxAttempts, maxAttempts - 1} {
 		stuck := mediaItem{task: task{metadata: metadata{PK: al, SK: "M-" + id()}, Space: u.Query().Get("space"), State: statePurging, Attempts: attempts}, Accounted: true, Size: 10}

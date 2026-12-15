@@ -27,6 +27,16 @@ var denied = errors.New("permission denied")
 var invalid = errors.New("invalid request")
 
 func get[T item](ctx context.Context, a *app, pk, sk string) (T, error) {
+	row, err := loadItem[T](ctx, a, pk, sk)
+	if err == nil && row.meta().Expires != 0 && row.meta().Expires <= now() {
+		var zero T
+		return zero, missing
+	}
+	return row, err
+}
+
+// Only the worker may inspect expired rows to retire pending work.
+func loadItem[T item](ctx context.Context, a *app, pk, sk string) (T, error) {
 	var zero T
 	out, err := a.db.GetItem(ctx, &dynamodb.GetItemInput{TableName: &a.table, Key: key(pk, sk), ConsistentRead: aws.Bool(true)})
 	if err != nil {
@@ -38,9 +48,6 @@ func get[T item](ctx context.Context, a *app, pk, sk string) (T, error) {
 	var r T
 	if err = av.UnmarshalMap(out.Item, &r); err != nil {
 		return r, err
-	}
-	if r.meta().Expires != 0 && r.meta().Expires <= now() {
-		return zero, missing
 	}
 	return r, nil
 }
