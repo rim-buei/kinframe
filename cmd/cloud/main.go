@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/awslabs/aws-lambda-go-api-proxy/httpadapter"
 	"github.com/rim-buei/kinframe/internal/auth"
@@ -30,6 +32,36 @@ type app struct {
 	seal                                   *auth.Sealer
 }
 
+type loginSettings struct {
+	ClientID      string `json:"client_id"`
+	ClientSecret  string `json:"client_secret"`
+	SessionSecret string `json:"session_secret"`
+}
+
+type secretReader interface {
+	GetSecretValue(context.Context, *secretsmanager.GetSecretValueInput, ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error)
+}
+
+// Terraform passes an ARN. SAM resolves the three environment variables itself.
+func loadLogin(ctx context.Context, client secretReader) (loginSettings, error) {
+	var settings loginSettings
+	if arn := os.Getenv("LOGIN_SECRET_ARN"); arn != "" {
+		out, err := client.GetSecretValue(ctx, &secretsmanager.GetSecretValueInput{SecretId: &arn})
+		if err != nil {
+			return settings, err
+		}
+		if out.SecretString == nil || json.Unmarshal([]byte(*out.SecretString), &settings) != nil {
+			return loginSettings{}, errors.New("invalid login secret JSON")
+		}
+	} else {
+		settings = loginSettings{ClientID: os.Getenv("GOOGLE_CLIENT_ID"), ClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"), SessionSecret: os.Getenv("SESSION_SECRET")}
+	}
+	if len(settings.SessionSecret) < 32 || settings.ClientID == "" || settings.ClientSecret == "" {
+		return loginSettings{}, errors.New("missing login configuration or short session key")
+	}
+	return settings, nil
+}
+
 func main() {
 	ctx := context.Background()
 	c, err := awsconfig.LoadDefaultConfig(ctx)
@@ -45,14 +77,18 @@ func main() {
 		lambda.Start(a.handleWork)
 		return
 	}
-	if len(os.Getenv("SESSION_SECRET")) < 32 || os.Getenv("GOOGLE_CLIENT_ID") == "" || os.Getenv("GOOGLE_CLIENT_SECRET") == "" || a.admin == "" || !strings.HasPrefix(a.origin, "https://") {
-		log.Fatal("missing login configuration or short session key")
-	}
-	a.seal, err = auth.NewSealer(os.Getenv("SESSION_SECRET"))
+	settings, err := loadLogin(ctx, secretsmanager.NewFromConfig(c))
 	if err != nil {
 		log.Fatal(err)
 	}
-	a.oidc, err = auth.NewOIDC(ctx, config.Config{PublicBaseURL: a.origin, GoogleClientID: os.Getenv("GOOGLE_CLIENT_ID"), GoogleClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET")})
+	if a.admin == "" || !strings.HasPrefix(a.origin, "https://") {
+		log.Fatal("missing administrator or site URL")
+	}
+	a.seal, err = auth.NewSealer(settings.SessionSecret)
+	if err != nil {
+		log.Fatal(err)
+	}
+	a.oidc, err = auth.NewOIDC(ctx, config.Config{PublicBaseURL: a.origin, GoogleClientID: settings.ClientID, GoogleClientSecret: settings.ClientSecret})
 	if err != nil {
 		log.Fatal(err)
 	}
