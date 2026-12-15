@@ -34,16 +34,16 @@ func TestAlbumControls(t *testing.T) {
 		for fragment, want := range map[string]bool{
 			"/api/v1/media/p/file?kind=preview":  true,
 			"/api/v1/media/p/file?kind=original": tc.state == media.ArchiveHot,
-			"data-download":                   tc.state == media.ArchiveHot,
+			"data-download":                      tc.state == media.ArchiveHot,
 			"/api/v1/media/v/file?kind=original": tc.state == media.ArchiveHot,
-			"/a/media/p/delete":               tc.edit && tc.state == media.ArchiveHot,
-			"/a/delete":                       tc.edit && tc.state == media.ArchiveHot,
-			"/a/upload":                       tc.edit && tc.state == media.ArchiveHot,
-			"multiple required":               tc.edit && tc.state == media.ArchiveHot,
-			"100 MiB each":                    tc.edit && tc.state == media.ArchiveHot,
-			"/a/archive":                      tc.archive,
+			"/a/media/p/delete":                  tc.edit && tc.state == media.ArchiveHot,
+			"/a/delete":                          tc.edit && tc.state == media.ArchiveHot,
+			"/a/upload":                          tc.edit && tc.state == media.ArchiveHot,
+			"multiple required":                  tc.edit && tc.state == media.ArchiveHot,
+			"100 MiB each":                       tc.edit && tc.state == media.ArchiveHot,
+			"/a/archive":                         tc.archive,
 			"/api/v1/jobs/j":                     tc.state == media.ArchiveArchiving || tc.state == media.ArchiveRestoring,
-			"/a/restore":                      tc.restore,
+			"/a/restore":                         tc.restore,
 		} {
 			if strings.Contains(out.String(), fragment) != want {
 				t.Errorf("%s %s: want %q present = %t", tc.role, tc.state, fragment, want)
