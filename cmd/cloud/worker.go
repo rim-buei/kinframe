@@ -98,6 +98,8 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 }
 func (a *app) step(ctx context.Context, r *record) error {
 	switch r.State {
+	case "export":
+		return a.export(ctx, r)
 	case "uploading":
 		return a.ingest(ctx, r)
 	case "archiving", "restoring":

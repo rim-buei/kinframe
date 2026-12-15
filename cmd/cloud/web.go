@@ -26,6 +26,7 @@ var script string
 var page = template.Must(template.New("library").Parse(markup))
 
 type screen struct {
+	ExportState, ExportURL    string
 	User, Space, Album        record
 	Rows, Members, Targets    []record
 	Admin, Manage, Edit, Busy bool
@@ -221,6 +222,11 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 			if action != "" {
 				return a.change(w, r, ui, action, name)
 			}
+			if sk := q.Get("export"); sk != "" {
+				if e := a.exportLink(ctx, &ui, sk); e != nil {
+					return e
+				}
+			}
 			if file := q.Get("file"); file != "" {
 				return a.file(w, r, ui, file)
 			}
@@ -286,6 +292,9 @@ func (a *app) file(w http.ResponseWriter, r *http.Request, ui screen, sk string)
 func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
 	ctx := r.Context()
 	al := ui.Album
+	if action == "zip" || action == "move" || action == "trash" {
+		return a.selection(w, r, ui, action)
+	}
 	if !ui.Edit {
 		return denied
 	}
@@ -353,34 +362,6 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 			return err
 		}
 		switch action {
-		case "move":
-			target := r.PostFormValue("target")
-			if !strings.HasPrefix(target, "A-") || target == al.SK || al.State != "hot" || m.State != "ready" {
-				return invalid
-			}
-			dest, err := a.get(ctx, al.Space, target)
-			if err != nil {
-				return err
-			}
-			if dest.State != "hot" {
-				return denied
-			}
-			moved := m
-			moved.PK = target
-			moved.Album = target
-			moved.Rev = 0
-			m.remove = true
-			if err = a.save(ctx, ui.Space, al, dest, m, moved); err != nil {
-				return err
-			}
-			http.Redirect(w, r, ui.Path, 303)
-			return nil
-		case "trash":
-			if al.State != "hot" || m.State != "ready" {
-				return denied
-			}
-			m.State = "trash"
-			m.schedule(30 * 86400)
 		case "undo", "purge":
 			if al.State != "hot" || m.State != "trash" || m.Due <= now() {
 				return denied

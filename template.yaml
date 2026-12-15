@@ -111,6 +111,10 @@ Resources:
           EventBridgeEnabled: true
       LifecycleConfiguration:
         Rules:
+          - Id: ExpireExports
+            Prefix: exports/
+            Status: Enabled
+            ExpirationInDays: 1
           - Id: ExpireStaging
             Prefix: incoming/
             Status: Enabled
@@ -191,7 +195,7 @@ Resources:
               Resource: !Sub '${Media.Arn}/incoming/*'
             - Effect: Allow
               Action: s3:GetObject
-              Resource: !Sub '${Media.Arn}/spaces/*'
+              Resource: [!Sub '${Media.Arn}/spaces/*', !Sub '${Media.Arn}/exports/*']
   Worker:
     Type: AWS::Serverless::Function
     Metadata:
@@ -227,6 +231,9 @@ Resources:
             - Effect: Allow
               Action: s3:GetObject
               Resource: !Sub '${Media.Arn}/incoming/*'
+            - Effect: Allow
+              Action: s3:PutObject
+              Resource: !Sub '${Media.Arn}/exports/*'
             - Effect: Allow
               Action: [s3:GetObject, s3:PutObject, s3:DeleteObject, s3:RestoreObject]
               Resource: !Sub '${Media.Arn}/spaces/*'

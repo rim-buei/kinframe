@@ -1,9 +1,11 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -120,7 +122,26 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("missing thumbnail")
 	}
 	request(album+"&file="+signed.ID+"&view=original", "", "owner", 302)
+	export := request(album, "action=zip&item="+signed.ID, "owner", 303).Header().Get("Location")
+	parsed, err := url.Parse(export)
+	check(err)
+	job := parsed.Query().Get("export")
+	run(al, job)
+	if !strings.Contains(request(export, "", "owner", 200).Body.String(), "exports/") {
+		t.Fatal("missing archive link")
+	}
+	src, err := obj.Get(ctx, "exports/"+job+".zip")
+	check(err)
+	zipBytes, err := io.ReadAll(src)
+	src.Close()
+	check(err)
+	z, err := zip.NewReader(bytes.NewReader(zipBytes), int64(len(zipBytes)))
+	check(err)
+	if len(z.File) != 1 || z.File[0].Name != "001-trip.jpg" {
+		t.Fatal("unexpected ZIP contents")
+	}
 	request(album, "action=archive", "owner", 303)
+	request(export, "", "owner", 403)
 	run(u.Query().Get("space"), al)
 	request(album+"&file="+signed.ID+"&view=original", "", "owner", 403)
 	request(album+"&file="+signed.ID+"&view=preview", "", "owner", 302)

@@ -16,6 +16,7 @@ import (
 )
 
 type record struct {
+	Items                        []string `dynamodbav:",omitempty"`
 	PK, SK                       string
 	Rev                          int64
 	Name, Role, State            string

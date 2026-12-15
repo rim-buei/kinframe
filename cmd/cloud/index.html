@@ -44,6 +44,13 @@ small{display:block;color:#586461}p{overflow-wrap:anywhere}
 {{else}}<p>Storage status · {{.Album.State}}</p>
 {{if and .Manage (not .Busy)}}<form method="post"><button name="action" value="restore">Restore originals</button></form>{{end}}
 {{end}}
+{{if .ExportURL}}<a href="{{.ExportURL}}">Download ZIP</a>{{else if eq .ExportState "export"}}<p>Preparing ZIP · <a href="">Refresh</a></p>{{else if .ExportState}}<p>Export failed</p>{{end}}
+{{if eq .Album.State "hot"}}
+<form method="post" id="selection">
+<button name="action" value="zip">Download ZIP (up to 300 MiB)</button>
+{{if .Edit}}<button name="action" value="trash">Move selected to trash</button>
+{{if .Targets}}<select name="target">{{range .Targets}}<option value="{{.SK}}">{{.Name}}</option>{{end}}</select><button name="action" value="move">Move selected</button>{{end}}{{end}}
+</form>{{end}}
 {{if .Busy}}<p>Processing · <a href="{{.Path}}">Refresh status</a></p>{{end}}
 <section>
 {{range .Rows}}{{if eq .State "ready"}}
@@ -52,8 +59,7 @@ small{display:block;color:#586461}p{overflow-wrap:anywhere}
 {{else}}<a href="{{$.Path}}&amp;file={{.SK}}&amp;view=preview"><img loading="lazy" alt="{{.Name}}" src="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb"></a>{{end}}
 <small>{{.Name}} {{.Captured}}</small>
 {{if eq $.Album.State "hot"}}<a href="{{$.Path}}&amp;file={{.SK}}&amp;view=original">Original</a>
-{{if $.Edit}}<form method="post"><input type="hidden" name="item" value="{{.SK}}"><button name="action" value="trash">Move to trash</button></form>
-{{if $.Targets}}<details><summary>Move to another album</summary><form method="post"><input type="hidden" name="item" value="{{.SK}}"><select name="target">{{range $.Targets}}<option value="{{.SK}}">{{.Name}}</option>{{end}}</select><button name="action" value="move">Move</button></form></details>{{end}}{{end}}{{end}}</article>
+<label><input type="checkbox" name="item" value="{{.SK}}" form="selection"> Select</label>{{end}}</article>
 {{else if and $.Edit (eq .State "trash")}}<article>{{.Name}} · Trash
 <form method="post"><input type="hidden" name="item" value="{{.SK}}"><button name="action" value="undo">Recover</button>
 {{if $.Manage}}<details><summary>Delete forever</summary><button name="action" value="purge">Confirm deletion</button></details>{{end}}</form></article>
