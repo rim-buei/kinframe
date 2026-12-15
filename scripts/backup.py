@@ -35,6 +35,9 @@ def check_database(path, objects, markers, audit=False, moves=None):
         reference = sqlite3.connect(":memory:")
         try:
             reference.executescript((Path(__file__).resolve().parents[1] / "internal/db/schema.sql").read_text())
+            require(db.execute("PRAGMA user_version").fetchone() ==
+                    reference.execute("PRAGMA user_version").fetchone(),
+                    "Incompatible database schema version. Use the matching kinframe build.")
             require(db.execute(definitions).fetchall() == reference.execute(definitions).fetchall(),
                     "Incompatible database schema. Use the matching kinframe build.")
         finally:
@@ -78,7 +81,7 @@ def check_database(path, objects, markers, audit=False, moves=None):
                 check(k not in referenced, f"Duplicate object reference: {k!r}")
                 referenced.add(k)
                 match = re.fullmatch(
-                    r"(spaces/[a-zA-Z0-9_-]+/albums/[a-zA-Z0-9_-]+/(?:thumbs|previews)/[a-zA-Z0-9_-]+)\.(?:upright|frame)\.jpg", k)
+                    r"(spaces/[a-zA-Z0-9_-]+/media/[a-zA-Z0-9_-]+/(?:thumbnail|preview))\.(?:upright|frame)\.jpg", k)
                 if match:
                     replaced.add(match[1] + ".jpg")
                 length, actual = objects.get(k, (None, None))

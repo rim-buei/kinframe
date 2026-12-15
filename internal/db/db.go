@@ -12,6 +12,9 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+// SchemaVersion identifies the first production database format.
+const SchemaVersion = 1
+
 //go:embed schema.sql
 var schema string
 
@@ -70,6 +73,13 @@ func initialize(db *sql.DB, bucket, endpoint string) error {
 	var actual string
 	if err := db.QueryRow(definitions).Scan(&actual); err != nil {
 		return err
+	}
+	var version int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	if actual == "" && version != 0 || actual != "" && version != SchemaVersion {
+		return fmt.Errorf("incompatible database schema version %d: use the matching kinframe build", version)
 	}
 	if actual == "" {
 		if _, err := db.Exec(schema); err != nil {

@@ -188,3 +188,5 @@ SELECT m.id AS media_id, 'original' AS kind, m.object_key, m.byte_size, m.sha256
 FROM media m JOIN albums a ON a.id=m.album_id CROSS JOIN storage_destination d LEFT JOIN original_storage o ON o.object_key=m.object_key
 UNION ALL
 SELECT media_id,kind,object_key,byte_size,sha256_hex,'STANDARD' FROM media_derivatives;
+
+PRAGMA user_version = 1;

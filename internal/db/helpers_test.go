@@ -99,3 +99,25 @@ func TestS3DestinationBinding(t *testing.T) {
 		t.Fatal("S3 database opened as filesystem")
 	}
 }
+
+func TestRejectIncompatibleVersion(t *testing.T) {
+	for _, pragma := range []string{"PRAGMA user_version=0", "PRAGMA user_version=2"} {
+		path := filepath.Join(t.TempDir(), "library.db")
+		database, err := Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var version int
+		if err := database.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != SchemaVersion {
+			t.Fatal(version, err)
+		}
+		if _, err := database.Exec(pragma); err != nil {
+			t.Fatal(err)
+		}
+		database.Close()
+		if reopened, err := Open(path); err == nil {
+			reopened.Close()
+			t.Fatal("accepted", pragma)
+		}
+	}
+}

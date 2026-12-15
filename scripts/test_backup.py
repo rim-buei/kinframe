@@ -86,7 +86,7 @@ class RecoveryTest(unittest.TestCase):
             backup("create", self.snapshot, self.data)
 
     def test_quarantine_superseded_derivative(self):
-        key = "spaces/s/albums/a/thumbs/m"
+        key = "spaces/s/media/m/thumbnail"
         objects = self.data / "objects"
         old = objects / (key + ".jpg")
         old.parent.mkdir(parents=True)
@@ -154,6 +154,12 @@ class RecoveryTest(unittest.TestCase):
             backup("create", self.snapshot, self.data)
         with self.assertRaisesRegex(ValueError, "damaged derivatives"):
             transfer(self.data, None, False)
+
+    def test_incompatible_version(self):
+        self.db.executescript("PRAGMA user_version = 2;")
+        with self.assertRaisesRegex(ValueError, "Incompatible database schema version"):
+            backup("create", self.snapshot, self.data)
+        self.assertFalse((self.snapshot / "kinframe.sha256").exists())
 
     def test_incompatible_snapshot(self):
         self.db.executescript("DROP INDEX media_cover;")
