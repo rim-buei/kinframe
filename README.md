@@ -4,16 +4,36 @@ A private family photo and video library with Google sign-in, invitation
 links and album-level Glacier archiving. Keep thumbnails and previews
 available while originals are in cold storage.
 
-## AWS serverless
+## Architecture
+
+```mermaid
+flowchart TD
+    Browser --> CloudFront --> API["API Gateway"] --> Web["Web Lambda"]
+    Web <-->|Sign-in| Google["Google OIDC"]
+    Web <-->|Sessions and library| DB[(DynamoDB)]
+    Browser <-->|Signed uploads and downloads| S3[("Private S3 bucket")]
+    Web -->|Album and media jobs| Queue["SQS"]
+    S3 -->|New uploads| Events["EventBridge"] --> Queue
+    Queue --> Worker["Worker Lambda"]
+    Schedule["EventBridge schedule"] -->|Every 5 minutes| Worker
+    Worker -->|Retry due jobs| Queue
+    Worker <-->|Media processing and archiving| S3
+    Worker <-->|Metadata and job state| DB
+```
+
+The web Lambda checks permissions and signs S3 requests. Media travels
+directly between the browser and S3. The worker archives only originals
+to S3 Glacier Flexible Retrieval, so families can still browse previews.
+
+## Deployment
 
 [Deploy with Terraform](docs/terraform.md) · [Architecture and operations](docs/serverless.md)
 
-The new runtime uses CloudFront, API Gateway, Go Lambda, DynamoDB, S3,
-EventBridge and SQS. Start with a fresh stack and disposable photos.
+Start with a fresh stack and disposable photos.
 Real AWS deployment and recovery testing are still pending.
 
-Create the login secret and
-set the administrator address as described in the [setup guide](docs/terraform.md).
+Create the login secret and set the administrator address as described
+in the [setup guide](docs/terraform.md).
 Then run the following from the repository root to preview the deployment.
 
 ```sh
