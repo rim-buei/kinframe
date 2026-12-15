@@ -4,11 +4,13 @@ package main
 import (
 	"context"
 	"database/sql"
+	_ "embed"
 	"flag"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/rim-buei/kinframe/internal/auth"
@@ -18,6 +20,10 @@ import (
 	"github.com/rim-buei/kinframe/internal/jobs"
 	"github.com/rim-buei/kinframe/internal/storage"
 )
+
+//go:embed VERSION
+var version string
+var revision = "dev"
 
 func main() {
 	if err := run(); err != nil {
@@ -42,7 +48,7 @@ func run() error {
 		return fmt.Errorf("usage: kinframe [app|worker|version]")
 	}
 	if cmd == "version" {
-		fmt.Println("kinframe 0.4.0-glacier")
+		fmt.Printf("kinframe %s (%s) schema %d\n", strings.TrimSpace(version), revision, db.SchemaVersion)
 		return nil
 	}
 

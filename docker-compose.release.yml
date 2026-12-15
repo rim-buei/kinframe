@@ -1,0 +1,11 @@
+# Layer this after the production file to run one locally built image.
+x-release: &release
+  image: kinframe:${KINFRAME_RELEASE:?Set KINFRAME_RELEASE to the full Git commit}
+  pull_policy: never
+services:
+  app:
+    <<: *release
+    build: !reset null
+  worker:
+    <<: *release
+    build: !reset null

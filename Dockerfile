@@ -4,10 +4,13 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /out/kinframe ./cmd/kinframe
+ARG REVISION=dev
+RUN CGO_ENABLED=0 go build -ldflags="-s -w -X main.revision=${REVISION}" -o /out/kinframe ./cmd/kinframe
 
 # Runtime (alpine so Compose healthchecks can curl /healthz)
 FROM alpine:3.25
+ARG REVISION=dev
+LABEL org.opencontainers.image.revision=$REVISION
 RUN apk add --no-cache ca-certificates curl ffmpeg imagemagick imagemagick-heic libheif-libde265 \
   && adduser -D -u 65532 -g nonroot nonroot
 WORKDIR /

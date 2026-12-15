@@ -57,5 +57,5 @@ jobs:
           persist-credentials: false
       - name: Test filesystem backup and recovery
         run: python3 -B scripts/test_backup.py
-      - run: docker build -t kinframe:ci .
-      - run: docker run --rm --network none kinframe:ci version
+      - run: docker build --build-arg REVISION="$GITHUB_SHA" -t kinframe:ci .
+      - run: docker run --rm --network none kinframe:ci version | grep -F "kinframe $(cat cmd/kinframe/VERSION) ($GITHUB_SHA) schema 1"
