@@ -2,7 +2,7 @@
 
 Use the [production settings](deployment.md#production-https) and the same
 Compose project name and directory across upgrades. Run commands at the
-repository root. The first release candidate requires empty storage.
+repository root. Version 0.5.0 requires empty storage.
 
 ## Build and verify
 
