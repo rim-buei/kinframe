@@ -24,6 +24,8 @@ try:
         GlobalSecondaryIndexes=[dict(IndexName="DueWork", KeySchema=keys("Work","Due"),
                                      Projection={"ProjectionType":"KEYS_ONLY"})])
     client("s3").create_bucket(Bucket="family")
+    client("s3").create_bucket(Bucket="recovery")
+    client("s3").put_bucket_versioning(Bucket="recovery", VersioningConfiguration={"Status": "Enabled"})
     queue = client("sqs").create_queue(QueueName="work")["QueueUrl"]
     subprocess.run(["go", "test", "-count=1", "./internal/library", "-run", "TestCloudWorkflow", "-v"],
                    env=dict(os.environ, MOTO_URL=endpoint, MOTO_QUEUE=queue), check=True)
