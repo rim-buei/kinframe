@@ -5,20 +5,15 @@ Terraform creates a new distribution, library table and private bucket. It does 
 
 ## Prerequisites
 
-**New to AWS?** Start with [Set up AWS access](../deploy/iam/README.md).
-It covers browser sign-in, permissions and the state bucket. Return here
-for the application prerequisites and first deployment.
+Use an existing **AWS administrator profile** for the first deployment.
+[Select and verify the profile](../deploy/iam/README.md) if needed. Keep
+that profile active for all commands below. No dedicated role is required.
 
 - Terraform 1.10 or newer in the 1.x series, Bash, AWS CLI v2, Docker
   with Buildx and a running daemon. Run from a trusted local checkout.
   The build targets Linux amd64. Other hosts need compatible emulation.
-- A deployment profile with access to create and update the AWS resources
-  in [deploy/terraform](../deploy/terraform), pass Lambda execution roles,
-  describe the login secret and authenticate and push to ECR. Use the same
-  AWS account and region in Terraform and the AWS CLI. Execution roles for
-  Web and Worker are created separately. Include permission to pass
-  the AWS Backup role and manage AWS Backup, SNS, CloudWatch alarms, Budgets
-  and optionally Cost Anomaly Detection subscriptions.
+- Use the same AWS account and region for the CLI and Terraform. If you
+  prefer a separate deployment role, follow the [optional IAM guide](../deploy/iam/dedicated-role.md).
 - A Google OAuth web client and an existing Secrets Manager secret in the
   deployment region. Follow [the login secret instructions](serverless.md#login-secret). Use the default Secrets Manager key. The JSON fields are
   `client_id`, `client_secret` and `session_secret`. The session key must be
@@ -30,7 +25,6 @@ for the application prerequisites and first deployment.
 From the repository root:
 
 ```sh
-export AWS_PROFILE=kinframe
 export AWS_REGION=ap-northeast-1
 aws sts get-caller-identity
 cd deploy/terraform
@@ -49,7 +43,7 @@ releases without issuer tracking must be reissued.
 
 ### Bootstrap state
 
-**Already completed the IAM guide?** If `library.tfbackend` exists and you
+**Already created the state bucket?** If `library.tfbackend` exists and you
 verified the S3 backend, skip to [Deploy the application](#deploy-the-application).
 Keep the same backend key.
 
@@ -63,13 +57,17 @@ If using an existing private, versioned bucket, skip bootstrap and supply
 export TF_VAR_region="$AWS_REGION"
 terraform -chdir=../state init
 terraform -chdir=../state plan -out=state.tfplan
+```
+
+Check the plan for one state bucket and its settings. The next command
+creates the resources immediately.
+
+```sh
 terraform -chdir=../state apply state.tfplan
 terraform -chdir=../state output -raw backend > library.tfbackend
 ```
 
-Use a unique, stable key per environment. Grant the deployment identity
-ListBucket on the state prefix, GetObject and PutObject on the state and
-its `.tflock`, and DeleteObject only on the lock. Never commit backend
+Use a unique, stable key per environment. Never commit backend
 inputs, state, plans or credentials. Keep Lambda roles out of this bucket.
 For an existing local deployment, back up state, add `-migrate-state` to
 the application init command and verify the resulting plan before applying.
@@ -81,12 +79,17 @@ Do not initialize a second, empty state for an existing library.
 terraform init -backend-config=library.tfbackend -backend-config=key=kinframe/prod.tfstate
 terraform validate
 terraform plan -out=deploy.tfplan
+```
+
+Review IAM changes and costs. Apply the saved plan only if the account,
+region and changes match your expectations.
+
+```sh
 terraform apply deploy.tfplan
 terraform output -raw google_callback
 terraform output -raw site
 ```
 
-Review the plan, including IAM resources and costs, **before applying**.
 Use the same working directory and unchanged sources for plan and apply.
 Apply creates an immutable ECR repository and runs [publish.sh](../deploy/terraform/publish.sh)
 locally. It builds and pushes one image, then deploys both functions by
