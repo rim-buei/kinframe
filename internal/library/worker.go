@@ -1,4 +1,4 @@
-package main
+package library
 
 import (
 	"bytes"
@@ -27,7 +27,7 @@ func (a *app) sweep(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var rows []record
+	var rows []metadata
 	if err = av.UnmarshalListOfMaps(out.Items, &rows); err != nil {
 		return err
 	}
@@ -50,78 +50,106 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 		if !ok {
 			return invalid
 		}
-		r, err := a.get(ctx, pk, sk)
-		if errors.Is(err, missing) {
-			continue
+		var err error
+		switch {
+		case strings.HasPrefix(sk, "M-"):
+			err = runTask(ctx, a, pk, sk, upload, a.mediaStep)
+		case strings.HasPrefix(sk, "A-") && !upload:
+			err = runTask(ctx, a, pk, sk, false, a.albumStep)
+		case strings.HasPrefix(sk, "Z-") && !upload:
+			err = runTask(ctx, a, pk, sk, false, a.export)
+		default:
+			return invalid
 		}
 		if err != nil {
 			return err
 		}
-		if upload && r.State != "uploading" {
-			continue
-		}
-		firstUpload := upload && r.Attempts == 0
-		if r.Work != "pending" || (r.Due > now() && !firstUpload) {
-			continue
-		}
-		if r.State == "album-trash" {
-			r.State = "deleting"
-		}
-		if r.State == "trash" {
-			r.State = "purging"
-		}
-		r.Due = now() + 360
-		r.Attempts++
-		if err = a.save(ctx, r); err != nil {
-			return err
-		}
-		r.Rev++
-		original := r
-		if err = a.step(ctx, &r); err != nil {
-			log.Printf("work %s %s failed: %v", pk, sk, err)
-			r = original
-			if r.Attempts >= 5 {
-				if r.State == "deleting" {
-					r.finish("delete-failed")
-				} else if r.State == "purging" {
-					r.finish("purge-failed")
-				} else {
-					r.finish("failed")
-				}
-			} else {
-				r.schedule(120)
-			}
-		} else {
-			r.Attempts = 0
-		}
-		var originals, previews int64
-		if r.Accounted != original.Accounted {
-			originals, previews = r.Size, r.PreviewBytes
-			if !r.Accounted {
-				originals, previews = -originals, -previews
-			}
-		}
-		if err = a.commit(ctx, originals, previews, r); err != nil {
-			return err
-		}
-		if r.Work != "" && r.Due <= now() {
-			if err = a.send(ctx, r); err != nil {
-				return err
-			}
-		}
 	}
 	return nil
 }
-func (a *app) step(ctx context.Context, r *record) error {
+
+// Claim a revision before performing side effects. Roll back in-memory changes
+// on failure so the next attempt starts at the last committed checkpoint.
+func runTask[T item, P interface {
+	*T
+	job() *task
+}](ctx context.Context, a *app, pk, sk string, upload bool, step func(context.Context, P) error) error {
+	row, err := get[T](ctx, a, pk, sk)
+	r := P(&row).job()
+	if errors.Is(err, missing) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if upload && r.State != "uploading" {
+		return nil
+	}
+	firstUpload := upload && r.Attempts == 0
+	if r.Work != "pending" || (r.Due > now() && !firstUpload) {
+		return nil
+	}
+	if r.State == "album-trash" {
+		r.State = "deleting"
+	}
+	if r.State == "trash" {
+		r.State = "purging"
+	}
+	r.Due = now() + 360
+	r.Attempts++
+	if err = a.save(ctx, row); err != nil {
+		return err
+	}
+	r.Rev++
+	original := row
+	if err = step(ctx, &row); err != nil {
+		log.Printf("work %s %s failed: %v", pk, sk, err)
+		row = original
+		if r.Attempts >= 5 {
+			if r.State == "deleting" {
+				r.finish("delete-failed")
+			} else if r.State == "purging" {
+				r.finish("purge-failed")
+			} else {
+				r.finish("failed")
+			}
+		} else {
+			r.schedule(120)
+		}
+	} else {
+		r.Attempts = 0
+	}
+	before, after := usageOf(original), usageOf(row)
+	if err = a.commit(ctx, r.Space, after.Size-before.Size, after.PreviewBytes-before.PreviewBytes, row); err != nil {
+		return err
+	}
+	if r.Work != "" && r.Due <= now() {
+		return a.send(ctx, row)
+	}
+	return nil
+}
+
+func usageOf(row item) spaceUsage {
+	if m, ok := row.(mediaItem); ok && m.Accounted {
+		return spaceUsage{Size: m.Size, PreviewBytes: m.PreviewBytes}
+	}
+	return spaceUsage{}
+}
+
+func (a *app) albumStep(ctx context.Context, r *album) error {
 	switch r.State {
 	case "deleting":
 		return a.deleteAlbumPage(ctx, r)
-	case "export":
-		return a.export(ctx, r)
-	case "uploading":
-		return a.ingest(ctx, r)
 	case "archiving", "restoring":
 		return a.transition(ctx, r)
+	}
+	return invalid
+}
+
+func (a *app) mediaStep(ctx context.Context, r *mediaItem) error {
+	switch r.State {
+	case "uploading":
+		return a.ingest(ctx, r)
 	case "trash", "purging":
 		for _, key := range []string{storage.OriginalKey(r.Space, r.SK), storage.ThumbKey(r.Space, r.SK), storage.PreviewKey(r.Space, r.SK)} {
 			if err := a.objects.Delete(ctx, key); err != nil {
@@ -135,7 +163,7 @@ func (a *app) step(ctx context.Context, r *record) error {
 	}
 	return invalid
 }
-func (a *app) ingest(ctx context.Context, r *record) error {
+func (a *app) ingest(ctx context.Context, r *mediaItem) error {
 	src, err := a.objects.Get(ctx, "incoming/"+r.PK+"/"+r.SK)
 	if err != nil {
 		return err
@@ -182,8 +210,8 @@ func (a *app) ingest(ctx context.Context, r *record) error {
 
 // Advance a bounded page. Wait for outstanding uploads and Glacier retrievals
 // without keeping a Lambda invocation open.
-func (a *app) transition(ctx context.Context, r *record) error {
-	rows, next, err := a.list(ctx, r.SK, "M-", r.Cursor)
+func (a *app) transition(ctx context.Context, r *album) error {
+	rows, next, err := list[mediaItem](ctx, a, r.SK, "M-", r.Cursor)
 	if err != nil {
 		return err
 	}

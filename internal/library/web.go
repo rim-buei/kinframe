@@ -1,4 +1,4 @@
-package main
+package library
 
 import (
 	"context"
@@ -26,10 +26,14 @@ var script string
 var page = template.Must(template.New("library").Parse(markup))
 
 type screen struct {
-	Usage                     record
+	Usage                     spaceUsage
 	ExportState, ExportURL    string
-	User, Space, Album        record
-	Rows, Members, Targets    []record
+	User                      session
+	Space                     membership
+	Album                     album
+	Spaces, Members           []membership
+	Albums, Targets           []album
+	Media                     []mediaItem
 	Admin, Manage, Edit, Busy bool
 	Link, Invite, Next, Path  string
 }
@@ -57,7 +61,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 	c, err := r.Cookie("__Host-session")
 	var ui screen
 	if err == nil {
-		ui.User, err = a.get(ctx, "session", digest(c.Value))
+		ui.User, err = get[session](ctx, a, "session", digest(c.Value))
 	}
 	if err != nil {
 		if !errors.Is(err, missing) && !errors.Is(err, http.ErrNoCookie) {
@@ -87,7 +91,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 		return redirect("/")
 	}
 	if invite != "" {
-		inv, err := a.get(ctx, "invite", digest(invite))
+		inv, err := get[invitation](ctx, a, "invite", digest(invite))
 		if err != nil {
 			return err
 		}
@@ -97,8 +101,8 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 		ui.Invite = invite
 		if action == "accept" {
 			inv.State = "used"
-			member := record{PK: uid, SK: inv.Space, Space: inv.Space, Name: inv.Name, Role: inv.Role, User: uid}
-			mirror := record{PK: inv.Space, SK: uid, Name: ui.User.Name, User: uid, Role: inv.Role}
+			member := membership{metadata: metadata{PK: uid, SK: inv.Space}, Space: inv.Space, Name: inv.Name, Role: inv.Role, User: uid}
+			mirror := membership{metadata: metadata{PK: inv.Space, SK: uid}, Name: ui.User.Name, User: uid, Role: inv.Role}
 			if err = a.save(ctx, inv, member, mirror); err != nil {
 				return err
 			}
@@ -106,7 +110,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 		}
 		return page.Execute(w, ui)
 	}
-	owner, err := a.get(ctx, "instance", "owner")
+	owner, err := get[administrator](ctx, a, "instance", "owner")
 	if err != nil && !errors.Is(err, missing) {
 		return err
 	}
@@ -119,7 +123,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 	if sp == "" {
 		if action == "space" && ui.Admin && name != "" {
 			sp = "S-" + id()
-			if err = a.save(ctx, record{PK: uid, SK: sp, Space: sp, Name: name, User: uid, Role: "owner"}); err != nil {
+			if err = a.save(ctx, membership{metadata: metadata{PK: uid, SK: sp}, Space: sp, Name: name, User: uid, Role: "owner"}); err != nil {
 				return err
 			}
 			return redirect("/?space=" + sp)
@@ -127,13 +131,13 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 		if action != "" {
 			return denied
 		}
-		ui.Rows, ui.Next, err = a.list(ctx, uid, "S-", q.Get("after"))
+		ui.Spaces, ui.Next, err = list[membership](ctx, a, uid, "S-", q.Get("after"))
 		ui.Path = "/?"
 	} else {
 		if !strings.HasPrefix(sp, "S-") {
 			return invalid
 		}
-		ui.Space, err = a.get(ctx, uid, sp)
+		ui.Space, err = get[membership](ctx, a, uid, sp)
 		if err != nil {
 			return err
 		}
@@ -151,11 +155,11 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 				if !strings.HasPrefix(user, "U-") || user == uid {
 					return invalid
 				}
-				member, err := a.get(ctx, user, sp)
+				member, err := get[membership](ctx, a, user, sp)
 				if err != nil {
 					return err
 				}
-				mirror, err := a.get(ctx, sp, user)
+				mirror, err := get[membership](ctx, a, sp, user)
 				if err != nil {
 					return err
 				}
@@ -178,7 +182,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 					return denied
 				}
 				al = "A-" + id()
-				if err = a.save(ctx, ui.Space, record{PK: sp, SK: al, Album: al, Space: sp, Name: name, State: "hot"}); err != nil {
+				if err = a.save(ctx, ui.Space, album{task: task{metadata: metadata{PK: sp, SK: al}, Space: sp, State: "hot"}, Album: al, Name: name}); err != nil {
 					return err
 				}
 				return redirect(ui.Path + "&album=" + al)
@@ -188,7 +192,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 					return denied
 				}
 				token := id() + id()
-				if err = a.save(ctx, ui.Space, record{PK: "invite", SK: digest(token), Name: ui.Space.Name, Space: sp, Role: role, State: "open", Expires: now() + 604800}); err != nil {
+				if err = a.save(ctx, ui.Space, invitation{metadata: metadata{PK: "invite", SK: digest(token), Expires: now() + 604800}, Name: ui.Space.Name, Space: sp, Role: role, State: "open"}); err != nil {
 					return err
 				}
 				ui.Link = a.origin + "/?invite=" + token
@@ -199,7 +203,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 			if ui.Space.Role == "owner" {
 				cursor := ""
 				for {
-					rows, next, e := a.list(ctx, sp, "U-", cursor)
+					rows, next, e := list[membership](ctx, a, sp, "U-", cursor)
 					if e != nil {
 						return e
 					}
@@ -211,17 +215,17 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 				}
 			}
 			if ui.Manage {
-				ui.Usage, err = a.get(ctx, sp, "usage")
+				ui.Usage, err = get[spaceUsage](ctx, a, sp, "usage")
 				if err != nil && !errors.Is(err, missing) {
 					return err
 				}
 			}
-			ui.Rows, ui.Next, err = a.list(ctx, sp, "A-", q.Get("after"))
+			ui.Albums, ui.Next, err = list[album](ctx, a, sp, "A-", q.Get("after"))
 		} else {
 			if !strings.HasPrefix(al, "A-") {
 				return invalid
 			}
-			ui.Album, err = a.get(ctx, sp, al)
+			ui.Album, err = get[album](ctx, a, sp, al)
 			if err != nil {
 				return err
 			}
@@ -241,7 +245,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 				return a.file(w, r, ui, file)
 			}
 			if ui.Edit && ui.Album.State == "hot" {
-				choices, _, e := a.list(ctx, sp, "A-", "")
+				choices, _, e := list[album](ctx, a, sp, "A-", "")
 				if e != nil {
 					return e
 				}
@@ -251,9 +255,9 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 					}
 				}
 			}
-			ui.Rows, ui.Next, err = a.list(ctx, al, "M-", q.Get("after"))
+			ui.Media, ui.Next, err = list[mediaItem](ctx, a, al, "M-", q.Get("after"))
 			ui.Busy = ui.Album.Work != ""
-			for _, m := range ui.Rows {
+			for _, m := range ui.Media {
 				if m.State == "uploading" {
 					ui.Busy = true
 				}
@@ -270,7 +274,7 @@ func (a *app) file(w http.ResponseWriter, r *http.Request, ui screen, sk string)
 	if !strings.HasPrefix(sk, "M-") {
 		return invalid
 	}
-	m, err := a.get(r.Context(), ui.Album.SK, sk)
+	m, err := get[mediaItem](r.Context(), a, ui.Album.SK, sk)
 	if err != nil {
 		return err
 	}
@@ -354,7 +358,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		} else if !strings.HasPrefix(mime, "image/") {
 			return invalid
 		}
-		m := record{PK: al.SK, SK: fmt.Sprintf("M-%013d-%s", time.Now().UnixMilli(), id()), Space: al.Space, Album: al.SK, User: ui.User.User, Name: name, Kind: kind, MIME: mime, Size: n, State: "uploading"}
+		m := mediaItem{task: task{metadata: metadata{PK: al.SK, SK: fmt.Sprintf("M-%013d-%s", time.Now().UnixMilli(), id())}, Space: al.Space, State: "uploading"}, Album: al.SK, User: ui.User.User, Name: name, Kind: kind, MIME: mime, Size: n}
 		m.schedule(960)
 		signed, err := a.signer.PresignPostObject(ctx, &s3.PutObjectInput{Bucket: &a.bucket, Key: aws.String("incoming/" + m.PK + "/" + m.SK)}, func(o *s3.PresignPostOptions) {
 			o.Expires = 15 * time.Minute
@@ -373,7 +377,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		if !strings.HasPrefix(sk, "M-") {
 			return invalid
 		}
-		m, err := a.get(ctx, al.SK, sk)
+		m, err := get[mediaItem](ctx, a, al.SK, sk)
 		if err != nil {
 			return err
 		}
@@ -410,8 +414,8 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 	http.Redirect(w, r, ui.Path, 303)
 	return nil
 }
-func (a *app) notify(ctx context.Context, r record) {
+func (a *app) notify(ctx context.Context, r item) {
 	if err := a.send(ctx, r); err != nil {
-		log.Printf("scheduled retry for %s: %T", r.SK, err)
+		log.Printf("scheduled retry for %s: %T", r.meta().SK, err)
 	}
 }

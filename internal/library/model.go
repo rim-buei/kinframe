@@ -1,0 +1,62 @@
+// Package library implements the kinframe HTTP API and asynchronous workflows.
+package library
+
+// Embedded fields keep DynamoDB attribute names flat across all item types.
+type metadata struct {
+	PK, SK  string
+	Rev     int64
+	Expires int64 `dynamodbav:",omitempty"`
+	remove  bool
+}
+
+func (m metadata) meta() metadata { return m }
+
+type item interface{ meta() metadata }
+type administrator struct {
+	metadata
+	User string
+}
+type session struct {
+	metadata
+	User, Name string
+}
+type membership struct {
+	metadata
+	Space, User, Name, Role string
+}
+type invitation struct {
+	metadata
+	Space, Name, Role, State string
+}
+type spaceUsage struct {
+	metadata
+	Size, PreviewBytes int64
+}
+type task struct {
+	metadata
+	Space, State string
+	Work         string `dynamodbav:",omitempty"`
+	Due          int64  `dynamodbav:",omitempty"`
+	Attempts     int
+}
+
+func (t *task) job() *task { return t }
+
+type album struct {
+	task
+	Name, Album, Previous, Cursor string
+	Waiting                       bool
+}
+type mediaItem struct {
+	task
+	Album, User, Name, Kind, MIME, Captured, SHA256 string
+	Size, PreviewBytes                              int64
+	Accounted                                       bool
+}
+type exportJob struct {
+	task
+	User  string
+	Items []string `dynamodbav:",omitempty"`
+}
+
+func (r *album) finish(state string) { r.Waiting = false; r.Cursor = ""; r.task.finish(state) }

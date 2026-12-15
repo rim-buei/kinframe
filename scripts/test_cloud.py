@@ -25,7 +25,7 @@ try:
                                      Projection={"ProjectionType":"KEYS_ONLY"})])
     client("s3").create_bucket(Bucket="family")
     queue = client("sqs").create_queue(QueueName="work")["QueueUrl"]
-    subprocess.run(["go", "test", "-count=1", "./cmd/cloud", "-run", "TestCloudWorkflow", "-v"],
+    subprocess.run(["go", "test", "-count=1", "./internal/library", "-run", "TestCloudWorkflow", "-v"],
                    env=dict(os.environ, MOTO_URL=endpoint, MOTO_QUEUE=queue), check=True)
 finally:
     server.stop()

@@ -1,4 +1,4 @@
-package main
+package library
 
 import (
 	"archive/zip"
@@ -25,13 +25,13 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 	if !ui.Edit && action != "zip" {
 		return denied
 	}
-	writes := []record{ui.Space, al}
+	writes := []item{ui.Space, al}
 	target := r.PostFormValue("target")
 	if action == "move" {
 		if len(target) < 3 || target[:2] != "A-" || target == al.SK {
 			return invalid
 		}
-		dest, err := a.get(ctx, al.Space, target)
+		dest, err := get[album](ctx, a, al.Space, target)
 		if err != nil {
 			return err
 		}
@@ -47,7 +47,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 			return invalid
 		}
 		seen[sk] = true
-		m, err := a.get(ctx, al.SK, sk)
+		m, err := get[mediaItem](ctx, a, al.SK, sk)
 		if err != nil {
 			return err
 		}
@@ -78,7 +78,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		if size > exportLimit {
 			return invalid
 		}
-		job := record{PK: al.SK, SK: "Z-" + id(), Space: al.Space, User: ui.User.User, State: "export", Items: items, Expires: now() + 3600}
+		job := exportJob{task: task{metadata: metadata{PK: al.SK, SK: "Z-" + id(), Expires: now() + 3600}, Space: al.Space, State: "export"}, User: ui.User.User, Items: items}
 		job.schedule(0)
 		if err := a.save(ctx, job); err != nil {
 			return err
@@ -94,21 +94,21 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 
 // Keep large responses out of API Gateway. Check current membership and media
 // state at both creation and download, even while the temporary ZIP exists.
-func (a *app) checkExport(ctx context.Context, job record) ([]record, error) {
-	if _, err := a.get(ctx, job.User, job.Space); err != nil {
+func (a *app) checkExport(ctx context.Context, job exportJob) ([]mediaItem, error) {
+	if _, err := get[membership](ctx, a, job.User, job.Space); err != nil {
 		return nil, err
 	}
-	al, err := a.get(ctx, job.Space, job.PK)
+	al, err := get[album](ctx, a, job.Space, job.PK)
 	if err != nil {
 		return nil, err
 	}
 	if al.State != "hot" {
 		return nil, denied
 	}
-	var rows []record
+	var rows []mediaItem
 	var size int64
 	for _, sk := range job.Items {
-		m, err := a.get(ctx, al.SK, sk)
+		m, err := get[mediaItem](ctx, a, al.SK, sk)
 		if err != nil {
 			return nil, err
 		}
@@ -121,7 +121,7 @@ func (a *app) checkExport(ctx context.Context, job record) ([]record, error) {
 	return rows, nil
 }
 
-func (a *app) export(ctx context.Context, job *record) error {
+func (a *app) export(ctx context.Context, job *exportJob) error {
 	rows, err := a.checkExport(ctx, *job)
 	if err != nil {
 		return err
@@ -169,7 +169,7 @@ func (a *app) exportLink(ctx context.Context, ui *screen, sk string) error {
 	if len(sk) < 3 || sk[:2] != "Z-" {
 		return invalid
 	}
-	job, err := a.get(ctx, ui.Album.SK, sk)
+	job, err := get[exportJob](ctx, a, ui.Album.SK, sk)
 	if err != nil {
 		return err
 	}

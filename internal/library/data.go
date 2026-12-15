@@ -1,5 +1,4 @@
-// Package main runs the AWS HTTP and queue Lambda handlers.
-package main
+package library
 
 import (
 	"context"
@@ -15,26 +14,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type record struct {
-	Previous                     string
-	PreviewBytes                 int64
-	Accounted                    bool
-	Items                        []string `dynamodbav:",omitempty"`
-	PK, SK                       string
-	Rev                          int64
-	Name, Role, State            string
-	Space, Album, User           string
-	Kind, MIME, Captured, SHA256 string
-	Waiting                      bool
-	remove                       bool
-	Size                         int64
-	Expires                      int64  `dynamodbav:",omitempty"`
-	Work                         string `dynamodbav:",omitempty"`
-	Due                          int64  `dynamodbav:",omitempty"`
-	Attempts                     int
-	Cursor                       string
-}
-
 type attrs = map[string]d.AttributeValue
 
 func str(s string) d.AttributeValue   { return &d.AttributeValueMemberS{Value: s} }
@@ -47,52 +26,54 @@ var missing = errors.New("not found")
 var denied = errors.New("permission denied")
 var invalid = errors.New("invalid request")
 
-func (a *app) get(ctx context.Context, pk, sk string) (record, error) {
+func get[T item](ctx context.Context, a *app, pk, sk string) (T, error) {
+	var zero T
 	out, err := a.db.GetItem(ctx, &dynamodb.GetItemInput{TableName: &a.table, Key: key(pk, sk), ConsistentRead: aws.Bool(true)})
 	if err != nil {
-		return record{}, err
+		return zero, err
 	}
 	if len(out.Item) == 0 {
-		return record{}, missing
+		return zero, missing
 	}
-	var r record
+	var r T
 	if err = av.UnmarshalMap(out.Item, &r); err != nil {
 		return r, err
 	}
-	if r.Expires != 0 && r.Expires <= now() {
-		return record{}, missing
+	if r.meta().Expires != 0 && r.meta().Expires <= now() {
+		return zero, missing
 	}
 	return r, nil
 }
 
 // Each write checks the revision read by the caller. Related writes commit together.
-func (a *app) save(ctx context.Context, rows ...record) error {
-	return a.commit(ctx, 0, 0, rows...)
+func (a *app) save(ctx context.Context, rows ...item) error {
+	return a.commit(ctx, "", 0, 0, rows...)
 }
 
 // Maintain a per-space total in the same transaction as the final media state.
 // Moving files within a space never changes the total.
-func (a *app) commit(ctx context.Context, originals, previews int64, rows ...record) error {
+func (a *app) commit(ctx context.Context, space string, originals, previews int64, rows ...item) error {
 	var writes []d.TransactWriteItem
 	if originals != 0 || previews != 0 {
 		writes = append(writes, d.TransactWriteItem{Update: &d.Update{
-			TableName: &a.table, Key: key(rows[0].Space, "usage"),
+			TableName: &a.table, Key: key(space, "usage"),
 			UpdateExpression:          aws.String("ADD #size :o, #previews :p"),
 			ExpressionAttributeNames:  map[string]string{"#size": "Size", "#previews": "PreviewBytes"},
 			ExpressionAttributeValues: attrs{":o": number(originals), ":p": number(previews)},
 		}})
 	}
-	for _, r := range rows {
+	for _, row := range rows {
+		r := row.meta()
 		if r.remove {
 			writes = append(writes, d.TransactWriteItem{Delete: &d.Delete{TableName: &a.table, Key: key(r.PK, r.SK), ConditionExpression: aws.String("Rev = :old"), ExpressionAttributeValues: attrs{":old": number(r.Rev)}}})
 			continue
 		}
 		old := r.Rev
-		r.Rev++
-		item, err := av.MarshalMap(r)
+		item, err := av.MarshalMap(row)
 		if err != nil {
 			return err
 		}
+		item["Rev"] = number(old + 1)
 		put := &d.Put{TableName: &a.table, Item: item, ConditionExpression: aws.String("attribute_not_exists(PK)")}
 		if old != 0 {
 			put.ConditionExpression = aws.String("Rev = :old")
@@ -104,7 +85,7 @@ func (a *app) commit(ctx context.Context, originals, previews int64, rows ...rec
 	return err
 }
 
-func (a *app) list(ctx context.Context, pk, prefix, after string) ([]record, string, error) {
+func list[T item](ctx context.Context, a *app, pk, prefix, after string) ([]T, string, error) {
 	in := &dynamodb.QueryInput{TableName: &a.table, ConsistentRead: aws.Bool(true), KeyConditionExpression: aws.String("PK = :p AND begins_with(SK,:s)"), ExpressionAttributeValues: attrs{":p": str(pk), ":s": str(prefix)}, Limit: aws.Int32(48), ScanIndexForward: aws.Bool(false)}
 	if after != "" {
 		in.ExclusiveStartKey = key(pk, after)
@@ -113,7 +94,7 @@ func (a *app) list(ctx context.Context, pk, prefix, after string) ([]record, str
 	if err != nil {
 		return nil, "", err
 	}
-	var rows []record
+	var rows []T
 	if err = av.UnmarshalListOfMaps(out.Items, &rows); err != nil {
 		return nil, "", err
 	}
@@ -123,19 +104,20 @@ func (a *app) list(ctx context.Context, pk, prefix, after string) ([]record, str
 	}
 	return rows, next, nil
 }
-func (r *record) schedule(delay int64) {
+func (r *task) schedule(delay int64) {
 	r.Work = "pending"
 	r.Due = now() + delay
 }
-func (r *record) finish(state string) {
-	r.Waiting = false
+func (r *task) finish(state string) {
+
 	r.State = state
 	r.Work = ""
 	r.Due = 0
-	r.Cursor = ""
+
 	r.Attempts = 0
 }
-func (a *app) send(ctx context.Context, r record) error {
+func (a *app) send(ctx context.Context, row item) error {
+	r := row.meta()
 	_, err := a.queue.SendMessage(ctx, &sqs.SendMessageInput{QueueUrl: &a.queueURL, MessageBody: aws.String(r.PK + "/" + r.SK)})
 	return err
 }

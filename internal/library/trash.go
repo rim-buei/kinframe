@@ -1,11 +1,11 @@
-package main
+package library
 
 import (
 	"context"
 	"net/http"
 )
 
-func (r record) hidden() bool {
+func (r album) hidden() bool {
 	switch r.State {
 	case "album-trash", "deleting", "delete-failed", "deleted":
 		return true
@@ -58,8 +58,8 @@ func (a *app) albumTrash(w http.ResponseWriter, r *http.Request, ui screen, acti
 
 // Keep the album locked until all child records have confirmed object removal.
 // A worker restart may replay any page without resetting a running lease.
-func (a *app) deleteAlbumPage(ctx context.Context, album *record) error {
-	rows, next, err := a.list(ctx, album.SK, "M-", album.Cursor)
+func (a *app) deleteAlbumPage(ctx context.Context, album *album) error {
+	rows, next, err := list[mediaItem](ctx, a, album.SK, "M-", album.Cursor)
 	if err != nil {
 		return err
 	}

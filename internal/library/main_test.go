@@ -1,4 +1,4 @@
-package main
+package library
 
 import (
 	"archive/zip"
@@ -43,7 +43,7 @@ func TestCloudWorkflow(t *testing.T) {
 	obj := storage.NewS3Store(client, "family")
 	a := app{db: dynamodb.NewFromConfig(cfg), objects: obj, signer: s3.NewPresignClient(client), queue: sqs.NewFromConfig(cfg), queueURL: os.Getenv("MOTO_QUEUE"), table: "library", bucket: "family", origin: "https://family.example"}
 	owner := ownerLogin(t, &a)
-	check(a.save(ctx, record{PK: "session", SK: digest("guest"), User: "U-guest"}))
+	check(a.save(ctx, session{metadata: metadata{PK: "session", SK: digest("guest")}, User: "U-guest"}))
 	request := func(path, body, who string, status int) *httptest.ResponseRecorder {
 		t.Helper()
 		method := "GET"
@@ -65,8 +65,8 @@ func TestCloudWorkflow(t *testing.T) {
 		return w
 	}
 	space := request("/", "action=space&name=Family", "owner", 303).Header().Get("Location")
-	album := request(space, "action=album&name=Summer", "owner", 303).Header().Get("Location")
-	request(album, "", "guest", 404)
+	albumURL := request(space, "action=album&name=Summer", "owner", 303).Header().Get("Location")
+	request(albumURL, "", "guest", 404)
 	invitation := request(space, "action=invite&role=viewer", "owner", 200)
 	token := regexp.MustCompile("invite=([0-9a-f-]{72})").FindStringSubmatch(invitation.Body.String())
 	if len(token) != 2 {
@@ -74,12 +74,12 @@ func TestCloudWorkflow(t *testing.T) {
 	}
 	request("/?invite="+token[1], "action=accept", "guest", 303)
 	request("/?invite="+token[1], "action=accept", "guest", 404)
-	request(album, "", "guest", 200)
-	request(album, "action=archive", "guest", 403)
+	request(albumURL, "", "guest", 200)
+	request(albumURL, "action=archive", "guest", 403)
 	request(space, "action=membership&user=U-guest&role=remove", "owner", 303)
-	request(album, "", "guest", 404)
+	request(albumURL, "", "guest", 404)
 	data := testutil.JPEG(t)
-	out := request(album, fmt.Sprintf("action=upload&name=trip.jpg&mime=image/jpeg&size=%d", len(data)), "owner", 200)
+	out := request(albumURL, fmt.Sprintf("action=upload&name=trip.jpg&mime=image/jpeg&size=%d", len(data)), "owner", 200)
 	var signed struct {
 		URL, ID string
 		Fields  map[string]string
@@ -106,7 +106,7 @@ func TestCloudWorkflow(t *testing.T) {
 	}
 
 	check(a.sweep(ctx))
-	u, err := url.Parse(album)
+	u, err := url.Parse(albumURL)
 	check(err)
 	run := func(pk, sk string) {
 		event := events.SQSEvent{Records: []events.SQSMessage{{Body: pk + "/" + sk}}}
@@ -117,9 +117,9 @@ func TestCloudWorkflow(t *testing.T) {
 	upload := events.SQSEvent{Records: []events.SQSMessage{{Body: fmt.Sprintf("%q", signed.Fields["key"])}}}
 	check(a.handleWork(ctx, upload))
 	check(a.handleWork(ctx, upload))
-	m, err := a.get(ctx, al, signed.ID)
+	m, err := get[mediaItem](ctx, &a, al, signed.ID)
 	check(err)
-	usage, err := a.get(ctx, u.Query().Get("space"), "usage")
+	usage, err := get[spaceUsage](ctx, &a, u.Query().Get("space"), "usage")
 	check(err)
 	if usage.Size != int64(len(data)) || usage.PreviewBytes == 0 {
 		t.Fatal("usage after duplicate import", usage)
@@ -127,11 +127,11 @@ func TestCloudWorkflow(t *testing.T) {
 	if m.State != "ready" || len(m.SHA256) != 64 {
 		t.Fatal(m)
 	}
-	if !strings.Contains(request(album, "", "owner", 200).Body.String(), signed.ID) {
+	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), signed.ID) {
 		t.Fatal("missing thumbnail")
 	}
-	request(album+"&file="+signed.ID+"&view=original", "", "owner", 302)
-	export := request(album, "action=zip&item="+signed.ID, "owner", 303).Header().Get("Location")
+	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 302)
+	export := request(albumURL, "action=zip&item="+signed.ID, "owner", 303).Header().Get("Location")
 	parsed, err := url.Parse(export)
 	check(err)
 	job := parsed.Query().Get("export")
@@ -149,27 +149,27 @@ func TestCloudWorkflow(t *testing.T) {
 	if len(z.File) != 1 || z.File[0].Name != "001-trip.jpg" {
 		t.Fatal("unexpected ZIP contents")
 	}
-	request(album, "action=archive", "owner", 303)
+	request(albumURL, "action=archive", "owner", 303)
 	request(export, "", "owner", 403)
 	run(u.Query().Get("space"), al)
-	request(album+"&file="+signed.ID+"&view=original", "", "owner", 403)
-	request(album+"&file="+signed.ID+"&view=preview", "", "owner", 302)
-	albumRow, err := a.get(ctx, u.Query().Get("space"), al)
+	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 403)
+	request(albumURL+"&file="+signed.ID+"&view=preview", "", "owner", 302)
+	albumRow, err := get[album](ctx, &a, u.Query().Get("space"), al)
 	check(err)
 	if albumRow.State != "glacier" {
 		t.Fatal(albumRow)
 	}
 
-	request(album, "action=restore", "owner", 303)
+	request(albumURL, "action=restore", "owner", 303)
 	run(u.Query().Get("space"), al)
-	albumRow, err = a.get(ctx, u.Query().Get("space"), al)
+	albumRow, err = get[album](ctx, &a, u.Query().Get("space"), al)
 	check(err)
 	if albumRow.State == "restoring" {
 		albumRow.Due = now() - 1
 		check(a.save(ctx, albumRow))
 		run(albumRow.PK, al)
 	}
-	albumRow, err = a.get(ctx, u.Query().Get("space"), al)
+	albumRow, err = get[album](ctx, &a, u.Query().Get("space"), al)
 	check(err)
 	if albumRow.State != "hot" {
 		t.Fatal(albumRow)
@@ -178,20 +178,20 @@ func TestCloudWorkflow(t *testing.T) {
 	targetURL, err := url.Parse(target)
 	check(err)
 	to := targetURL.Query().Get("album")
-	request(album, "action=move&item="+signed.ID+"&target="+to, "owner", 303)
-	request(album+"&file="+signed.ID+"&view=original", "", "owner", 404)
+	request(albumURL, "action=move&item="+signed.ID+"&target="+to, "owner", 303)
+	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 404)
 	request(target+"&file="+signed.ID+"&view=original", "", "owner", 302)
 	for _, action := range []string{"trash", "undo", "trash", "purge"} {
 		request(target, "action="+action+"&item="+signed.ID, "owner", 303)
 	}
 	run(to, signed.ID)
-	m, err = a.get(ctx, to, signed.ID)
+	m, err = get[mediaItem](ctx, &a, to, signed.ID)
 	check(err)
 	if m.State != "deleted" {
 		t.Fatal(m.State)
 	}
 
-	usage, err = a.get(ctx, u.Query().Get("space"), "usage")
+	usage, err = get[spaceUsage](ctx, &a, u.Query().Get("space"), "usage")
 	check(err)
 	if usage.Size != 0 || usage.PreviewBytes != 0 {
 		t.Fatal("usage after purge", usage)
@@ -204,7 +204,7 @@ func TestCloudWorkflow(t *testing.T) {
 	request(target, "action=album-purge&confirm=wrong", "owner", 403)
 	request(target, "action=album-purge&confirm=Winter", "owner", 303)
 	run(u.Query().Get("space"), to)
-	gone, err := a.get(ctx, u.Query().Get("space"), to)
+	gone, err := get[album](ctx, &a, u.Query().Get("space"), to)
 	check(err)
 	if gone.State != "deleted" {
 		t.Fatal(gone)

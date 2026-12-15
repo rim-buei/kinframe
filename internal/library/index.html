@@ -23,7 +23,7 @@ small{display:block;color:#586461}p{overflow-wrap:anywhere}
 {{else if not .Space.SK}}
 <h1>Your spaces</h1>
 {{if .Admin}}<form method="post"><input required name="name" placeholder="Space name"><button name="action" value="space">Create space</button></form>{{end}}
-<section>{{range .Rows}}<article><a href="/?space={{.SK}}">{{.Name}}</a><small>{{.Role}}</small></article>{{end}}</section>
+<section>{{range .Spaces}}<article><a href="/?space={{.SK}}">{{.Name}}</a><small>{{.Role}}</small></article>{{end}}</section>
 {{else if not .Album.SK}}
 <h1>{{.Space.Name}}</h1>
 {{if .Manage}}<small>Stored originals · {{.Usage.Size}} bytes · Previews and thumbnails · {{.Usage.PreviewBytes}} bytes (including trash)</small>{{end}}
@@ -34,7 +34,7 @@ small{display:block;color:#586461}p{overflow-wrap:anywhere}
 {{if .Edit}}<form method="post"><input required name="name" placeholder="Album title"><button name="action" value="album">Create album</button></form>{{end}}
 {{if .Manage}}<form method="post"><select name="role"><option>viewer</option><option>editor</option>{{if eq .Space.Role "owner"}}<option>admin</option>{{end}}</select><button name="action" value="invite">Create single-use invite</button></form>
 {{if .Link}}<p>Copy this link within seven days<br>{{.Link}}</p>{{end}}{{end}}
-<section>{{range .Rows}}
+<section>{{range .Albums}}
 {{if or (eq .State "album-trash") (eq .State "delete-failed")}}
 {{if $.Edit}}<article>{{.Name}} · {{.State}}
 {{if eq .State "album-trash"}}<form method="post" action="/?space={{.Space}}&amp;album={{.SK}}"><button name="action" value="album-undo">Recover album</button></form>{{end}}
@@ -61,7 +61,7 @@ small{display:block;color:#586461}p{overflow-wrap:anywhere}
 </form>{{end}}
 {{if .Busy}}<p>Processing · <a href="{{.Path}}">Refresh status</a></p>{{end}}
 <section>
-{{range .Rows}}{{if eq .State "ready"}}
+{{range .Media}}{{if eq .State "ready"}}
 <article>
 {{if and (eq .Kind "video") (eq $.Album.State "hot")}}<video controls preload="none" poster="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb" src="{{$.Path}}&amp;file={{.SK}}&amp;view=original"></video>
 {{else}}<a href="{{$.Path}}&amp;file={{.SK}}&amp;view=preview"><img loading="lazy" alt="{{.Name}}" src="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb"></a>{{end}}
