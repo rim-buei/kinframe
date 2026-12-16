@@ -69,9 +69,28 @@ steps. The `admin_email` setting is the Google account that will administer
 kinframe, independent of the AWS administrator.
 
 When using browser sign-in, run `aws logout --profile kinframe-console`
-after deployment. For later sessions, repeat `aws login --profile kinframe-console`,
-export `AWS_PROFILE=kinframe-admin` and `AWS_REGION=ap-northeast-1`, and check
-the account again. The two `aws configure set` commands are only needed once.
+after deployment.
+
+## Resume after a break
+
+If you used browser sign-in and see `NoRegion` or an expired session,
+set the region before signing in again. The console profile needs it
+when refreshing credentials. Run these commands in the same terminal:
+
+```bash
+export AWS_REGION=ap-northeast-1
+aws login --profile kinframe-console
+export AWS_PROFILE=kinframe-admin
+aws sts get-caller-identity
+```
+
+Verify the account again. If you already initialized the application
+backend, keep its state bucket and key. From the repository root, review
+the current changes without overwriting a saved plan:
+
+```bash
+terraform -chdir=deploy/terraform plan
+```
 
 Use a trusted checkout because Terraform can execute local scripts with
 your AWS privileges. For a separate deployment identity later, see the
