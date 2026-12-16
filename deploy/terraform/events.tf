@@ -29,6 +29,8 @@ resource "aws_sqs_queue_policy" "uploads" {
   })
 }
 resource "aws_cloudwatch_event_target" "uploads" {
+  target_id = "${var.name}-uploads-queue"
+  lifecycle { create_before_destroy = true }
   rule       = aws_cloudwatch_event_rule.uploads.name
   arn        = aws_sqs_queue.tasks.arn
   input_path = "$.detail.object.key"
@@ -45,12 +47,15 @@ resource "aws_cloudwatch_event_rule" "recover" {
   schedule_expression = "rate(5 minutes)"
 }
 resource "aws_lambda_permission" "recover" {
+  statement_id  = "${var.name}-eventbridge-invoke-worker"
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.service["worker"].function_name
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.recover.arn
 }
 resource "aws_cloudwatch_event_target" "recover" {
+  target_id = "${var.name}-recovery-worker"
+  lifecycle { create_before_destroy = true }
   rule       = aws_cloudwatch_event_rule.recover.name
   arn        = aws_lambda_function.service["worker"].arn
   depends_on = [aws_lambda_permission.recover]

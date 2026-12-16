@@ -86,3 +86,19 @@ run "topic_policy" {
     error_message = "SNS requires explicit topic actions."
   }
 }
+
+run "stable_identifiers" {
+  command = plan
+  variables { name = "family" }
+  assert {
+    condition = (
+      aws_iam_role_policy.backup.name == "family-metadata-backup" &&
+      aws_cloudwatch_event_target.uploads.target_id == "family-uploads-queue" &&
+      aws_cloudwatch_event_target.recover.target_id == "family-recovery-worker" &&
+      aws_cloudwatch_event_target.backup_failure.target_id == "family-backup-failure-topic" &&
+      aws_lambda_permission.web.statement_id == "family-apigateway-invoke-web" &&
+      aws_lambda_permission.recover.statement_id == "family-eventbridge-invoke-worker"
+    )
+    error_message = "Use the deployment name for every policy name, target ID and Lambda permission statement ID."
+  }
+}

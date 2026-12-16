@@ -23,6 +23,7 @@ resource "aws_apigatewayv2_route" "web" {
   target    = "integrations/${aws_apigatewayv2_integration.web.id}"
 }
 resource "aws_lambda_permission" "web" {
+  statement_id  = "${var.name}-apigateway-invoke-web"
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.service["web"].function_name
   principal     = "apigateway.amazonaws.com"

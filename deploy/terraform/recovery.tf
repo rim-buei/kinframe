@@ -19,6 +19,8 @@ resource "aws_iam_role" "backup" {
   })
 }
 resource "aws_iam_role_policy" "backup" {
+  name = "${var.name}-metadata-backup"
+  lifecycle { create_before_destroy = true }
   role = aws_iam_role.backup.id
   policy = jsonencode({
     Version = "2012-10-17"

@@ -107,6 +107,8 @@ resource "aws_sns_topic_policy" "operations" {
   })
 }
 resource "aws_cloudwatch_event_target" "backup_failure" {
+  target_id = "${var.name}-backup-failure-topic"
+  lifecycle { create_before_destroy = true }
   rule       = aws_cloudwatch_event_rule.backup_failure.name
   arn        = aws_sns_topic.operations.arn
   depends_on = [aws_sns_topic_policy.operations]
