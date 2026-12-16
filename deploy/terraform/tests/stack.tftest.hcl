@@ -56,6 +56,13 @@ run "reject_bad_budget" {
 
 run "topic_policy" {
   command = plan
+  assert {
+    condition = length(distinct(compact([
+      for statement in jsondecode(aws_sns_topic_policy.operations.policy).Statement :
+      try(trimspace(statement.Sid), "")
+    ]))) == length(jsondecode(aws_sns_topic_policy.operations.policy).Statement)
+    error_message = "Each SNS topic policy statement must have a unique nonempty Sid."
+  }
   override_resource {
     target          = aws_sns_topic.operations
     override_during = plan
