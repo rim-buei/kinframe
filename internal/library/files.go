@@ -3,7 +3,9 @@ package library
 import (
 	"encoding/json"
 	"fmt"
+	"mime"
 	"net/http"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -30,11 +32,24 @@ func (a *app) file(w http.ResponseWriter, r *http.Request, ui screen, sk string)
 		key = storage.ThumbKey(m.Space, m.SK)
 	case "preview":
 		key = storage.PreviewKey(m.Space, m.SK)
-	case "original":
+	case "original", "download":
 		if ui.Album.State != stateHot {
 			return denied
 		}
 		key = storage.OriginalKey(m.Space, m.SK)
+		if r.URL.Query().Get("view") == "download" {
+			// Sign the attachment header so large videos stream directly from S3.
+			name := path.Base(strings.ReplaceAll(m.Name, "\\", "/"))
+			disposition := mime.FormatMediaType("attachment", map[string]string{"filename": name})
+			out, err := a.signer.PresignGetObject(r.Context(), &s3.GetObjectInput{
+				Bucket: &a.bucket, Key: &key, ResponseContentDisposition: &disposition,
+			}, s3.WithPresignExpires(10*time.Minute))
+			if err != nil {
+				return err
+			}
+			http.Redirect(w, r, out.URL, http.StatusFound)
+			return nil
+		}
 	default:
 		return invalid
 	}

@@ -85,7 +85,9 @@ document.addEventListener("submit", event => {
       image.src = link.href;
     }
     if (download) {
-      download.href = movie ? link.href : link.dataset.original;
+      const url = new URL(movie ? link.href : link.dataset.original, location.href);
+      url.searchParams.set("view", "download");
+      download.href = url.href;
     }
     for (const button of steps) {
       const target = index + Number(button.dataset.step);

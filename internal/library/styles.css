@@ -303,3 +303,6 @@ html:has(#save-files[open]) { overflow: hidden; }
 @media (max-width: 600px) {
   #selection-actions [data-save] { width: 100%; }
 }
+
+.viewer-bar [data-download] { background: var(--ink); color: white; }
+.viewer-bar [data-download]:hover { background: #36373b; }

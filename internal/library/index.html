@@ -259,7 +259,7 @@
         <summary aria-label="Options for {{.Name}}">•••</summary>
         <div class="menu">
           <strong>{{.Name}}</strong>{{if .Captured}}<time>{{.Captured}}</time>{{end}}
-          {{if $hot}}<a href="{{$.Path}}&amp;file={{.SK}}&amp;view=original">Original</a>{{end}}
+          {{if $hot}}<a href="{{$.Path}}&amp;file={{.SK}}&amp;view=original">Original</a><a href="{{$.Path}}&amp;file={{.SK}}&amp;view=download">Download</a>{{end}}
         </div>
       </details>
     </figcaption>
@@ -269,7 +269,7 @@
   <dialog class="viewer" aria-label="Media viewer">
     <div class="viewer-bar">
       <span aria-live="polite"></span>
-      {{if $hot}}<a data-download>Original</a>{{end}}
+      {{if $hot}}<a data-download class="btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Download</a>{{end}}
       <button type="button" data-close autofocus aria-label="Close">×</button>
     </div>
     <div class="photo-stage">

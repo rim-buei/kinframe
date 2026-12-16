@@ -169,6 +169,13 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("missing thumbnail")
 	}
 	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 302)
+	download := albumURL + "&file=" + signed.ID + "&view=download"
+	request(download, "", "guest", 404)
+	dest, err := request(download, "", "owner", 302).Result().Location()
+	check(err)
+	if dest.Query().Get("response-content-disposition") != "attachment; filename=trip.jpg" || dest.Query().Get("X-Amz-Signature") == "" {
+		t.Fatal("expected signed original attachment")
+	}
 	request(albumURL+"&view=cover", "", "owner", 302)
 	export := request(albumURL, "action=zip&item="+signed.ID, "owner", 303).Header().Get("Location")
 	parsed, err := url.Parse(export)
@@ -192,6 +199,7 @@ func TestCloudWorkflow(t *testing.T) {
 	request(export, "", "owner", 403)
 	run(u.Query().Get("space"), al)
 	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 403)
+	request(download, "", "owner", 403)
 	request(albumURL+"&file="+signed.ID+"&view=preview", "", "owner", 302)
 	request(albumURL+"&view=cover", "", "owner", 302)
 	albumRow, err := get[album](ctx, &a, u.Query().Get("space"), al)
@@ -224,6 +232,7 @@ func TestCloudWorkflow(t *testing.T) {
 	for _, action := range []string{"trash", "undo", "trash", "purge"} {
 		request(target, "action="+action+"&item="+signed.ID, "owner", 303)
 		if action == "trash" {
+			request(target+"&file="+signed.ID+"&view=download", "", "owner", 403)
 			request(target+"&view=cover", "", "owner", 200)
 			if strings.Contains(request(target, "", "owner", 200).Body.String(), "trip.jpg") {
 				t.Fatal("deleted photo in gallery")
