@@ -12,7 +12,7 @@ import (
 //go:embed index.html
 var markup string
 
-//go:embed upload.js gallery.js save.js styles.css
+//go:embed upload.js gallery.js save.js styles.css icon-*.png site.webmanifest
 var assets embed.FS
 
 var page = template.Must(template.New("library").Funcs(template.FuncMap{"hidden": album.hidden, "formatSize": formatSize}).Parse(markup))
@@ -43,13 +43,19 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 	case "GET /healthz":
 		w.WriteHeader(204)
 		return nil
-	case "GET /upload.js", "GET /gallery.js", "GET /save.js", "GET /styles.css":
+	case "GET /upload.js", "GET /gallery.js", "GET /save.js", "GET /styles.css",
+		"GET /icon-180.png", "GET /icon-192.png", "GET /icon-512.png", "GET /site.webmanifest":
 		data, err := assets.ReadFile(r.URL.Path[1:])
 		if err != nil {
 			return err
 		}
 		contentType := "text/javascript"
-		if r.URL.Path == "/styles.css" {
+		switch r.URL.Path {
+		case "/site.webmanifest":
+			contentType = "application/manifest+json"
+		case "/icon-180.png", "/icon-192.png", "/icon-512.png":
+			contentType = "image/png"
+		case "/styles.css":
 			contentType = "text/css"
 		}
 		w.Header().Set("Content-Type", contentType)

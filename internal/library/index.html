@@ -42,6 +42,9 @@
   <meta property="og:image" content="{{.PreviewURL}}&amp;view=shared-cover">
   {{end}}
   <link rel="icon" type="image/svg+xml" href="{{$.Prefix}}/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{$.Prefix}}/icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="kinframe">
+  <link rel="manifest" href="{{$.Prefix}}/site.webmanifest">
   <link rel="stylesheet" href="{{$.Prefix}}/styles.css">
   {{if .User.User}}<script defer src="{{$.Prefix}}/gallery.js"></script>{{end}}
 </head>
