@@ -175,9 +175,12 @@
   {{if and .Edit $hot}}
   <details class="upload" name="album-tools">
     <summary class="primary">Upload</summary>
-    <form id="upload" class="upload-panel stack">
+    <form id="upload" class="upload-panel stack" data-album="{{.Path}}">
       <input type="file" aria-label="Photos and videos" multiple required accept="image/*,video/*">
-      <button>Upload</button><output></output>
+      <button>Upload</button>
+      <progress hidden aria-label="Batch progress"></progress>
+      <output aria-live="polite"></output>
+      <a class="outline" href="{{.Path}}" hidden>View album</a>
     </form>
     <script defer src="{{$.Prefix}}/upload.js"></script>
   </details>

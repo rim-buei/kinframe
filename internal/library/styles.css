@@ -283,3 +283,7 @@ html:has(.viewer[open]) { overflow: hidden; }
   content: "No albums here yet.";
 }
 .media-grid:not(:has(.media-item))::before { content: "No photos or videos on this page."; }
+
+#upload progress, #upload output { width: 100%; }
+#upload output:empty { display: none; }
+#upload output { font-size: 14px; white-space: pre-line; }

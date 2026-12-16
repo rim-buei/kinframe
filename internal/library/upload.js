@@ -1,24 +1,100 @@
-const form = document.querySelector("#upload");
-if (form) form.onsubmit = async event => {
-  event.preventDefault();
-  const files = [...form.querySelector("input").files];
+(() => {
+  const form = document.querySelector("#upload");
+  if (!form) return;
+  const input = form.querySelector("input");
+  const button = form.querySelector("button");
   const status = form.querySelector("output");
-  form.querySelector("button").disabled = true;
-  try {
-    for (const [i, file] of files.entries()) {
-      status.textContent = "Uploading " + (i + 1) + " of " + files.length;
-      const request = body => fetch(location.href, {method:"POST", body:new URLSearchParams(body)});
-      const response = await request({action:"upload", name:file.name, size:file.size, mime:file.type});
-      if (!response.ok) throw Error("Cannot start upload");
-      const {url, fields} = await response.json();
-      const data = new FormData();
-      for (const [key,value] of Object.entries(fields)) data.append(key,value);
-      data.append("file",file);
-      if (!(await fetch(url,{method:"POST",body:data})).ok) throw Error("Upload failed");
-    }
-    location.replace(location.href.split("&after=")[0]);
-  } catch (e) {
-    status.textContent = e.message;
-    form.querySelector("button").disabled = false;
+  const progress = form.querySelector("progress");
+  const album = form.dataset.album;
+  const link = form.querySelector("a");
+  let retry = [];
+
+  async function upload(file) {
+    const response = await fetch(album, {
+      method: "POST",
+      body: new URLSearchParams({action:"upload", name:file.name, size:file.size, mime:file.type})
+    });
+    if (!response.ok) throw Error("Cannot start upload");
+    const {url, fields, id} = await response.json();
+    const data = new FormData();
+    for (const [key,value] of Object.entries(fields)) data.append(key,value);
+    data.append("file",file);
+    if (!(await fetch(url,{method:"POST",body:data})).ok) throw Error("Upload failed");
+    return id;
   }
-};
+
+  async function waitForPreviews(pending, failed) {
+    const total = pending.size;
+    progress.max = total;
+    progress.value = 0;
+    let delay = 1500;
+    const deadline = Date.now() + 10 * 60 * 1000;
+    while (pending.size) {
+      status.textContent = "Preparing previews · " + progress.value + " of " + total;
+      if (Date.now() >= deadline) return;
+      await new Promise(resolve => setTimeout(resolve, delay));
+      if (document.hidden) continue;
+      const newest = [...pending.keys()].sort().pop();
+      try {
+        const response = await fetch(album + "&view=upload-status&from=" + encodeURIComponent(newest));
+        if (!response.ok) throw Error("Status unavailable");
+        const states = await response.json();
+        const before = pending.size;
+        for (const [id, file] of pending) {
+          if (!Object.hasOwn(states, id) || states[id] === "uploading") continue;
+          if (states[id] !== "ready") failed.push(file.name);
+          pending.delete(id);
+        }
+        progress.value = total - pending.size;
+        delay = pending.size < before ? 1500 : Math.min(delay * 1.5, 10000);
+      } catch {
+        status.textContent = "Checking previews again shortly…";
+        delay = 10000;
+      }
+    }
+  }
+
+  input.onchange = () => {
+    retry = [];
+    button.textContent = "Upload";
+    status.textContent = input.files.length ? input.files.length + " selected" : "";
+  };
+
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    const files = retry.length ? retry : [...input.files];
+    retry = [];
+    input.disabled = button.disabled = true;
+    progress.hidden = false;
+    link.hidden = true;
+    progress.max = files.length;
+    progress.value = 0;
+    const pending = new Map();
+    const failed = [];
+    for (const [i, file] of files.entries()) {
+      status.textContent = "Uploading " + (i + 1) + " of " + files.length + " · " + file.name;
+      try {
+        pending.set(await upload(file), file);
+      } catch {
+        retry.push(file);
+      }
+      progress.value = i + 1;
+    }
+    if (pending.size) await waitForPreviews(pending, failed);
+    if (!retry.length && !failed.length && !pending.size) {
+      location.replace(album);
+      return;
+    }
+    progress.hidden = true;
+    link.hidden = false;
+    input.disabled = button.disabled = false;
+    const messages = [];
+    if (pending.size) messages.push(pending.size + " still processing. No need to upload again.");
+    if (failed.length) messages.push("Preview failed: " + failed.join(", "));
+    if (retry.length) messages.push("Upload failed: " + retry.map(file => file.name).join(", "));
+    status.textContent = messages.join("\n");
+    button.textContent = retry.length ? "Retry failed (" + retry.length + ")" : "Upload";
+    if (!retry.length) input.value = "";
+  };
+})();
