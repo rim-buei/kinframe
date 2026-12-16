@@ -1,7 +1,7 @@
 package library
 
 import (
-	_ "embed"
+	"embed"
 	"errors"
 	"html/template"
 	"net/http"
@@ -11,9 +11,10 @@ import (
 //go:embed index.html
 var markup string
 
-//go:embed upload.js
-var script string
-var page = template.Must(template.New("library").Parse(markup))
+//go:embed upload.js gallery.js styles.css
+var assets embed.FS
+
+var page = template.Must(template.New("library").Funcs(template.FuncMap{"hidden": album.hidden}).Parse(markup))
 
 type screen struct {
 	Usage                     spaceUsage
@@ -34,9 +35,17 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 	case "GET /healthz":
 		w.WriteHeader(204)
 		return nil
-	case "GET /upload.js":
-		w.Header().Set("Content-Type", "text/javascript")
-		_, err := w.Write([]byte(script))
+	case "GET /upload.js", "GET /gallery.js", "GET /styles.css":
+		data, err := assets.ReadFile(r.URL.Path[1:])
+		if err != nil {
+			return err
+		}
+		contentType := "text/javascript"
+		if r.URL.Path == "/styles.css" {
+			contentType = "text/css"
+		}
+		w.Header().Set("Content-Type", contentType)
+		_, err = w.Write(data)
 		return err
 	case "GET /login":
 		return a.login(w, r)

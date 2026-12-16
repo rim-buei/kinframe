@@ -64,7 +64,7 @@ jobs:
           source "$RUNNER_TEMP/cloud/bin/activate"
           python -m pip install -r scripts/cloud-requirements.txt
           python scripts/test_cloud.py
-          node --check internal/library/upload.js
+          for file in internal/library/*.js; do node --check "$file"; done
       - run: docker build -f Dockerfile.lambda -t kinframe:lambda-ci .
 
   terraform:

@@ -15,6 +15,7 @@ locals {
   sources = sort(tolist(setunion(
     fileset(local.root, "cmd/cloud/*.go"),
     fileset(local.root, "internal/**/*.html"),
+    fileset(local.root, "internal/**/*.css"),
     fileset(local.root, "internal/**/*.js"),
     fileset(local.root, "internal/**/*.go"),
     toset(["go.mod", "go.sum", "Dockerfile.lambda", ".dockerignore"])

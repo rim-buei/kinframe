@@ -1,0 +1,57 @@
+package library
+
+import (
+	"bytes"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestGalleryPermissions(t *testing.T) {
+	ui := screen{
+		User:  session{User: "U-user", Name: "Alex"},
+		Space: membership{metadata: metadata{SK: "S-family"}, Name: "Family"},
+		Album: album{task: task{metadata: metadata{SK: "A-trip"}, State: stateHot}, Name: "Summer"},
+		Path:  "/?space=S-family&album=A-trip",
+		Media: []mediaItem{
+			{task: task{metadata: metadata{SK: "M-photo"}, State: stateReady}, Name: "Beach.jpg"},
+			{task: task{metadata: metadata{SK: "M-video"}, State: stateReady}, Name: "Trip.mp4", Kind: "video"},
+			{task: task{metadata: metadata{SK: "M-trash"}, State: "trash"}, Name: "Removed.jpg"},
+		},
+	}
+	for _, tc := range []struct {
+		role, state  string
+		edit, manage bool
+	}{
+		{"viewer", stateHot, false, false}, {"editor", stateHot, true, false}, {"admin", stateHot, true, true}, {"admin", stateGlacier, true, true},
+	} {
+		t.Run(tc.role+"-"+tc.state, func(t *testing.T) {
+			ui.Edit, ui.Manage, ui.Album.State = tc.edit, tc.manage, tc.state
+			var out bytes.Buffer
+			if err := page.Execute(&out, ui); err != nil {
+				t.Fatal(err)
+			}
+			hot := tc.state == stateHot
+			for token, want := range map[string]bool{
+				"data-photo": true, "data-video": hot, "view=original": hot, "view=preview": true,
+				"Removed.jpg": tc.edit, "M-trash&amp;view": false, "/upload.js": hot && tc.edit,
+				`value="archive"`: hot && tc.manage, `value="restore"`: !hot && tc.manage,
+				`id="selection"`: hot, "#ZgotmplZ": false,
+			} {
+				if strings.Contains(out.String(), token) != want {
+					t.Errorf("expected %q present: %t", token, want)
+				}
+			}
+		})
+	}
+}
+
+func TestPublicAssets(t *testing.T) {
+	for path, mime := range map[string]string{"/styles.css": "text/css", "/gallery.js": "text/javascript", "/upload.js": "text/javascript"} {
+		w := httptest.NewRecorder()
+		new(app).ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != 200 || w.Body.Len() == 0 || w.Header().Get("Content-Type") != mime {
+			t.Errorf("invalid asset %s", path)
+		}
+	}
+}

@@ -1,79 +1,304 @@
-<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>kinframe</title>
-<style>
-body{font:16px/1.6 system-ui;color:#192321;max-width:1080px;margin:auto;padding:1rem}
-header,form,nav{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
-header{justify-content:space-between;border-bottom:1px solid #eee;padding-bottom:1rem}
-a{color:#185b54}header a{font-size:1.5rem;font-weight:700;text-decoration:none}
-button,input,select{border:1px solid #ddd;border-radius:.5rem;padding:.55rem .8rem;background:white;color:inherit;font:inherit;max-width:100%;box-sizing:border-box}
-button{cursor:pointer}button:hover{background:#edf4f3}
-form,nav{margin:.75rem 0}main{padding-top:1rem}
-section{display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}
-article{overflow-wrap:anywhere;padding:.7rem;border:1px solid #eee;border-radius:.8rem}
-img,video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:.4rem}
-small{display:block;color:#586461}p{overflow-wrap:anywhere}
-</style>
-<header><a href="/">kinframe</a>{{if .User.User}}<form method="post" action="/">{{.User.Name}}<button name="action" value="logout">Sign out</button></form>{{end}}</header>
-<main>
-{{if not .User.User}}
-<h1>Family albums</h1><a href="/login?invite={{.Invite}}">Continue with Google</a>
-{{else if .Invite}}
-<h1>Space invitation</h1><form method="post"><button name="action" value="accept">Accept invitation</button></form>
-{{else if not .Space.SK}}
-<h1>Your spaces</h1>
-{{if .Admin}}<form method="post"><input required name="name" placeholder="Space name"><button name="action" value="space">Create space</button></form>{{end}}
-<section>{{range .Spaces}}<article><a href="/?space={{.SK}}">{{.Name}}</a><small>{{.Role}}</small></article>{{end}}</section>
-{{else if not .Album.SK}}
-<h1>{{.Space.Name}}</h1>
-{{if .Manage}}<small>Stored originals · {{.Usage.Size}} bytes · Previews and thumbnails · {{.Usage.PreviewBytes}} bytes (including trash)</small>{{end}}
-{{if .Members}}<details><summary>Manage members</summary>
-{{range .Members}}<form method="post"><input type="hidden" name="user" value="{{.User}}">{{.Name}} · {{.Role}}
-<select name="role" required><option value="">Choose role</option><option>viewer</option><option>editor</option><option>admin</option><option>remove</option></select>
-<button name="action" value="membership">Apply</button></form>{{end}}</details>{{end}}
-{{if .Edit}}<form method="post"><input required name="name" placeholder="Album title"><button name="action" value="album">Create album</button></form>{{end}}
-{{if .Manage}}<form method="post"><select name="role"><option>viewer</option><option>editor</option>{{if eq .Space.Role "owner"}}<option>admin</option>{{end}}</select><button name="action" value="invite">Create single-use invite</button></form>
-{{if .Link}}<p>Copy this link within seven days<br>{{.Link}}</p>{{end}}{{end}}
-<section>{{range .Albums}}
-{{if or (eq .State "album-trash") (eq .State "delete-failed")}}
-{{if $.Edit}}<article>{{.Name}} · {{.State}}
-{{if eq .State "album-trash"}}<form method="post" action="/?space={{.Space}}&amp;album={{.SK}}"><button name="action" value="album-undo">Recover album</button></form>{{end}}
-{{if $.Manage}}<details><summary>Delete forever</summary><p>Permanent deletion cannot be undone.</p>
-<form method="post" action="/?space={{.Space}}&amp;album={{.SK}}"><input required name="confirm" placeholder="Type the album title"><button name="action" value="album-purge">Confirm deletion</button></form></details>{{end}}</article>{{end}}
-{{else if and (ne .State "deleted") (ne .State "deleting")}}<article><a href="/?space={{.Space}}&amp;album={{.SK}}">{{.Name}}</a><small>{{.State}}</small></article>{{end}}{{end}}</section>
-{{else}}
-<nav><a href="/?space={{.Space.SK}}">{{.Space.Name}}</a> / {{.Album.Name}}</nav>
-<h1>{{.Album.Name}}</h1>
-{{if or (and .Edit (eq .Album.State "hot")) (and .Manage (eq .Album.State "glacier"))}}<details><summary>Delete album</summary><form method="post"><button name="action" value="album-trash">Move album to trash for 30 days</button></form></details>{{end}}
-{{if eq .Album.State "hot"}}
-{{if .Edit}}<details><summary>Rename album</summary><form method="post"><input name="name" required value="{{.Album.Name}}"><button name="action" value="rename">Save</button></form></details>
-<form id="upload"><input type="file" multiple required accept="image/*,video/*"><button>Upload</button><output></output></form><script defer src="/upload.js"></script>{{end}}
-{{if .Manage}}<details><summary>Archive storage</summary><form method="post"><button name="action" value="archive">Archive originals in Glacier</button></form></details>{{end}}
-{{else}}<p>Storage status · {{.Album.State}}</p>
-{{if and .Manage (not .Busy)}}<form method="post"><button name="action" value="restore">Restore originals</button></form>{{end}}
+{{define "brand"}}<a href="/" class="brand" aria-label="kinframe home">
+  <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round">
+    <path d="M4 7v15a2 2 0 0 0 2 2h15"/>
+    <rect x="8" y="3" width="17" height="17" rx="3"/>
+    <circle cx="19.5" cy="8.5" r="1.7" fill="currentColor" stroke="none"/>
+    <path d="m8 16 5-5 8.5 9"/>
+  </svg>kinframe</a>{{end}}
+
+{{define "header"}}
+<header class="mast">
+  <div class="wrap">
+    {{template "brand"}}
+    <details class="account">
+      <summary aria-label="Account menu">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7">
+          <circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
+        </svg>
+        <span>{{.User.Name}}</span>
+      </summary>
+      <div class="menu">
+        <a href="/">Your spaces</a>
+        <form action="/" method="post"><button name="action" value="logout">Sign out</button></form>
+      </div>
+    </details>
+  </div>
+</header>
 {{end}}
-{{if .ExportURL}}<a href="{{.ExportURL}}">Download ZIP</a>{{else if eq .ExportState "export"}}<p>Preparing ZIP · <a href="">Refresh</a></p>{{else if .ExportState}}<p>Export failed</p>{{end}}
-{{if eq .Album.State "hot"}}
-<form method="post" id="selection">
-<button name="action" value="zip">Download ZIP (up to 300 MiB)</button>
-{{if .Edit}}<button name="action" value="trash">Move selected to trash</button>
-{{if .Targets}}<select name="target">{{range .Targets}}<option value="{{.SK}}">{{.Name}}</option>{{end}}</select><button name="action" value="move">Move selected</button>{{end}}{{end}}
-</form>{{end}}
-{{if .Busy}}<p>Processing · <a href="{{.Path}}">Refresh status</a></p>{{end}}
-<section>
-{{range .Media}}{{if eq .State "ready"}}
-<article>
-{{if and (eq .Kind "video") (eq $.Album.State "hot")}}<video controls preload="none" poster="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb" src="{{$.Path}}&amp;file={{.SK}}&amp;view=original"></video>
-{{else}}<a href="{{$.Path}}&amp;file={{.SK}}&amp;view=preview"><img loading="lazy" alt="{{.Name}}" src="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb"></a>{{end}}
-<small>{{.Name}} {{.Captured}}</small>
-{{if eq $.Album.State "hot"}}<a href="{{$.Path}}&amp;file={{.SK}}&amp;view=original">Original</a>
-<label><input type="checkbox" name="item" value="{{.SK}}" form="selection"> Select</label>{{end}}</article>
-{{else if and $.Edit (eq .State "trash")}}<article>{{.Name}} · Trash
-<form method="post"><input type="hidden" name="item" value="{{.SK}}"><button name="action" value="undo">Recover</button>
-{{if $.Manage}}<details><summary>Delete forever</summary><p>Permanent deletion cannot be undone.</p><button name="action" value="purge">Confirm deletion</button></details>{{end}}</form></article>
-{{else if and $.Edit (or (eq .State "uploading") (eq .State "failed") (eq .State "purge-failed"))}}<article>{{.Name}} · {{.State}}
-{{if and $.Manage (ne .State "uploading")}}<form method="post"><input type="hidden" name="item" value="{{.SK}}"><button name="action" value="cleanup">Remove failed item</button></form>{{end}}</article>{{end}}{{end}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}Invitation{{else if .User.User}}Your spaces{{else}}Sign in{{end}} · kinframe</title>
+  <link rel="stylesheet" href="/styles.css">
+  {{if .User.User}}<script defer src="/gallery.js"></script>{{end}}
+</head>
+{{if or (not .User.User) .Invite}}
+<body class="centered">
+  <main class="welcome">
+    {{template "brand"}}
+    {{if .User.User}}
+      <h1>Space invitation</h1>
+      <p>Signed in as {{.User.Name}}</p>
+      <form method="post"><button class="btn btn-block" name="action" value="accept">Accept invitation</button></form>
+      <form method="post" action="/"><button class="ghost btn-block" name="action" value="logout">Sign out</button></form>
+    {{else}}
+      <h1>Sign in</h1>
+      <p>Access your shared albums.</p>
+      <div class="login-actions">
+      <a href="/login?invite={{.Invite}}" class="google"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9A6.1 6.1 0 0 1 12 18.6a6.6 6.6 0 1 1 4.5-11.4l3.1-3.1A11 11 0 1 0 12 23c6.4 0 10.5-4.5 10.5-10.8Z"/></svg>Continue with Google</a>
+      </div>
+    {{end}}
+  </main>
+{{else}}
+<body>
+{{template "header" .}}
+<main class="wrap {{if .Album.SK}}album{{else if .Space.SK}}space{{else}}spaces{{end}}">
+  {{if .Album.SK}}{{template "album" .}}
+  {{else if .Space.SK}}{{template "space" .}}
+  {{else}}
+    <div class="heading">
+      <h1>Your spaces</h1>
+      {{if .Admin}}
+      <details class="create">
+        <summary class="primary">New space</summary>
+        <form method="post" class="stack">
+          <input required name="name" aria-label="Space name" placeholder="Space name">
+          <button name="action" value="space">Create space</button>
+        </form>
+      </details>
+      {{end}}
+    </div>
+    <ul class="space-list">
+      {{range .Spaces}}
+      <li><a href="/?space={{.SK}}">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 5h8l2 2h10v13H2z"/></svg>
+        <strong>{{.Name}}</strong><span class="role-tag">{{.Role}}</span>
+      </a></li>
+      {{else}}<li class="empty">No spaces yet. {{if not .Admin}}Use an invitation link to join a space.{{end}}</li>{{end}}
+    </ul>
+  {{end}}
+  {{if .Next}}<nav class="pager"><a rel="next" href="{{.Path}}&amp;after={{.Next}}">Next page →</a></nav>{{end}}
+</main>
+{{end}}
+</body>
+</html>
+
+{{define "space"}}
+<a class="back" href="/">Your spaces</a>
+<div class="heading">
+  <h1>{{.Space.Name}}</h1>
+  {{if .Edit}}
+  <details class="create">
+    <summary class="primary">New album</summary>
+    <form method="post" class="stack">
+      <input required name="name" aria-label="Album title" placeholder="Album title">
+      <button name="action" value="album">Create album</button>
+    </form>
+  </details>
+  {{end}}
+</div>
+<nav class="tabs">
+  <a href="#albums">Albums</a>
+  {{if .Manage}}<a href="#members">Members</a>{{end}}
+</nav>
+{{if .Link}}<p class="flash">Copy this single-use link within seven days<br>{{.Link}}</p>{{end}}
+{{if .Manage}}
+<section id="members">
+  <form method="post" class="stack">
+    <select name="role" aria-label="Invitation role"><option>viewer</option><option>editor</option>{{if eq .Space.Role "owner"}}<option>admin</option>{{end}}</select>
+    <button name="action" value="invite">Create single-use invite</button>
+  </form>
+  {{range .Members}}
+  <div class="removed">
+    <strong>{{.Name}}</strong> · {{.Role}}
+    {{if ne .User $.User.User}}
+    <form method="post" class="stack">
+      <input type="hidden" name="user" value="{{.User}}">
+      <select name="role" aria-label="Role for {{.Name}}" required><option value="">Choose role</option><option>viewer</option><option>editor</option><option>admin</option><option>remove</option></select>
+      <button class="ghost" name="action" value="membership">Apply</button>
+    </form>
+    {{end}}
+  </div>
+  {{end}}
 </section>
 {{end}}
-{{if .Next}}<nav><a href="{{.Path}}&amp;after={{.Next}}">Next page</a></nav>{{end}}
-</main></html>
+<section id="albums">
+  <div class="album-grid">
+    {{range .Albums}}{{if not (hidden .)}}
+    <a class="album-card" href="/?space={{.Space}}&amp;album={{.SK}}">
+      <img loading="lazy" alt="" src="/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
+      <strong>{{.Name}}</strong>
+      {{if ne .State "hot"}}<span class="state">{{.State}}</span>{{end}}
+    </a>
+    {{end}}{{end}}
+  </div>
+  {{if .Manage}}
+  <details class="settings"><summary>Storage usage</summary>
+    <p>Stored originals · {{.Usage.Size}} bytes · Previews and thumbnails · {{.Usage.PreviewBytes}} bytes (including trash)</p>
+  </details>
+  {{end}}
+  {{if .Edit}}
+  {{range .Albums}}{{if or (eq .State "album-trash") (eq .State "delete-failed")}}
+  <article class="removed">
+    <strong>{{.Name}}</strong> · {{if eq .State "album-trash"}}Trash{{else}}Deletion failed{{end}}
+    {{if eq .State "album-trash"}}
+    <form method="post" action="/?space={{.Space}}&amp;album={{.SK}}"><button class="ghost" name="action" value="album-undo">Recover album</button></form>
+    {{end}}
+    {{if $.Manage}}
+    <details class="danger-zone">
+      <summary>Delete forever</summary><p>Permanent deletion cannot be undone.</p>
+      <form method="post" class="stack" action="/?space={{.Space}}&amp;album={{.SK}}">
+        <input required name="confirm" aria-label="Confirm album title" placeholder="Type the album title">
+        <button class="danger" name="action" value="album-purge">Confirm deletion</button>
+      </form>
+    </details>
+    {{end}}
+  </article>
+  {{end}}{{end}}
+  {{end}}
+</section>
+{{end}}
+
+{{define "album"}}
+{{$hot := eq .Album.State "hot"}}
+<a class="back" href="/?space={{.Space.SK}}">{{.Space.Name}}</a>
+<div class="heading">
+  <div class="title-block">
+    <h1>{{.Album.Name}}</h1>
+    {{if not $hot}}<p class="meta">Storage status · {{.Album.State}}</p>{{end}}
+  </div>
+  {{if and .Edit $hot}}
+  <details class="upload" name="album-tools">
+    <summary class="primary">Upload</summary>
+    <form id="upload" class="upload-panel stack">
+      <input type="file" aria-label="Photos and videos" multiple required accept="image/*,video/*">
+      <button>Upload</button><output></output>
+    </form>
+    <script defer src="/upload.js"></script>
+  </details>
+  <details class="album-edit" name="album-tools">
+    <summary class="outline">Edit</summary>
+    <form class="panel stack" method="post">
+      <label>Album title<input name="name" required value="{{.Album.Name}}"></label>
+      <button name="action" value="rename">Save</button>
+    </form>
+  </details>
+  {{end}}
+</div>
+{{if and (not $hot) .Manage (not .Busy)}}
+<form method="post"><button name="action" value="restore">Restore originals</button></form>
+{{end}}
+{{if .ExportURL}}<a class="btn" href="{{.ExportURL}}">Download ZIP</a>
+{{else if eq .ExportState "export"}}<p class="flash">Preparing ZIP · <a href="">Refresh</a></p>
+{{else if .ExportState}}<p class="flash flash-err">Export failed</p>{{end}}
+{{if .Busy}}<p class="flash">Processing · <a href="{{.Path}}">Refresh status</a></p>{{end}}
+<div class="gallery-tools" id="photos">
+  <span class="media-sort">Photos and videos</span>
+  {{if and $hot .Media}}
+  <details class="select-mode">
+    <summary class="outline">Select</summary>
+    <form method="post" id="selection" class="stack">
+      <label hidden><input type="checkbox" data-all> Select page</label>
+      <output></output>
+      <div id="selection-actions">
+        <button class="ghost" name="action" value="zip">Download ZIP (up to 300 MiB)</button>
+        {{if .Edit}}
+          {{if .Targets}}
+          <select name="target" aria-label="Destination album">{{range .Targets}}<option value="{{.SK}}">{{.Name}}</option>{{end}}</select>
+          <button name="action" value="move">Move selected</button>
+          {{end}}
+          <button class="danger" name="action" value="trash">Move selected to trash</button>
+        {{end}}
+      </div>
+    </form>
+  </details>
+  {{end}}
+</div>
+<section class="media-grid">
+  {{range .Media}}{{if eq .State "ready"}}
+  <figure class="media-item">
+    {{if $hot}}<label class="pick"><input aria-label="Select {{.Name}}" type="checkbox" name="item" value="{{.SK}}" form="selection"></label>{{end}}
+    <a data-details="{{.Name}}{{if .Captured}} · {{.Captured}}{{end}}"
+      {{if eq .Kind "video"}}class="video-tile"{{end}}
+      {{if and $hot (eq .Kind "video")}}
+      data-video data-poster="{{$.Path}}&amp;file={{.SK}}&amp;view=preview"
+      href="{{$.Path}}&amp;file={{.SK}}&amp;view=original"
+      {{else}}
+      data-photo href="{{$.Path}}&amp;file={{.SK}}&amp;view=preview"
+      {{if $hot}}data-original="{{$.Path}}&amp;file={{.SK}}&amp;view=original"{{end}}
+      {{end}}>
+      <img loading="lazy" alt="{{.Name}}" src="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb">
+      {{if eq .Kind "video"}}<span>{{if $hot}}▶ Video{{else}}Video preview{{end}}</span>{{end}}
+    </a>
+    <figcaption>
+      {{if .Captured}}<time>{{.Captured}}</time>{{end}}
+      <details class="photo-actions">
+        <summary aria-label="Options for {{.Name}}">•••</summary>
+        <div class="menu">
+          <strong>{{.Name}}</strong>{{if .Captured}}<time>{{.Captured}}</time>{{end}}
+          {{if $hot}}<a href="{{$.Path}}&amp;file={{.SK}}&amp;view=original">Original</a>{{end}}
+        </div>
+      </details>
+    </figcaption>
+  </figure>
+  {{end}}{{end}}
+</section>
+  <dialog class="viewer" aria-label="Media viewer">
+    <div class="viewer-bar">
+      <span aria-live="polite"></span>
+      {{if $hot}}<a data-download>Original</a>{{end}}
+      <button type="button" data-close autofocus aria-label="Close">×</button>
+    </div>
+    <div class="photo-stage">
+      <img alt="" draggable="false">
+      <div class="photo-info" id="photo-info" hidden></div>
+    </div>
+    <video controls playsinline preload="metadata" hidden></video>
+    <p role="alert" hidden>Could not load this preview.</p>
+    <div class="viewer-bar">
+      <button type="button" data-step="-1">← Previous</button>
+      <button type="button" data-zoom aria-label="Zoom photo">1×</button>
+      <button type="button" data-info aria-expanded="false" aria-controls="photo-info">Info</button>
+      <button type="button" data-step="1">Next →</button>
+    </div>
+  </dialog>
+{{if .Edit}}
+{{range .Media}}
+  {{if eq .State "trash"}}
+  <article class="removed">
+    {{.Name}} · Trash
+    <form method="post">
+      <input type="hidden" name="item" value="{{.SK}}">
+      <button class="ghost" name="action" value="undo">Recover</button>
+      {{if $.Manage}}
+      <details><summary>Delete forever</summary><p>Permanent deletion cannot be undone.</p>
+        <button class="danger" name="action" value="purge">Confirm deletion</button>
+      </details>
+      {{end}}
+    </form>
+  </article>
+  {{else if or (eq .State "uploading") (eq .State "failed") (eq .State "purge-failed")}}
+  <article class="removed">{{.Name}} · {{.State}}
+    {{if and $.Manage (ne .State "uploading")}}
+    <form method="post"><input type="hidden" name="item" value="{{.SK}}"><button class="danger" name="action" value="cleanup">Remove failed item</button></form>
+    {{end}}
+  </article>
+  {{end}}
+{{end}}
+{{end}}
+{{if or (and .Edit $hot) (and .Manage (eq .Album.State "glacier"))}}
+<details class="settings">
+  <summary>Album settings</summary>
+  {{if and .Manage $hot}}
+  <form method="post" data-confirm="Archive originals? Restore the album before adding more photos.">
+    <button class="ghost" name="action" value="archive">Archive originals in Glacier</button>
+  </form>
+  {{end}}
+  <form class="danger-zone" method="post" data-confirm="Move this album and its contents to trash?">
+    <button class="danger" name="action" value="album-trash">Move album to trash for 30 days</button>
+  </form>
+</details>
+{{end}}
+{{end}}
