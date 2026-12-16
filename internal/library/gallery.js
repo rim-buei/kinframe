@@ -206,3 +206,36 @@ document.addEventListener("submit", event => {
   for (const item of items) item.onchange = update;
   update();
 })();
+
+(() => {
+  const button = document.querySelector("[data-share]");
+  if (!button) return;
+  const result = document.querySelector("[data-share-result]");
+  const url = new URL(button.dataset.share, location.origin).href;
+  const title = document.querySelector("h1").textContent;
+  button.hidden = false;
+  button.onclick = async () => {
+    result.hidden = true;
+    if (navigator.share) {
+      try {
+        await navigator.share({title, url});
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      result.textContent = "Album link copied. Only space members can open it.";
+    } catch {
+      const input = document.createElement("input");
+      input.readOnly = true;
+      input.value = url;
+      input.setAttribute("aria-label", "Album link");
+      result.replaceChildren("Copy this link for space members: ", input);
+      result.hidden = false;
+      input.select();
+    }
+    result.hidden = false;
+  };
+})();

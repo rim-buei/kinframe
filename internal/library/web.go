@@ -70,6 +70,9 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 			return denied
 		}
 		ui.Invite = invite
+		if path := sharedAlbumPath(r); path != "" {
+			ui.Path = "/login" + path[1:]
+		}
 		return renderPage(w, ui)
 	}
 	uid := ui.User.User
@@ -97,6 +100,19 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 	}
 	sp, al := q.Get("space"), q.Get("album")
 	if sp == "" {
+		if r.Method == "GET" && r.URL.RawQuery == "" {
+			key := lastSpaceKey(uid)
+			if c, e := r.Cookie(key); e == nil && spaceID.MatchString(c.Value) {
+				_, e = get[membership](ctx, a, uid, c.Value)
+				if e == nil {
+					return redirect(w, r, "/?space="+c.Value)
+				}
+				if !errors.Is(e, missing) {
+					return e
+				}
+				cookie(w, key, "", -1)
+			}
+		}
 		return a.spacesPage(w, r, ui, action, name)
 	}
 	if !strings.HasPrefix(sp, "S-") {
@@ -120,7 +136,12 @@ func redirect(w http.ResponseWriter, r *http.Request, to string) error {
 	return nil
 }
 
+func lastSpaceKey(uid string) string { return "__Host-space-" + digest(uid)[:16] }
+
 func renderPage(w http.ResponseWriter, ui screen) error {
+	if ui.Space.SK != "" {
+		cookie(w, lastSpaceKey(ui.User.User), ui.Space.SK, 180*86400)
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	return page.Execute(w, ui)
 }

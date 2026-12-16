@@ -66,3 +66,12 @@ func TestLoginHTMLResponse(t *testing.T) {
 		t.Error("expected doctype at byte zero")
 	}
 }
+
+func TestSharedAlbumLogin(t *testing.T) {
+	path := "/?space=S-" + id() + "&album=A-" + id()
+	w := httptest.NewRecorder()
+	new(app).ServeHTTP(w, httptest.NewRequest("GET", path+"&after=private", nil))
+	if !strings.Contains(w.Body.String(), `href="/login`+strings.ReplaceAll(path[1:], "&", "&amp;")+`"`) || strings.Contains(w.Body.String(), "private") {
+		t.Fatal("login did not preserve only the album destination")
+	}
+}

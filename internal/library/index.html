@@ -18,7 +18,7 @@
         <span>{{.User.Name}}</span>
       </summary>
       <div class="menu">
-        <a href="/">Your spaces</a>
+        <a href="/?spaces=1">Switch space</a>
         <form action="/" method="post"><button name="action" value="logout">Sign out</button></form>
       </div>
     </details>
@@ -47,7 +47,7 @@
       <h1>Sign in</h1>
       <p>Access your shared albums.</p>
       <div class="login-actions">
-      <a href="/login?invite={{.Invite}}" class="google"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9A6.1 6.1 0 0 1 12 18.6a6.6 6.6 0 1 1 4.5-11.4l3.1-3.1A11 11 0 1 0 12 23c6.4 0 10.5-4.5 10.5-10.8Z"/></svg>Continue with Google</a>
+      <a href="{{if .Path}}{{.Path}}{{else}}/login?invite={{.Invite}}{{end}}" class="google"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9A6.1 6.1 0 0 1 12 18.6a6.6 6.6 0 1 1 4.5-11.4l3.1-3.1A11 11 0 1 0 12 23c6.4 0 10.5-4.5 10.5-10.8Z"/></svg>Continue with Google</a>
       </div>
     {{end}}
   </main>
@@ -86,7 +86,6 @@
 </html>
 
 {{define "space"}}
-<a class="back" href="/">Your spaces</a>
 <div class="heading">
   <h1>{{.Space.Name}}</h1>
   {{if .Edit}}
@@ -163,7 +162,11 @@
 
 {{define "album"}}
 {{$hot := eq .Album.State "hot"}}
-<a class="back" href="/?space={{.Space.SK}}">{{.Space.Name}}</a>
+<div class="trail">
+  <a class="back" href="/?space={{.Space.SK}}">{{.Space.Name}}</a>
+  <button class="ghost" data-share="{{.Path}}" hidden>Share</button>
+</div>
+<div class="flash" data-share-result role="status" hidden></div>
 <div class="heading">
   <div class="title-block">
     <h1>{{.Album.Name}}</h1>

@@ -45,7 +45,7 @@ func TestCloudWorkflow(t *testing.T) {
 	a := app{db: dynamodb.NewFromConfig(cfg), objects: obj, signer: s3.NewPresignClient(client), queue: sqs.NewFromConfig(cfg), queueURL: os.Getenv("MOTO_QUEUE"), table: "library", bucket: "family", origin: "https://family.example"}
 	owner := googleLogin(t, &a, "ok", "")
 	check(a.save(ctx, session{metadata: metadata{PK: "session", SK: digest("guest")}, User: "U-guest"}))
-	request := func(path, body, who string, status int) *httptest.ResponseRecorder {
+	request := func(path, body, who string, status int, extra ...*http.Cookie) *httptest.ResponseRecorder {
 		t.Helper()
 		method := "GET"
 		if body != "" {
@@ -58,6 +58,9 @@ func TestCloudWorkflow(t *testing.T) {
 			who = owner
 		}
 		r.AddCookie(&http.Cookie{Name: "__Host-session", Value: who})
+		for _, c := range extra {
+			r.AddCookie(c)
+		}
 		w := httptest.NewRecorder()
 		a.ServeHTTP(w, r)
 		if w.Code != status {
@@ -78,7 +81,13 @@ func TestCloudWorkflow(t *testing.T) {
 	guest := googleLogin(t, &a, "guest", "invite="+token[1])
 	request("/?invite="+token[1], "action=accept", guest, 303)
 	request("/?invite="+token[1], "action=accept", "guest", 404)
-	request(albumURL, "", "guest", 200)
+	googleLogin(t, &a, "guest", strings.TrimPrefix(albumURL, "/?"))
+	seen := request(albumURL, "", "guest", 200).Result().Cookies()[0]
+	if got := request("/", "", "guest", 303, seen).Header().Get("Location"); got != space {
+		t.Fatal(got)
+	}
+	request("/?spaces=1", "", "guest", 200, seen)
+	request("/", "", "owner", 200, seen)
 	request(albumURL, "action=archive", "guest", 403)
 	request(space, "action=membership&user=U-guest&role=admin", "owner", 303)
 	delegated := request(space, "action=invite&role=editor", guest, 200)
@@ -90,6 +99,7 @@ func TestCloudWorkflow(t *testing.T) {
 	request(space, "action=membership&user=U-guest&role=viewer", "owner", 303)
 	request("/?"+link, "action=accept", "visitor", 403)
 	request(space, "action=membership&user=U-guest&role=remove", "owner", 303)
+	request("/", "", "guest", 200, seen)
 	request("/?"+link, "action=accept", "visitor", 404)
 	request(albumURL, "", "visitor", 404)
 	request(albumURL, "", "guest", 404)

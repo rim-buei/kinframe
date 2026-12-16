@@ -138,6 +138,20 @@ func cookie(w http.ResponseWriter, name, value string, age int) {
 // carrying them through the OAuth redirect.
 var inviteToken = regexp.MustCompile(`^([0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}){2}$`)
 
+const uuidPattern = "[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}"
+
+var spaceID = regexp.MustCompile("^S-" + uuidPattern + "$")
+var albumID = regexp.MustCompile("^A-" + uuidPattern + "$")
+
+func sharedAlbumPath(r *http.Request) string {
+	q := r.URL.Query()
+	sp, al := q.Get("space"), q.Get("album")
+	if q.Get("invite") != "" || !spaceID.MatchString(sp) || !albumID.MatchString(al) {
+		return ""
+	}
+	return "/?space=" + sp + "&album=" + al
+}
+
 func (a *app) login(w http.ResponseWriter, r *http.Request) error {
 	st, err := auth.NewOIDCState(auth.ProviderGoogle, r.URL.Query().Get("invite"))
 	if err != nil {
@@ -146,6 +160,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) error {
 	if st.ReturnTo != "" && !inviteToken.MatchString(st.ReturnTo) {
 		return invalid
 	}
+	st.AlbumPath = sharedAlbumPath(r)
 	token, err := auth.SealState(a.seal, st)
 	if err != nil {
 		return err
@@ -209,6 +224,9 @@ func (a *app) callback(w http.ResponseWriter, r *http.Request) error {
 	}
 	cookie(w, "__Host-session", token, 2592000)
 	dest := "/"
+	if st.AlbumPath != "" {
+		dest = st.AlbumPath
+	}
 	if st.ReturnTo != "" {
 		dest = "/?invite=" + url.QueryEscape(st.ReturnTo)
 	}
