@@ -37,6 +37,12 @@ different region. The default name is `kinframe`. Choose a unique name
 for each environment and use separate state. Keep the name, account and
 region stable after deployment.
 
+New installations use predictable S3 names. With the defaults they are
+`kinframe-state-<account-id>-ap-northeast-1` and
+`kinframe-media-<account-id>-ap-northeast-1`. Use one state bucket per
+account and region with a separate key for each library. Terraform keeps
+existing bucket names to avoid replacing stored data.
+
 Review the [production checklist](operations.md) and set the operations
 mailbox and account budget. Media is not backed up. Existing invitations from
 releases without issuer tracking must be reissued.
@@ -100,6 +106,18 @@ URI. Open `site` and sign in. Complete the
 [acceptance checklist](serverless.md#acceptance-checklist) with disposable
 media and complete the [recovery drill](operations.md#recovery-drill) before importing originals. The `bucket`, `table` and `image` outputs
 identify the deployed resources.
+
+### Google reports redirect_uri_mismatch
+
+Start a fresh sign-in from the CloudFront site. On Google's error page,
+compare the request's `client_id` with the web client in
+[Google Auth Platform](https://console.cloud.google.com/auth/clients).
+Check **Authorized redirect URIs** on that exact client against the output
+of `terraform output -raw google_callback`, including the path and trailing
+slash. The callback ends in `/auth/callback/google` with no final slash.
+[Google advises allowing time for changes to propagate](https://support.google.com/cloud/answer/15549257).
+If you changed the client credentials in Secrets Manager, follow the
+rotation steps below. Editing only the URI requires no Lambda update.
 
 ## Updates and recovery
 

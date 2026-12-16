@@ -15,9 +15,15 @@ variable "region" {
 
 provider "aws" { region = var.region }
 
+data "aws_caller_identity" "current" {}
+
 resource "aws_s3_bucket" "state" {
-  bucket_prefix = "kinframe-state-"
-  lifecycle { prevent_destroy = true }
+  bucket = "kinframe-state-${data.aws_caller_identity.current.account_id}-${var.region}"
+  lifecycle {
+    prevent_destroy = true
+    # Keep existing backends at their original names.
+    ignore_changes = [bucket, bucket_prefix]
+  }
 }
 resource "aws_s3_bucket_public_access_block" "state" {
   bucket                  = aws_s3_bucket.state.id

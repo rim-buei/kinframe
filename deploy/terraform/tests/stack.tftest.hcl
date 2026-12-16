@@ -1,6 +1,14 @@
 mock_provider "aws" {}
 variables { admin_email = "owner@example.com" }
 run "fresh_stack" {
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "123456789012" }
+  }
+  assert {
+    condition     = aws_s3_bucket.media.bucket == "kinframe-media-123456789012-ap-northeast-1"
+    error_message = "Use a predictable media bucket name."
+  }
   assert {
     condition     = aws_budgets_budget.monthly.limit_amount == "5"
     error_message = "Default monthly budget must be USD 5."

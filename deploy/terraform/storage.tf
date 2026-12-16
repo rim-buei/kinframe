@@ -32,8 +32,12 @@ resource "aws_dynamodb_table" "library" {
 }
 
 resource "aws_s3_bucket" "media" {
-  bucket_prefix = "${var.name}-media-"
-  lifecycle { prevent_destroy = true }
+  bucket = "${var.name}-media-${data.aws_caller_identity.current.account_id}-${var.region}"
+  lifecycle {
+    prevent_destroy = true
+    # Changing a bucket name would replace the library's object store.
+    ignore_changes = [bucket, bucket_prefix]
+  }
 }
 
 resource "aws_s3_bucket_public_access_block" "media" {
