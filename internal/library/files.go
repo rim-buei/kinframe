@@ -41,16 +41,14 @@ func (a *app) file(w http.ResponseWriter, r *http.Request, ui screen, sk string)
 	return a.redirectObject(w, r, key)
 }
 
-// Bound cover reads to the first page, even for albums full of trashed items.
+// Skip pages of removed media when looking for an album cover.
 func (a *app) cover(w http.ResponseWriter, r *http.Request, al string) error {
-	items, _, err := list[mediaItem](r.Context(), a, al, "M-", "")
+	items, _, err := a.mediaPage(r.Context(), al, "", 1, screen{}.visibleMedia)
 	if err != nil {
 		return err
 	}
-	for _, m := range items {
-		if m.State == stateReady {
-			return a.redirectObject(w, r, storage.ThumbKey(m.Space, m.SK))
-		}
+	if len(items) > 0 {
+		return a.redirectObject(w, r, storage.ThumbKey(items[0].Space, items[0].SK))
 	}
 	w.Header().Set("Content-Type", "image/svg+xml")
 	_, err = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><path fill="none" stroke="#989ba0" d="M70 43h20v14H70z M70 54l7-7 10 10"/></svg>`))
@@ -138,6 +136,9 @@ func (a *app) changeMedia(w http.ResponseWriter, r *http.Request, ui screen, act
 	}
 	if m.State == statePurging {
 		a.notify(ctx, m)
+		if r.URL.Query().Get("view") == "trash" {
+			return a.redirect(w, r, ui.Path+"&view=trash")
+		}
 	}
 	return a.redirect(w, r, ui.Path)
 }

@@ -55,7 +55,7 @@
 <body>
 {{template "header" .}}
 <main class="wrap {{if .Album.SK}}album{{else if .Space.SK}}space{{else}}spaces{{end}}">
-  {{if .Album.SK}}{{template "album" .}}
+  {{if .Trash}}{{template "trash" .}}{{else if .Album.SK}}{{template "album" .}}
   {{else if .Space.SK}}{{template "space" .}}
   {{else}}
     <div class="heading">
@@ -79,7 +79,7 @@
       {{else}}<li class="empty">No spaces yet. {{if not .Admin}}Use an invitation link to join a space.{{end}}</li>{{end}}
     </ul>
   {{end}}
-  {{if .Next}}<nav class="pager"><a rel="next" href="{{.Path}}&amp;after={{.Next}}">Next page →</a></nav>{{end}}
+  {{if .Next}}<nav class="pager"><a rel="next" href="{{.Path}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}">Next page →</a></nav>{{end}}
 </main>
 {{end}}
 </body>
@@ -201,7 +201,7 @@
 {{else if .ExportState}}<p class="flash flash-err">Export failed</p>{{end}}
 {{if .Busy}}<p class="flash">Processing · <a href="{{.Path}}">Refresh status</a></p>{{end}}
 <div class="gallery-tools" id="photos">
-  <span class="media-sort">Photos and videos</span>
+  <div class="media-sort">Photos and videos {{if .Edit}}<a href="{{.Path}}&amp;view=trash">Trash</a>{{end}}</div>
   {{if and $hot .Media}}
   <details class="select-mode">
     <summary class="outline">Select</summary>
@@ -272,20 +272,7 @@
   </dialog>
 {{if .Edit}}
 {{range .Media}}
-  {{if eq .State "trash"}}
-  <article class="removed">
-    {{.Name}} · Trash
-    <form method="post">
-      <input type="hidden" name="item" value="{{.SK}}">
-      <button class="ghost" name="action" value="undo">Recover</button>
-      {{if $.Manage}}
-      <details><summary>Delete forever</summary><p>Permanent deletion cannot be undone.</p>
-        <button class="danger" name="action" value="purge">Confirm deletion</button>
-      </details>
-      {{end}}
-    </form>
-  </article>
-  {{else if or (eq .State "uploading") (eq .State "failed") (eq .State "purge-failed")}}
+  {{if or (eq .State "uploading") (eq .State "failed")}}
   <article class="removed">{{.Name}} · {{.State}}
     {{if and $.Manage (ne .State "uploading")}}
     <form method="post"><input type="hidden" name="item" value="{{.SK}}"><button class="danger" name="action" value="cleanup">Remove failed item</button></form>
@@ -306,5 +293,34 @@
     <button class="danger" name="action" value="album-trash">Move album to trash for 30 days</button>
   </form>
 </details>
+{{end}}
+{{end}}
+
+{{define "trash"}}
+<a class="back" href="{{.Path}}">{{.Album.Name}}</a>
+<h1>Trash</h1>
+<p class="meta">Photos and videos are permanently deleted after 30 days.</p>
+{{range .Media}}
+  <article class="removed">
+    <strong>{{.Name}}</strong>
+    <form method="post" class="stack">
+      <input type="hidden" name="item" value="{{.SK}}">
+      {{if eq .State "trash"}}
+        {{if eq $.Album.State "hot"}}
+          <button class="ghost" name="action" value="undo">Recover</button>
+          {{if $.Manage}}
+          <details><summary>Delete forever</summary><p>Permanent deletion cannot be undone.</p>
+            <button class="danger" name="action" value="purge">Confirm deletion</button>
+          </details>
+          {{end}}
+        {{else}}<small>Restore the album to manage this item.</small>{{end}}
+      {{else if eq .State "purge-failed"}}
+        <small>Deletion failed</small>
+        {{if $.Manage}}<button class="danger" name="action" value="cleanup">Retry deletion</button>{{end}}
+      {{end}}
+    </form>
+  </article>
+{{else}}
+  <p class="empty">{{if .Next}}No deleted items here. Check the next page.{{else}}No deleted items.{{end}}</p>
 {{end}}
 {{end}}

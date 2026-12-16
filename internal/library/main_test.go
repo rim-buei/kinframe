@@ -88,6 +88,7 @@ func TestCloudWorkflow(t *testing.T) {
 	}
 	request("/?spaces=1", "", "guest", 200, seen)
 	request("/", "", "owner", 200, seen)
+	request(albumURL+"&view=trash", "", "guest", 403)
 	request(albumURL, "action=archive", "guest", 403)
 	request(space, "action=membership&user=U-guest&role=admin", "owner", 303)
 	delegated := request(space, "action=invite&role=editor", guest, 200)
@@ -224,6 +225,13 @@ func TestCloudWorkflow(t *testing.T) {
 		request(target, "action="+action+"&item="+signed.ID, "owner", 303)
 		if action == "trash" {
 			request(target+"&view=cover", "", "owner", 200)
+			if strings.Contains(request(target, "", "owner", 200).Body.String(), "trip.jpg") {
+				t.Fatal("deleted photo in gallery")
+			}
+			trash := request(target+"&view=trash", "", "owner", 200).Body.String()
+			if !strings.Contains(trash, "trip.jpg") || !strings.Contains(trash, `value="undo"`) {
+				t.Fatal("missing recovery action")
+			}
 		}
 	}
 	run(to, signed.ID)

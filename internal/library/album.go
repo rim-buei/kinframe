@@ -1,6 +1,7 @@
 package library
 
 import (
+	"context"
 	"net/http"
 	"strings"
 )
@@ -24,6 +25,10 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if ui.Album.hidden() {
 		return missing
 	}
+	ui.Trash = q.Get("view") == "trash"
+	if ui.Trash && !ui.Edit {
+		return denied
+	}
 	if q.Get("view") == "upload-status" {
 		return a.uploadStatus(w, r, ui)
 	}
@@ -38,7 +43,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if file := q.Get("file"); file != "" {
 		return a.file(w, r, ui, file)
 	}
-	if ui.Edit && ui.Album.State == stateHot {
+	if !ui.Trash && ui.Edit && ui.Album.State == stateHot {
 		choices, _, e := list[album](ctx, a, sp, "A-", "")
 		if e != nil {
 			return e
@@ -49,7 +54,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 			}
 		}
 	}
-	ui.Media, ui.Next, err = list[mediaItem](ctx, a, al, "M-", q.Get("after"))
+	ui.Media, ui.Next, err = a.mediaPage(ctx, al, q.Get("after"), 48, ui.visibleMedia)
 	ui.Busy = ui.Album.Work != ""
 	for _, m := range ui.Media {
 		if m.State == stateUploading {
@@ -108,4 +113,37 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		return a.changeMedia(w, r, ui, action)
 	}
 	return a.redirect(w, r, ui.Path)
+}
+
+// Filter before paginating so deleted rows do not take up gallery slots.
+// Bound reads for large albums with sparse trash or many tombstones.
+func (a *app) mediaPage(ctx context.Context, al, after string, limit int, include func(mediaItem) bool) ([]mediaItem, string, error) {
+	var items []mediaItem
+	for range 8 {
+		rows, next, err := list[mediaItem](ctx, a, al, "M-", after)
+		if err != nil {
+			return nil, "", err
+		}
+		for _, m := range rows {
+			if !include(m) {
+				continue
+			}
+			if len(items) == limit {
+				return items, items[len(items)-1].SK, nil
+			}
+			items = append(items, m)
+		}
+		if next == "" || len(items) == limit {
+			return items, next, nil
+		}
+		after = next
+	}
+	return items, after, nil
+}
+
+func (ui screen) visibleMedia(m mediaItem) bool {
+	if ui.Trash {
+		return ui.Edit && (m.State == stateTrash || m.State == statePurgeFailed)
+	}
+	return m.State == stateReady || (ui.Edit && (m.State == stateUploading || m.State == stateFailed))
 }
