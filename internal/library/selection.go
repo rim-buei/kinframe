@@ -25,6 +25,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 	if !ui.Edit && action != "zip" {
 		return denied
 	}
+	al.touch()
 	writes := []item{ui.Space, &al}
 	target := r.PostFormValue("target")
 	if action == "move" {
@@ -38,6 +39,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		if dest.State != stateHot {
 			return denied
 		}
+		dest.touch()
 		writes = append(writes, dest)
 	}
 	seen := map[string]bool{}

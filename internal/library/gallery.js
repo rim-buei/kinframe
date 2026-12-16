@@ -241,3 +241,7 @@ document.addEventListener("submit", event => {
     result.hidden = false;
   };
 })();
+
+document.querySelector("#album-sort")?.addEventListener("change", event => {
+  event.target.form.requestSubmit();
+});

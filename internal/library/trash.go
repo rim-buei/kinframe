@@ -48,6 +48,7 @@ func (a *app) albumTrash(w http.ResponseWriter, r *http.Request, ui screen, acti
 	default:
 		return invalid
 	}
+	al.touch()
 	if err := a.save(r.Context(), ui.Space, al); err != nil {
 		return err
 	}

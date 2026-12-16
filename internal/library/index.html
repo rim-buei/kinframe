@@ -131,6 +131,17 @@
 </section>
 {{end}}
 <section id="albums">
+  <form method="get" class="album-order stack">
+    <input type="hidden" name="space" value="{{.Space.SK}}">
+    <label for="album-sort">Sort by</label>
+    <select id="album-sort" name="sort">
+      <option value="updated">Recently updated</option>
+      <option value="oldest" {{if eq .Sort "oldest"}}selected{{end}}>Least recently updated</option>
+      <option value="name" {{if eq .Sort "name"}}selected{{end}}>Name A–Z</option>
+      <option value="name-desc" {{if eq .Sort "name-desc"}}selected{{end}}>Name Z–A</option>
+    </select>
+    <noscript><button>Apply</button></noscript>
+  </form>
   <div class="album-grid">
     {{range .Albums}}{{if not (hidden .)}}
     <a class="album-card" href="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">

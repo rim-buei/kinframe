@@ -108,6 +108,7 @@ func (a *app) upload(w http.ResponseWriter, r *http.Request, ui screen, name str
 	if err != nil {
 		return err
 	}
+	al.touch()
 	if err = a.save(ctx, ui.Space, al, m); err != nil {
 		return err
 	}
@@ -149,6 +150,7 @@ func (a *app) changeMedia(w http.ResponseWriter, r *http.Request, ui screen, act
 	default:
 		return invalid
 	}
+	al.touch()
 	if err = a.save(ctx, ui.Space, al, m); err != nil {
 		return err
 	}

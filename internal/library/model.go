@@ -49,6 +49,7 @@ type task struct {
 func (t *task) job() *task { return t }
 
 type album struct {
+	UpdatedAt int64 `dynamodbav:",omitempty"`
 	task
 	Name, Album, Previous, Cursor string
 	Cover                         string `dynamodbav:",omitempty"`

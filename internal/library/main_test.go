@@ -261,6 +261,20 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal(albumRow)
 	}
 	target := request(space, "action=album&name=Winter", "owner", 303).Header().Get("Location")
+	checkFirst := func(query, title string) {
+		t.Helper()
+		body := request(space+query, "", "owner", 200).Body.String()
+		_, grid, ok := strings.Cut(body, `class="album-grid"`)
+		first, _, _ := strings.Cut(grid, "</a>")
+		if !ok || !strings.Contains(first, "<strong>"+title+"</strong>") {
+			t.Errorf("expected %s first for %s", title, query)
+		}
+	}
+	checkFirst("", "Winter")
+	checkFirst("&sort=name", "Summer")
+	request(albumURL, "action=rename&name=Summer2", "owner", 303)
+	checkFirst("", "Summer2")
+	checkFirst("&sort=oldest", "Winter")
 	targetURL, err := url.Parse(target)
 	check(err)
 	to := targetURL.Query().Get("album")

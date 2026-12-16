@@ -19,6 +19,7 @@ var page = template.Must(template.New("library").Funcs(template.FuncMap{"hidden"
 
 type screen struct {
 	Prefix                    string
+	Sort                      string
 	PreviewURL                string
 	Trash                     bool
 	Usage                     spaceUsage

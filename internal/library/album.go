@@ -70,6 +70,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
 	ctx := r.Context()
 	al := ui.Album
+	al.touch()
 	if strings.HasPrefix(action, "album-") {
 		return a.albumTrash(w, r, ui, action)
 	}

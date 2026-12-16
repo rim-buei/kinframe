@@ -78,7 +78,9 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 			return denied
 		}
 		al := "A-" + id()
-		if err = a.save(ctx, ui.Space, album{task: task{metadata: metadata{PK: sp, SK: al}, Space: sp, State: stateHot}, Album: al, Name: name}); err != nil {
+		created := album{task: task{metadata: metadata{PK: sp, SK: al}, Space: sp, State: stateHot}, Album: al, Name: name}
+		created.touch()
+		if err = a.save(ctx, ui.Space, created); err != nil {
 			return err
 		}
 		return a.redirect(w, r, ui.Path+"&album="+al)
@@ -116,10 +118,26 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 			return err
 		}
 	}
-	ui.Albums, ui.Next, err = list[album](ctx, a, sp, "A-", r.URL.Query().Get("after"))
-	if err != nil {
-		return err
+	q := r.URL.Query()
+	ui.Sort = q.Get("sort")
+	switch ui.Sort {
+	case "oldest", "name", "name-desc":
+		ui.Path += "&sort=" + ui.Sort
+	default:
+		ui.Sort = "updated"
 	}
+	for cursor := ""; ; {
+		rows, next, err := list[album](ctx, a, sp, "A-", cursor)
+		if err != nil {
+			return err
+		}
+		ui.Albums = append(ui.Albums, rows...)
+		if next == "" {
+			break
+		}
+		cursor = next
+	}
+	ui.sortAndPageAlbums(q.Get("after"))
 	return a.renderPage(w, ui)
 }
 

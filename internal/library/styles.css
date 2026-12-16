@@ -306,3 +306,7 @@ html:has(#save-files[open]) { overflow: hidden; }
 
 .viewer-bar [data-download] { background: var(--ink); color: white; }
 .viewer-bar [data-download]:hover { background: #36373b; }
+
+.album-order { justify-content: flex-end; margin-bottom: 20px; font-size: 14px; }
+.album-order label { color: var(--muted); }
+.album-order select { min-width: 0; max-width: 100%; }
