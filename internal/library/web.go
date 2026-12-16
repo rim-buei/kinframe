@@ -37,6 +37,9 @@ type screen struct {
 func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	switch r.Method + " " + r.URL.Path {
+	case "GET /favicon.svg":
+		w.Header().Set("Content-Type", "image/svg+xml")
+		return page.ExecuteTemplate(w, "logo", nil)
 	case "GET /healthz":
 		w.WriteHeader(204)
 		return nil

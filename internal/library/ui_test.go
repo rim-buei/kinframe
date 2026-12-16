@@ -47,7 +47,7 @@ func TestGalleryPermissions(t *testing.T) {
 }
 
 func TestPublicAssets(t *testing.T) {
-	for path, mime := range map[string]string{"/styles.css": "text/css", "/gallery.js": "text/javascript", "/save.js": "text/javascript", "/upload.js": "text/javascript"} {
+	for path, mime := range map[string]string{"/favicon.svg": "image/svg+xml", "/styles.css": "text/css", "/gallery.js": "text/javascript", "/save.js": "text/javascript", "/upload.js": "text/javascript"} {
 		w := httptest.NewRecorder()
 		new(app).ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		if w.Code != 200 || w.Body.Len() == 0 || w.Header().Get("Content-Type") != mime {
@@ -80,7 +80,7 @@ func TestProxyMount(t *testing.T) {
 	a := app{prefix: "/photos", origin: "https://example.com"}
 	w := httptest.NewRecorder()
 	a.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
-	for _, s := range []string{`href="/photos/styles.css"`, `href="/photos/login?invite=`, `href="/photos/"`} {
+	for _, s := range []string{`href="/photos/favicon.svg"`, `href="/photos/styles.css"`, `href="/photos/login?invite=`, `href="/photos/"`} {
 		if !strings.Contains(w.Body.String(), s) {
 			t.Errorf("missing %s", s)
 		}

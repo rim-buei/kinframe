@@ -1,10 +1,13 @@
-{{define "brand"}}<a href="{{$.Prefix}}/" class="brand" aria-label="kinframe home">
-  <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round">
+{{define "logo"}}
+  <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round">
     <path d="M4 7v15a2 2 0 0 0 2 2h15"/>
     <rect x="8" y="3" width="17" height="17" rx="3"/>
     <circle cx="19.5" cy="8.5" r="1.7" fill="currentColor" stroke="none"/>
     <path d="m8 16 5-5 8.5 9"/>
-  </svg>kinframe</a>{{end -}}
+  </svg>{{end -}}
+
+{{define "brand"}}<a href="{{$.Prefix}}/" class="brand" aria-label="kinframe home">
+  {{template "logo"}}kinframe</a>{{end -}}
 
 {{define "header"}}
 <header class="mast">
@@ -38,6 +41,7 @@
   <meta property="og:url" content="{{.PreviewURL}}">
   <meta property="og:image" content="{{.PreviewURL}}&amp;view=shared-cover">
   {{end}}
+  <link rel="icon" type="image/svg+xml" href="{{$.Prefix}}/favicon.svg">
   <link rel="stylesheet" href="{{$.Prefix}}/styles.css">
   {{if .User.User}}<script defer src="{{$.Prefix}}/gallery.js"></script>{{end}}
 </head>
