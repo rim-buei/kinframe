@@ -144,8 +144,6 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 			}
 			cursor = next
 		}
-	}
-	if ui.Manage {
 		ui.Usage, err = get[spaceUsage](ctx, a, sp, "usage")
 		if err != nil && !errors.Is(err, missing) {
 			return err

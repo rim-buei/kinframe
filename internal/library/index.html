@@ -96,12 +96,28 @@
 <div class="heading">
   <h1>{{.Space.Name}}</h1>
   {{if .Edit}}
-  <details class="create">
+  <details class="create" name="space-tools">
     <summary class="primary">New album</summary>
     <form method="post" class="stack">
       <input required name="name" aria-label="Album title" placeholder="Album title">
       <button name="action" value="album">Create album</button>
     </form>
+  </details>
+  {{end}}
+  {{if eq .Space.Role "owner"}}
+  <details class="space-settings" name="space-tools">
+    <summary class="outline">Settings</summary>
+    <div class="panel">
+      <strong>Storage usage</strong>
+      <p class="meta">Stored originals · {{formatSize .Usage.Size}} · Previews and thumbnails · {{formatSize .Usage.PreviewBytes}} (including trash)</p>
+      <form method="post">
+        <label for="space-name"><strong>Rename space</strong></label>
+        <div class="stack">
+          <input id="space-name" name="name" required value="{{.Space.Name}}">
+          <button name="action" value="rename-space">Save</button>
+        </div>
+      </form>
+    </div>
   </details>
   {{end}}
 </div>
@@ -130,15 +146,6 @@
   {{end}}
 </section>
 {{end}}
-{{if eq .Space.Role "owner"}}
-<details class="space-settings">
-  <summary>Rename space</summary>
-  <form class="stack" method="post">
-    <input name="name" aria-label="Space name" required value="{{.Space.Name}}">
-    <button name="action" value="rename-space">Save</button>
-  </form>
-</details>
-{{end}}
 <section id="albums">
   <form method="get" class="album-order stack">
     <input type="hidden" name="space" value="{{.Space.SK}}">
@@ -160,11 +167,6 @@
     </a>
     {{end}}{{end}}
   </div>
-  {{if .Manage}}
-  <details class="settings"><summary>Storage usage</summary>
-    <p>Stored originals · {{formatSize .Usage.Size}} · Previews and thumbnails · {{formatSize .Usage.PreviewBytes}} (including trash)</p>
-  </details>
-  {{end}}
   {{if .Edit}}
   {{range .Albums}}{{if or (eq .State "album-trash") (eq .State "delete-failed")}}
   <article class="removed">

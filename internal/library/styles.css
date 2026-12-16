@@ -311,6 +311,11 @@ html:has(#save-files[open]) { overflow: hidden; }
 .album-order label { color: var(--muted); }
 .album-order select { min-width: 0; max-width: 100%; }
 
-.space-settings { margin-bottom: 12px; font-size: 14px; }
-.space-settings summary { color: var(--muted); }
-.space-settings form { max-width: 540px; }
+.space-settings form { max-width: 540px; margin-top: 20px; }
+.space-settings .stack { margin-top: 8px; }
+@media (max-width: 600px) {
+  .space .heading { grid-template-columns: auto auto minmax(0, 1fr); }
+  .space .heading > h1 { grid-column: 1 / -1; margin-bottom: 8px; }
+  .space .heading > details > summary { grid-row: 2; grid-column: auto; }
+  .space .heading .create form, .space-settings .panel { grid-row: 3; }
+}

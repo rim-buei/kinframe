@@ -102,8 +102,10 @@ func TestCloudWorkflow(t *testing.T) {
 			if !strings.Contains(body, "Family2027") || strings.Contains(body, "Family2026") {
 				t.Fatal("stale space name", p)
 			}
-			if strings.Contains(body, "rename-space") != (p == space && who == "owner") {
-				t.Fatal("incorrect rename controls")
+			for _, marker := range []string{"rename-space", "Storage usage", "space-settings"} {
+				if strings.Contains(body, marker) != (p == space && who == "owner") {
+					t.Fatalf("incorrect visibility of %s", marker)
+				}
 			}
 		}
 	}
