@@ -37,7 +37,7 @@ func (a *app) invitePage(w http.ResponseWriter, r *http.Request, ui screen, invi
 		}
 		return redirect(w, r, "/?space="+inv.Space)
 	}
-	return page.Execute(w, ui)
+	return renderPage(w, ui)
 }
 
 func (a *app) spacesPage(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
@@ -63,7 +63,7 @@ func (a *app) spacesPage(w http.ResponseWriter, r *http.Request, ui screen, acti
 	if err != nil {
 		return err
 	}
-	return page.Execute(w, ui)
+	return renderPage(w, ui)
 }
 
 func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
@@ -120,7 +120,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 	if err != nil {
 		return err
 	}
-	return page.Execute(w, ui)
+	return renderPage(w, ui)
 }
 
 func (a *app) changeMembership(w http.ResponseWriter, r *http.Request, ui screen) error {

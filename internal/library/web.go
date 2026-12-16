@@ -70,7 +70,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 			return denied
 		}
 		ui.Invite = invite
-		return page.Execute(w, ui)
+		return renderPage(w, ui)
 	}
 	uid := ui.User.User
 	action := ""
@@ -118,4 +118,9 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 func redirect(w http.ResponseWriter, r *http.Request, to string) error {
 	http.Redirect(w, r, to, http.StatusSeeOther)
 	return nil
+}
+
+func renderPage(w http.ResponseWriter, ui screen) error {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	return page.Execute(w, ui)
 }

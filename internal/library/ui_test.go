@@ -55,3 +55,14 @@ func TestPublicAssets(t *testing.T) {
 		}
 	}
 }
+
+func TestLoginHTMLResponse(t *testing.T) {
+	w := httptest.NewRecorder()
+	new(app).ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	if got := w.Result().Header.Get("Content-Type"); got != "text/html; charset=utf-8" {
+		t.Errorf("Content-Type = %q", got)
+	}
+	if !bytes.HasPrefix(w.Body.Bytes(), []byte("<!doctype html>")) {
+		t.Error("expected doctype at byte zero")
+	}
+}
