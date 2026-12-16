@@ -73,6 +73,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		}
 		if al.Cover == sk {
 			al.Cover = ""
+			al.CoverToken = ""
 		}
 		writes = append(writes, m)
 	}

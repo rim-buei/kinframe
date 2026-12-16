@@ -83,6 +83,17 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		return denied
 	}
 	switch action {
+	case "publish-cover", "unpublish-cover":
+		if !ui.Manage || al.Cover == "" || al.Cover != r.PostFormValue("item") {
+			return denied
+		}
+		al.CoverToken = ""
+		if action == "publish-cover" {
+			al.CoverToken = id()
+		}
+		if err := a.save(ctx, ui.Space, al); err != nil {
+			return err
+		}
 	case "set-cover":
 		if al.State != stateHot {
 			return denied
@@ -99,6 +110,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 			return denied
 		}
 		al.Cover = sk
+		al.CoverToken = ""
 		if err := a.save(ctx, ui.Space, al, m); err != nil {
 			return err
 		}

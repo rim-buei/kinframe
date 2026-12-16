@@ -31,6 +31,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}Invitation{{else if .User.User}}Your spaces{{else}}Sign in{{end}} · kinframe</title>
+  {{if .PreviewURL}}
+  <meta name="robots" content="noindex, noarchive">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Shared album · kinframe">
+  <meta property="og:url" content="{{.PreviewURL}}">
+  <meta property="og:image" content="{{.PreviewURL}}&amp;view=shared-cover">
+  {{end}}
   <link rel="stylesheet" href="{{$.Prefix}}/styles.css">
   {{if .User.User}}<script defer src="{{$.Prefix}}/gallery.js"></script>{{end}}
 </head>
@@ -164,7 +171,7 @@
 {{$hot := eq .Album.State "hot"}}
 <div class="trail">
   <a class="back" href="{{$.Prefix}}/?space={{.Space.SK}}">{{.Space.Name}}</a>
-  <button class="ghost" data-share="{{.Path}}" hidden>Share</button>
+  <button class="ghost" data-share="{{.Path}}{{if .Album.CoverToken}}&amp;preview={{.Album.CoverToken}}{{end}}" hidden>Share</button>
 </div>
 <div class="flash" data-share-result role="status" hidden></div>
 <div class="heading">
@@ -292,6 +299,18 @@
       <button type="button" data-step="1">Next →</button>
     </div>
   </dialog>
+{{if and .Manage .Album.Cover}}
+<details class="settings">
+  <summary>Shared link preview · {{if .Album.CoverToken}}On{{else}}Off{{end}}</summary>
+  <img width="120" alt="Selected album cover" src="{{.Path}}&amp;file={{.Album.Cover}}&amp;view=thumb">
+  <p>Anyone with the shared link can see this thumbnail without signing in. Messaging apps may cache it. Changing the cover turns previews off.</p>
+  <form method="post">
+    <input type="hidden" name="item" value="{{.Album.Cover}}">
+    {{if .Album.CoverToken}}<button class="ghost" name="action" value="unpublish-cover">Disable preview</button>
+    {{else}}<button name="action" value="publish-cover">Enable preview</button>{{end}}
+  </form>
+</details>
+{{end}}
 {{if .Edit}}
 {{range .Media}}
   {{if or (eq .State "uploading") (eq .State "failed")}}

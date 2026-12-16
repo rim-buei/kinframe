@@ -19,6 +19,7 @@ var page = template.Must(template.New("library").Funcs(template.FuncMap{"hidden"
 
 type screen struct {
 	Prefix                    string
+	PreviewURL                string
 	Trash                     bool
 	Usage                     spaceUsage
 	ExportState, ExportURL    string
@@ -60,6 +61,9 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 	}
 	q := r.URL.Query()
 	invite := q.Get("invite")
+	if r.Method == "GET" && q.Get("view") == "shared-cover" {
+		return a.sharedCover(w, r)
+	}
 	c, err := r.Cookie(a.cookieName("__Host-session"))
 	var ui screen
 	if err == nil {
@@ -75,6 +79,13 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 		ui.Invite = invite
 		if path := sharedAlbumPath(r); path != "" {
 			ui.Path = "/login" + path[1:]
+			if token := q.Get("preview"); token != "" {
+				if _, err := a.previewAlbum(r); err == nil {
+					ui.PreviewURL = a.origin + a.prefix + path + "&preview=" + token
+				} else if !errors.Is(err, missing) {
+					return err
+				}
+			}
 		}
 		return a.renderPage(w, ui)
 	}

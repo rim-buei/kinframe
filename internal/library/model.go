@@ -52,6 +52,7 @@ type album struct {
 	task
 	Name, Album, Previous, Cursor string
 	Cover                         string `dynamodbav:",omitempty"`
+	CoverToken                    string `dynamodbav:",omitempty"`
 	Waiting                       bool
 }
 

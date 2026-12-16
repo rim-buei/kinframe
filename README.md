@@ -9,6 +9,12 @@ in batches of up to 10 files and 50 MB. Tap **Share** to open the device
 share sheet or save files individually. Larger files open directly.
 **Download ZIP** remains available for selections up to 300 MiB.
 
+Use **Set as cover** in the gallery menu. Link previews are off by default.
+An owner or admin can enable **Shared link preview** for that cover, then
+use **Share** to generate a link. Anyone with the link can fetch the cover
+thumbnail. The album still requires membership. Changing or removing the
+cover disables previews. Messaging apps may retain cached copies.
+
 ## Architecture
 
 ```mermaid

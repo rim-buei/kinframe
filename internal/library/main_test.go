@@ -170,6 +170,39 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("missing thumbnail")
 	}
 	request(albumURL, "action=set-cover&item="+signed.ID, "owner", 303)
+	public := func(path string, status int) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		a.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != status {
+			t.Fatalf("public response: %d", w.Code)
+		}
+		return w
+	}
+	if strings.Contains(public(albumURL, 200).Body.String(), "og:image") {
+		t.Fatal("private cover published")
+	}
+	request(albumURL, "action=publish-cover&item=M-wrong", "owner", 403)
+	publish := func() string {
+		request(albumURL, "action=publish-cover&item="+signed.ID, "owner", 303)
+		token := regexp.MustCompile("preview=([a-f0-9-]{36})").FindString(request(albumURL, "", "owner", 200).Body.String())
+		if token == "" {
+			t.Fatal("missing preview token")
+		}
+		return albumURL + "&" + token
+	}
+	shared := publish()
+	html := public(shared, 200).Body.String()
+	if !strings.Contains(html, "og:image") || strings.Contains(html, "trip.jpg") || strings.Contains(html, "Summer") {
+		t.Fatal("invalid public metadata")
+	}
+	imageURL := shared + "&view=shared-cover"
+	if !bytes.HasPrefix(public(imageURL, 200).Body.Bytes(), []byte{0xff, 0xd8}) {
+		t.Fatal("expected JPEG thumbnail")
+	}
+	request(albumURL, "action=unpublish-cover&item="+signed.ID, "owner", 303)
+	public(imageURL, 404)
+	shared = publish()
+	public(imageURL, 404)
 	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), "<strong>Cover</strong>") {
 		t.Fatal("cover not marked")
 	}
@@ -232,6 +265,7 @@ func TestCloudWorkflow(t *testing.T) {
 	check(err)
 	to := targetURL.Query().Get("album")
 	request(albumURL, "action=move&item="+signed.ID+"&target="+to, "owner", 303)
+	public(shared+"&view=shared-cover", 404)
 	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 404)
 	request(target+"&file="+signed.ID+"&view=original", "", "owner", 302)
 	request(albumURL+"&view=cover", "", "owner", 200)

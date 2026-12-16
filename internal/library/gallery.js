@@ -228,7 +228,7 @@ document.addEventListener("submit", event => {
     }
     try {
       await navigator.clipboard.writeText(url);
-      result.textContent = "Album link copied. Only space members can open it.";
+      result.textContent = "Album link copied. Only space members can open the album.";
     } catch {
       const input = document.createElement("input");
       input.readOnly = true;

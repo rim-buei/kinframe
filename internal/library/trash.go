@@ -28,6 +28,7 @@ func (a *app) albumTrash(w http.ResponseWriter, r *http.Request, ui screen, acti
 		}
 		al.Previous = al.State
 		al.State = stateAlbumTrash
+		al.CoverToken = ""
 		al.schedule(30 * 86400)
 	case "album-undo":
 		if al.State != stateAlbumTrash || al.Due <= now() {
