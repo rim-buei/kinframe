@@ -23,6 +23,11 @@ type session struct {
 	User, Name string
 }
 
+type spaceProfile struct {
+	metadata
+	Name string
+}
+
 type membership struct {
 	metadata
 	Space, User, Name, Role string

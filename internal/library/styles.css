@@ -310,3 +310,7 @@ html:has(#save-files[open]) { overflow: hidden; }
 .album-order { justify-content: flex-end; margin-bottom: 20px; font-size: 14px; }
 .album-order label { color: var(--muted); }
 .album-order select { min-width: 0; max-width: 100%; }
+
+.space-settings { margin-bottom: 12px; font-size: 14px; }
+.space-settings summary { color: var(--muted); }
+.space-settings form { max-width: 540px; }

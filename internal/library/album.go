@@ -64,6 +64,13 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if err != nil {
 		return err
 	}
+	if ui.Space.Role != roleOwner {
+		profile, e := a.spaceProfile(ctx, sp, ui.Space.Name)
+		if e != nil {
+			return e
+		}
+		ui.Space.Name = profile.Name
+	}
 	return a.renderPage(w, ui)
 }
 

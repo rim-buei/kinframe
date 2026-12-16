@@ -130,6 +130,15 @@
   {{end}}
 </section>
 {{end}}
+{{if eq .Space.Role "owner"}}
+<details class="space-settings">
+  <summary>Rename space</summary>
+  <form class="stack" method="post">
+    <input name="name" aria-label="Space name" required value="{{.Space.Name}}">
+    <button name="action" value="rename-space">Save</button>
+  </form>
+</details>
+{{end}}
 <section id="albums">
   <form method="get" class="album-order stack">
     <input type="hidden" name="space" value="{{.Space.SK}}">

@@ -78,6 +78,8 @@ func TestCloudWorkflow(t *testing.T) {
 	if len(token) != 2 {
 		t.Fatal("missing invitation")
 	}
+	request(space, "action=rename-space&name=+", "owner", 400)
+	request(space, "action=rename-space&name=Family2026", "owner", 303)
 	guest := googleLogin(t, &a, "guest", "invite="+token[1])
 	request("/?invite="+token[1], "action=accept", guest, 303)
 	request("/?invite="+token[1], "action=accept", "guest", 404)
@@ -92,6 +94,19 @@ func TestCloudWorkflow(t *testing.T) {
 	request(albumURL, "action=set-cover&item=M-test", "guest", 403)
 	request(albumURL, "action=archive", "guest", 403)
 	request(space, "action=membership&user=U-guest&role=admin", "owner", 303)
+	request(space, "action=rename-space&name=Denied", guest, 403)
+	request(space, "action=rename-space&name=Family2027", "owner", 303)
+	for _, p := range []string{"/?spaces=1", space, albumURL} {
+		for _, who := range []string{"owner", guest} {
+			body := request(p, "", who, 200).Body.String()
+			if !strings.Contains(body, "Family2027") || strings.Contains(body, "Family2026") {
+				t.Fatal("stale space name", p)
+			}
+			if strings.Contains(body, "rename-space") != (p == space && who == "owner") {
+				t.Fatal("incorrect rename controls")
+			}
+		}
+	}
 	delegated := request(space, "action=invite&role=editor", guest, 200)
 	link := regexp.MustCompile("invite=([0-9a-f-]{72})").FindString(delegated.Body.String())
 	if link == "" {

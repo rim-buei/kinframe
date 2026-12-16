@@ -1,6 +1,7 @@
 package library
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -16,6 +17,11 @@ func (a *app) invitePage(w http.ResponseWriter, r *http.Request, ui screen, invi
 	if inv.State != stateOpen {
 		return missing
 	}
+	profile, err := a.spaceProfile(ctx, inv.Space, inv.Name)
+	if err != nil {
+		return err
+	}
+	inv.Name = profile.Name
 	ui.Invite = invite
 	if action == "accept" {
 		// A previously issued link cannot outlive the issuer's authority.
@@ -63,14 +69,41 @@ func (a *app) spacesPage(w http.ResponseWriter, r *http.Request, ui screen, acti
 	if err != nil {
 		return err
 	}
+	for i, m := range ui.Spaces {
+		if m.Role == roleOwner {
+			continue
+		}
+		profile, e := a.spaceProfile(ctx, m.SK, m.Name)
+		if e != nil {
+			return e
+		}
+		ui.Spaces[i].Name = profile.Name
+	}
 	return a.renderPage(w, ui)
 }
 
 func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
 	ctx := r.Context()
 	sp := ui.Space.SK
-	var err error
+	profile, err := a.spaceProfile(ctx, sp, ui.Space.Name)
+	if err != nil {
+		return err
+	}
+	ui.Space.Name = profile.Name
 	switch action {
+	case "rename-space":
+		if ui.Space.Role != roleOwner {
+			return denied
+		}
+		if name == "" {
+			return invalid
+		}
+		profile.Name = name
+		ui.Space.Name = name
+		if err = a.save(ctx, ui.Space, profile); err != nil {
+			return err
+		}
+		return a.redirect(w, r, ui.Path)
 	case "membership":
 		return a.changeMembership(w, r, ui)
 	case "album":
@@ -174,4 +207,13 @@ func (a *app) changeMembership(w http.ResponseWriter, r *http.Request, ui screen
 		return err
 	}
 	return a.redirect(w, r, ui.Path)
+}
+
+// A shared name overrides membership and invite snapshots after the first rename.
+func (a *app) spaceProfile(ctx context.Context, sp, fallback string) (spaceProfile, error) {
+	p, err := get[spaceProfile](ctx, a, sp, "profile")
+	if errors.Is(err, missing) {
+		return spaceProfile{metadata: metadata{PK: sp, SK: "profile"}, Name: fallback}, nil
+	}
+	return p, err
 }
