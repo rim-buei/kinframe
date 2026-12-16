@@ -100,3 +100,13 @@ func TestProxyMount(t *testing.T) {
 		t.Fatal("cookie scope")
 	}
 }
+
+func TestFormatSize(t *testing.T) {
+	for n, want := range map[int64]string{
+		0: "0 B", 999: "999 B", 1000: "1 kB", 1500: "1.5 kB", 999949: "999.9 kB", 999950: "1 MB", 12345678: "12.3 MB", 1e9: "1 GB", 1e12: "1 TB", 1e15: "1 PB", 1e18: "1 EB",
+	} {
+		if got := formatSize(n); got != want {
+			t.Errorf("formatSize(%d) = %q, want %q", n, got, want)
+		}
+	}
+}

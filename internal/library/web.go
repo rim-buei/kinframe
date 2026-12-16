@@ -3,6 +3,7 @@ package library
 import (
 	"embed"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	"strings"
@@ -14,7 +15,7 @@ var markup string
 //go:embed upload.js gallery.js styles.css
 var assets embed.FS
 
-var page = template.Must(template.New("library").Funcs(template.FuncMap{"hidden": album.hidden}).Parse(markup))
+var page = template.Must(template.New("library").Funcs(template.FuncMap{"hidden": album.hidden, "formatSize": formatSize}).Parse(markup))
 
 type screen struct {
 	Prefix                    string
@@ -149,4 +150,19 @@ func (a *app) renderPage(w http.ResponseWriter, ui screen) error {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	return page.Execute(w, ui)
+}
+
+func formatSize(n int64) string {
+	if n < 1000 {
+		return fmt.Sprintf("%d B", n)
+	}
+	size := float64(n)
+	// Promote values that would round to 1000.0 in the current unit.
+	for _, unit := range []string{"kB", "MB", "GB", "TB", "PB", "EB"} {
+		size /= 1000
+		if size < 999.95 {
+			return strings.TrimSuffix(fmt.Sprintf("%.1f", size), ".0") + " " + unit
+		}
+	}
+	return fmt.Sprintf("%d B", n)
 }
