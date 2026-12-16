@@ -53,3 +53,21 @@ run "reject_bad_budget" {
   variables { monthly_budget_usd = 0 }
   expect_failures = [var.monthly_budget_usd]
 }
+
+run "topic_policy" {
+  command = plan
+  override_resource {
+    target          = aws_sns_topic.operations
+    override_during = plan
+    values          = { arn = "arn:aws:sns:ap-northeast-1:123456789012:kinframe-operations" }
+  }
+  assert {
+    condition = alltrue([
+      for statement in jsondecode(aws_sns_topic_policy.operations.policy).Statement :
+      alltrue([for action in flatten([statement.Action]) : contains([
+        "SNS:GetTopicAttributes", "SNS:SetTopicAttributes", "SNS:ListSubscriptionsByTopic", "SNS:Subscribe", "SNS:Publish"
+      ], action)])
+    ])
+    error_message = "SNS requires explicit topic actions."
+  }
+}

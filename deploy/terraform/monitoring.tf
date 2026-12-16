@@ -77,7 +77,17 @@ resource "aws_sns_topic_policy" "operations" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      { Effect = "Allow", Principal = { AWS = "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:root" }, Action = "SNS:*", Resource = aws_sns_topic.operations.arn },
+      {
+        Sid       = "TopicOwner"
+        Effect    = "Allow"
+        Principal = { AWS = "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:root" }
+        # SNS rejects service wildcards in topic policies.
+        Action = [
+          "SNS:GetTopicAttributes", "SNS:SetTopicAttributes",
+          "SNS:ListSubscriptionsByTopic", "SNS:Subscribe", "SNS:Publish"
+        ]
+        Resource = aws_sns_topic.operations.arn
+      },
       { Effect = "Allow", Principal = { Service = "cloudwatch.amazonaws.com" }, Action = "SNS:Publish", Resource = aws_sns_topic.operations.arn, Condition = { ArnLike = { "aws:SourceArn" = "arn:${data.aws_partition.current.partition}:cloudwatch:${var.region}:${data.aws_caller_identity.current.account_id}:alarm:${var.name}-*" } } },
       { Effect = "Allow", Principal = { Service = "events.amazonaws.com" }, Action = "SNS:Publish", Resource = aws_sns_topic.operations.arn }
     ]
