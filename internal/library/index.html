@@ -209,6 +209,7 @@
       <label hidden><input type="checkbox" data-all> Select page</label>
       <output></output>
       <div id="selection-actions">
+        <button type="button" data-save hidden>Save / Share</button>
         <button class="ghost" name="action" value="zip">Download ZIP (up to 300 MiB)</button>
         {{if .Edit}}
           {{if .Targets}}
@@ -222,10 +223,24 @@
   </details>
   {{end}}
 </div>
+{{if and $hot .Media}}
+<dialog id="save-files" aria-labelledby="save-title">
+  <h2 id="save-title">Save / Share</h2>
+  <p class="meta">Original files may include location data.</p>
+  <p role="status"></p>
+  <progress hidden aria-label="Download progress"></progress>
+  <div class="stack">
+    <button data-primary hidden></button>
+    <button class="ghost" data-dismiss>Cancel</button>
+  </div>
+  <details><summary>Save individually</summary><ul></ul></details>
+</dialog>
+<script defer src="{{$.Prefix}}/save.js"></script>
+{{end}}
 <section class="media-grid">
   {{range .Media}}{{if eq .State "ready"}}
   <figure class="media-item">
-    {{if $hot}}<label class="pick"><input aria-label="Select {{.Name}}" type="checkbox" name="item" value="{{.SK}}" form="selection"></label>{{end}}
+    {{if $hot}}<label class="pick"><input data-size="{{.Size}}" data-name="{{.Name}}" aria-label="Select {{.Name}}" type="checkbox" name="item" value="{{.SK}}" form="selection"></label>{{end}}
     <a data-details="{{.Name}}{{if .Captured}} · {{.Captured}}{{end}}"
       {{if eq .Kind "video"}}class="video-tile"{{end}}
       {{if and $hot (eq .Kind "video")}}

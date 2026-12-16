@@ -4,6 +4,11 @@ A private family photo and video library with Google sign-in, invitation
 links and album-level Glacier archiving. Keep thumbnails and previews
 available while originals are in cold storage.
 
+Select photos or videos and choose **Save / Share** to prepare originals
+in batches of up to 10 files and 50 MB. Tap **Share** to open the device
+share sheet or save files individually. Larger files open directly.
+**Download ZIP** remains available for selections up to 300 MiB.
+
 ## Architecture
 
 ```mermaid

@@ -12,7 +12,7 @@ import (
 //go:embed index.html
 var markup string
 
-//go:embed upload.js gallery.js styles.css
+//go:embed upload.js gallery.js save.js styles.css
 var assets embed.FS
 
 var page = template.Must(template.New("library").Funcs(template.FuncMap{"hidden": album.hidden, "formatSize": formatSize}).Parse(markup))
@@ -38,7 +38,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 	case "GET /healthz":
 		w.WriteHeader(204)
 		return nil
-	case "GET /upload.js", "GET /gallery.js", "GET /styles.css":
+	case "GET /upload.js", "GET /gallery.js", "GET /save.js", "GET /styles.css":
 		data, err := assets.ReadFile(r.URL.Path[1:])
 		if err != nil {
 			return err
