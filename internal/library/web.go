@@ -17,6 +17,7 @@ var assets embed.FS
 var page = template.Must(template.New("library").Funcs(template.FuncMap{"hidden": album.hidden}).Parse(markup))
 
 type screen struct {
+	Prefix                    string
 	Usage                     spaceUsage
 	ExportState, ExportURL    string
 	User                      session
@@ -57,7 +58,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 	}
 	q := r.URL.Query()
 	invite := q.Get("invite")
-	c, err := r.Cookie("__Host-session")
+	c, err := r.Cookie(a.cookieName("__Host-session"))
 	var ui screen
 	if err == nil {
 		ui.User, err = get[session](ctx, a, "session", digest(c.Value))
@@ -73,7 +74,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 		if path := sharedAlbumPath(r); path != "" {
 			ui.Path = "/login" + path[1:]
 		}
-		return renderPage(w, ui)
+		return a.renderPage(w, ui)
 	}
 	uid := ui.User.User
 	action := ""
@@ -88,8 +89,8 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 		if err = a.save(ctx, ui.User); err != nil {
 			return err
 		}
-		cookie(w, "__Host-session", "", -1)
-		return redirect(w, r, "/")
+		a.cookie(w, "__Host-session", "", -1)
+		return a.redirect(w, r, "/")
 	}
 	if invite != "" {
 		return a.invitePage(w, r, ui, invite, action)
@@ -102,15 +103,15 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 	if sp == "" {
 		if r.Method == "GET" && r.URL.RawQuery == "" {
 			key := lastSpaceKey(uid)
-			if c, e := r.Cookie(key); e == nil && spaceID.MatchString(c.Value) {
+			if c, e := r.Cookie(a.cookieName(key)); e == nil && spaceID.MatchString(c.Value) {
 				_, e = get[membership](ctx, a, uid, c.Value)
 				if e == nil {
-					return redirect(w, r, "/?space="+c.Value)
+					return a.redirect(w, r, "/?space="+c.Value)
 				}
 				if !errors.Is(e, missing) {
 					return e
 				}
-				cookie(w, key, "", -1)
+				a.cookie(w, key, "", -1)
 			}
 		}
 		return a.spacesPage(w, r, ui, action, name)
@@ -131,16 +132,20 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 	return a.albumPage(w, r, ui, al, action, name)
 }
 
-func redirect(w http.ResponseWriter, r *http.Request, to string) error {
-	http.Redirect(w, r, to, http.StatusSeeOther)
+func (a *app) redirect(w http.ResponseWriter, r *http.Request, to string) error {
+	http.Redirect(w, r, a.prefix+to, http.StatusSeeOther)
 	return nil
 }
 
 func lastSpaceKey(uid string) string { return "__Host-space-" + digest(uid)[:16] }
 
-func renderPage(w http.ResponseWriter, ui screen) error {
+func (a *app) renderPage(w http.ResponseWriter, ui screen) error {
+	ui.Prefix = a.prefix
+	if ui.Path != "" {
+		ui.Path = a.prefix + ui.Path
+	}
 	if ui.Space.SK != "" {
-		cookie(w, lastSpaceKey(ui.User.User), ui.Space.SK, 180*86400)
+		a.cookie(w, lastSpaceKey(ui.User.User), ui.Space.SK, 180*86400)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	return page.Execute(w, ui)

@@ -75,3 +75,28 @@ func TestSharedAlbumLogin(t *testing.T) {
 		t.Fatal("login did not preserve only the album destination")
 	}
 }
+
+func TestProxyMount(t *testing.T) {
+	a := app{prefix: "/photos", origin: "https://example.com"}
+	w := httptest.NewRecorder()
+	a.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
+	for _, s := range []string{`href="/photos/styles.css"`, `href="/photos/login?invite=`, `href="/photos/"`} {
+		if !strings.Contains(w.Body.String(), s) {
+			t.Errorf("missing %s", s)
+		}
+	}
+	w = httptest.NewRecorder()
+	ui := screen{User: session{User: "user"}, Space: membership{metadata: metadata{SK: "S-family"}}, Album: album{task: task{metadata: metadata{SK: "A-trip"}, State: stateHot}}, Path: "/?space=S-family&album=A-trip"}
+	if err := a.renderPage(w, ui); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{`data-share="/photos/?space=S-family&amp;album=A-trip"`, `src="/photos/gallery.js"`, `action="/photos/"`} {
+		if !strings.Contains(w.Body.String(), s) {
+			t.Errorf("missing %s", s)
+		}
+	}
+	c := w.Result().Cookies()[0]
+	if c.Path != "/photos/" || !c.Secure || !c.HttpOnly || !strings.HasPrefix(c.Name, "__Secure-kinframe-") {
+		t.Fatal("cookie scope")
+	}
+}

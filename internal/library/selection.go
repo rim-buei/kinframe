@@ -88,7 +88,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 	} else if err := a.save(ctx, writes...); err != nil {
 		return err
 	}
-	http.Redirect(w, r, path, 303)
+	http.Redirect(w, r, a.prefix+path, 303)
 	return nil
 }
 

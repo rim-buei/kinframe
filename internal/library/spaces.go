@@ -35,9 +35,9 @@ func (a *app) invitePage(w http.ResponseWriter, r *http.Request, ui screen, invi
 		if err = a.save(ctx, issuer, inv, member, mirror); err != nil {
 			return err
 		}
-		return redirect(w, r, "/?space="+inv.Space)
+		return a.redirect(w, r, "/?space="+inv.Space)
 	}
-	return renderPage(w, ui)
+	return a.renderPage(w, ui)
 }
 
 func (a *app) spacesPage(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
@@ -53,7 +53,7 @@ func (a *app) spacesPage(w http.ResponseWriter, r *http.Request, ui screen, acti
 		if err = a.save(ctx, membership{metadata: metadata{PK: uid, SK: sp}, Space: sp, Name: name, User: uid, Role: roleOwner}); err != nil {
 			return err
 		}
-		return redirect(w, r, "/?space="+sp)
+		return a.redirect(w, r, "/?space="+sp)
 	}
 	if action != "" {
 		return denied
@@ -63,7 +63,7 @@ func (a *app) spacesPage(w http.ResponseWriter, r *http.Request, ui screen, acti
 	if err != nil {
 		return err
 	}
-	return renderPage(w, ui)
+	return a.renderPage(w, ui)
 }
 
 func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
@@ -81,7 +81,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 		if err = a.save(ctx, ui.Space, album{task: task{metadata: metadata{PK: sp, SK: al}, Space: sp, State: stateHot}, Album: al, Name: name}); err != nil {
 			return err
 		}
-		return redirect(w, r, ui.Path+"&album="+al)
+		return a.redirect(w, r, ui.Path+"&album="+al)
 	case "invite":
 		role := r.PostFormValue("role")
 		if !ui.Space.canInvite(role) {
@@ -91,7 +91,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 		if err = a.save(ctx, ui.Space, invitation{metadata: metadata{PK: "invite", SK: digest(token), Expires: now() + 604800}, Issuer: ui.User.User, Name: ui.Space.Name, Space: sp, Role: role, State: stateOpen}); err != nil {
 			return err
 		}
-		ui.Link = a.origin + "/?invite=" + token
+		ui.Link = a.origin + a.prefix + "/?invite=" + token
 	case "":
 	default:
 		return invalid
@@ -120,7 +120,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 	if err != nil {
 		return err
 	}
-	return renderPage(w, ui)
+	return a.renderPage(w, ui)
 }
 
 func (a *app) changeMembership(w http.ResponseWriter, r *http.Request, ui screen) error {
@@ -155,5 +155,5 @@ func (a *app) changeMembership(w http.ResponseWriter, r *http.Request, ui screen
 	if err = a.save(ctx, member, mirror); err != nil {
 		return err
 	}
-	return redirect(w, r, ui.Path)
+	return a.redirect(w, r, ui.Path)
 }

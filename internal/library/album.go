@@ -56,7 +56,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if err != nil {
 		return err
 	}
-	return renderPage(w, ui)
+	return a.renderPage(w, ui)
 }
 
 func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
@@ -104,5 +104,5 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 	default:
 		return a.changeMedia(w, r, ui, action)
 	}
-	return redirect(w, r, ui.Path)
+	return a.redirect(w, r, ui.Path)
 }

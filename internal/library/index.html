@@ -1,4 +1,4 @@
-{{define "brand"}}<a href="/" class="brand" aria-label="kinframe home">
+{{define "brand"}}<a href="{{$.Prefix}}/" class="brand" aria-label="kinframe home">
   <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round">
     <path d="M4 7v15a2 2 0 0 0 2 2h15"/>
     <rect x="8" y="3" width="17" height="17" rx="3"/>
@@ -9,7 +9,7 @@
 {{define "header"}}
 <header class="mast">
   <div class="wrap">
-    {{template "brand"}}
+    {{template "brand" .}}
     <details class="account">
       <summary aria-label="Account menu">
         <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7">
@@ -18,8 +18,8 @@
         <span>{{.User.Name}}</span>
       </summary>
       <div class="menu">
-        <a href="/?spaces=1">Switch space</a>
-        <form action="/" method="post"><button name="action" value="logout">Sign out</button></form>
+        <a href="{{$.Prefix}}/?spaces=1">Switch space</a>
+        <form action="{{$.Prefix}}/" method="post"><button name="action" value="logout">Sign out</button></form>
       </div>
     </details>
   </div>
@@ -31,23 +31,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}Invitation{{else if .User.User}}Your spaces{{else}}Sign in{{end}} · kinframe</title>
-  <link rel="stylesheet" href="/styles.css">
-  {{if .User.User}}<script defer src="/gallery.js"></script>{{end}}
+  <link rel="stylesheet" href="{{$.Prefix}}/styles.css">
+  {{if .User.User}}<script defer src="{{$.Prefix}}/gallery.js"></script>{{end}}
 </head>
 {{if or (not .User.User) .Invite}}
 <body class="centered">
   <main class="welcome">
-    {{template "brand"}}
+    {{template "brand" .}}
     {{if .User.User}}
       <h1>Space invitation</h1>
       <p>Signed in as {{.User.Name}}</p>
       <form method="post"><button class="btn btn-block" name="action" value="accept">Accept invitation</button></form>
-      <form method="post" action="/"><button class="ghost btn-block" name="action" value="logout">Sign out</button></form>
+      <form method="post" action="{{$.Prefix}}/"><button class="ghost btn-block" name="action" value="logout">Sign out</button></form>
     {{else}}
       <h1>Sign in</h1>
       <p>Access your shared albums.</p>
       <div class="login-actions">
-      <a href="{{if .Path}}{{.Path}}{{else}}/login?invite={{.Invite}}{{end}}" class="google"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9A6.1 6.1 0 0 1 12 18.6a6.6 6.6 0 1 1 4.5-11.4l3.1-3.1A11 11 0 1 0 12 23c6.4 0 10.5-4.5 10.5-10.8Z"/></svg>Continue with Google</a>
+      <a href="{{if .Path}}{{.Path}}{{else}}{{$.Prefix}}/login?invite={{.Invite}}{{end}}" class="google"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9A6.1 6.1 0 0 1 12 18.6a6.6 6.6 0 1 1 4.5-11.4l3.1-3.1A11 11 0 1 0 12 23c6.4 0 10.5-4.5 10.5-10.8Z"/></svg>Continue with Google</a>
       </div>
     {{end}}
   </main>
@@ -72,7 +72,7 @@
     </div>
     <ul class="space-list">
       {{range .Spaces}}
-      <li><a href="/?space={{.SK}}">
+      <li><a href="{{$.Prefix}}/?space={{.SK}}">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 5h8l2 2h10v13H2z"/></svg>
         <strong>{{.Name}}</strong><span class="role-tag">{{.Role}}</span>
       </a></li>
@@ -126,8 +126,8 @@
 <section id="albums">
   <div class="album-grid">
     {{range .Albums}}{{if not (hidden .)}}
-    <a class="album-card" href="/?space={{.Space}}&amp;album={{.SK}}">
-      <img loading="lazy" alt="" src="/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
+    <a class="album-card" href="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
+      <img loading="lazy" alt="" src="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
       <strong>{{.Name}}</strong>
       {{if ne .State "hot"}}<span class="state">{{.State}}</span>{{end}}
     </a>
@@ -143,12 +143,12 @@
   <article class="removed">
     <strong>{{.Name}}</strong> · {{if eq .State "album-trash"}}Trash{{else}}Deletion failed{{end}}
     {{if eq .State "album-trash"}}
-    <form method="post" action="/?space={{.Space}}&amp;album={{.SK}}"><button class="ghost" name="action" value="album-undo">Recover album</button></form>
+    <form method="post" action="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}"><button class="ghost" name="action" value="album-undo">Recover album</button></form>
     {{end}}
     {{if $.Manage}}
     <details class="danger-zone">
       <summary>Delete forever</summary><p>Permanent deletion cannot be undone.</p>
-      <form method="post" class="stack" action="/?space={{.Space}}&amp;album={{.SK}}">
+      <form method="post" class="stack" action="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
         <input required name="confirm" aria-label="Confirm album title" placeholder="Type the album title">
         <button class="danger" name="action" value="album-purge">Confirm deletion</button>
       </form>
@@ -163,7 +163,7 @@
 {{define "album"}}
 {{$hot := eq .Album.State "hot"}}
 <div class="trail">
-  <a class="back" href="/?space={{.Space.SK}}">{{.Space.Name}}</a>
+  <a class="back" href="{{$.Prefix}}/?space={{.Space.SK}}">{{.Space.Name}}</a>
   <button class="ghost" data-share="{{.Path}}" hidden>Share</button>
 </div>
 <div class="flash" data-share-result role="status" hidden></div>
@@ -179,7 +179,7 @@
       <input type="file" aria-label="Photos and videos" multiple required accept="image/*,video/*">
       <button>Upload</button><output></output>
     </form>
-    <script defer src="/upload.js"></script>
+    <script defer src="{{$.Prefix}}/upload.js"></script>
   </details>
   <details class="album-edit" name="album-tools">
     <summary class="outline">Edit</summary>

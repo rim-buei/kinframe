@@ -24,13 +24,13 @@ import (
 )
 
 type app struct {
-	db                                     *dynamodb.Client
-	queue                                  *sqs.Client
-	objects                                *storage.S3Store
-	signer                                 *s3.PresignClient
-	table, queueURL, bucket, origin, admin string
-	oidc                                   auth.OIDCClient
-	seal                                   *auth.Sealer
+	db                                             *dynamodb.Client
+	queue                                          *sqs.Client
+	objects                                        *storage.S3Store
+	signer                                         *s3.PresignClient
+	table, queueURL, bucket, origin, prefix, admin string
+	oidc                                           auth.OIDCClient
+	seal                                           *auth.Sealer
 }
 
 type loginSettings struct {
@@ -91,11 +91,17 @@ func Start() {
 	if a.admin == "" || !strings.HasPrefix(a.origin, "https://") {
 		log.Fatal("missing administrator or site URL")
 	}
+	base, err := url.Parse(a.origin)
+	if err != nil || base.Host == "" {
+		log.Fatal("invalid public URL")
+	}
+	a.prefix = strings.TrimSuffix(base.Path, "/")
+	a.origin = "https://" + base.Host
 	a.seal, err = auth.NewSealer(settings.SessionSecret)
 	if err != nil {
 		log.Fatal(err)
 	}
-	a.oidc, err = auth.NewOIDC(ctx, a.origin, settings.ClientID, settings.ClientSecret)
+	a.oidc, err = auth.NewOIDC(ctx, a.origin+a.prefix, settings.ClientID, settings.ClientSecret)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -130,8 +136,8 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func cookie(w http.ResponseWriter, name, value string, age int) {
-	http.SetCookie(w, &http.Cookie{Name: name, Value: value, MaxAge: age, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+func (a *app) cookie(w http.ResponseWriter, name, value string, age int) {
+	http.SetCookie(w, &http.Cookie{Name: a.cookieName(name), Value: value, MaxAge: age, Path: a.prefix + "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
 
 // Invitations concatenate two UUIDs. Reject malformed tokens before
@@ -169,18 +175,18 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	cookie(w, "__Host-state", token, 600)
+	a.cookie(w, "__Host-state", token, 600)
 	http.Redirect(w, r, dest, 302)
 	return nil
 }
 
 func (a *app) callback(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
-	c, err := r.Cookie("__Host-state")
+	c, err := r.Cookie(a.cookieName("__Host-state"))
 	if err != nil || c.Value != r.URL.Query().Get("state") {
 		return denied
 	}
-	cookie(w, "__Host-state", "", -1)
+	a.cookie(w, "__Host-state", "", -1)
 	st, err := auth.OpenState(a.seal, c.Value, auth.ProviderGoogle)
 	if err != nil {
 		return denied
@@ -222,7 +228,7 @@ func (a *app) callback(w http.ResponseWriter, r *http.Request) error {
 	if err = a.save(ctx, session{metadata: metadata{PK: "session", SK: digest(token), Expires: now() + 2592000}, User: uid, Name: user.Email}); err != nil {
 		return err
 	}
-	cookie(w, "__Host-session", token, 2592000)
+	a.cookie(w, "__Host-session", token, 2592000)
 	dest := "/"
 	if st.AlbumPath != "" {
 		dest = st.AlbumPath
@@ -230,6 +236,13 @@ func (a *app) callback(w http.ResponseWriter, r *http.Request) error {
 	if st.ReturnTo != "" {
 		dest = "/?invite=" + url.QueryEscape(st.ReturnTo)
 	}
-	http.Redirect(w, r, dest, 303)
+	http.Redirect(w, r, a.prefix+dest, 303)
 	return nil
+}
+
+func (a *app) cookieName(name string) string {
+	if a.prefix == "" {
+		return name
+	}
+	return "__Secure-kinframe-" + strings.TrimPrefix(name, "__Host-")
 }

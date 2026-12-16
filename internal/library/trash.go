@@ -53,7 +53,7 @@ func (a *app) albumTrash(w http.ResponseWriter, r *http.Request, ui screen, acti
 	if al.State == stateDeleting {
 		a.notify(r.Context(), al)
 	}
-	http.Redirect(w, r, "/?space="+al.Space, 303)
+	http.Redirect(w, r, a.prefix+"/?space="+al.Space, 303)
 	return nil
 }
 
