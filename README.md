@@ -1,19 +1,15 @@
 # kinframe
 
-A private family photo and video library with Google sign-in, invitation
-links and album-level Glacier archiving. Keep thumbnails and previews
-available while originals are in cold storage.
+kinframe is a private photo and video library for families, hosted in your
+own AWS account. Archive an entire album to S3 Glacier Flexible Retrieval
+and keep browsing thumbnails and previews. Restore the originals when you
+need full-resolution downloads or video playback.
 
-Select photos or videos and choose **Save / Share** to prepare originals
-in batches of up to 10 files and 50 MB. Tap **Share** to open the device
-share sheet or save files individually. Larger files open directly.
-**Download ZIP** remains available for selections up to 300 MiB.
+- Sign in with Google and invite family members to a space by link.
+- Upload from a phone, choose album covers and share albums with members.
+- Save originals individually, share a selection or download a ZIP.
 
-Use **Set as cover** in the gallery menu. Link previews are off by default.
-An owner or admin can enable **Shared link preview** for that cover, then
-use **Share** to generate a link. Anyone with the link can fetch the cover
-thumbnail. The album still requires membership. Changing or removing the
-cover disables previews. Messaging apps may retain cached copies.
+[Use kinframe](docs/library.md) · [Deploy with Terraform](docs/terraform.md) · [Operate and recover](docs/operations.md)
 
 ## Architecture
 
@@ -33,19 +29,19 @@ flowchart TD
     Worker <-->|Metadata and job state| DB
 ```
 
-The web Lambda checks permissions and signs S3 requests. Media travels
-directly between the browser and S3. The worker archives only originals
-to S3 Glacier Flexible Retrieval, so families can still browse previews.
+The web Lambda checks access and issues short-lived S3 URLs. Browsers
+transfer originals directly to and from S3. A worker Lambda processes
+uploads, creates previews and handles archive and restore jobs.
 
-## Deployment
+[Explore the architecture](docs/serverless.md) · [Run local checks](docs/serverless.md#local-checks)
 
-**First deployment?** [Use your AWS administrator profile](deploy/iam/README.md).
+## First deployment
 
-[Deploy with Terraform](docs/terraform.md) · [Architecture and operations](docs/serverless.md)
+Start with the [AWS account setup](deploy/iam/README.md), then follow the
+[Terraform guide](docs/terraform.md). Test with disposable files before
+[opening the library to your family](docs/operations.md#before-opening-the-library).
 
-Start with a fresh stack and disposable photos.
-Real AWS deployment and recovery testing are still pending.
-
-Follow the [setup guide](docs/terraform.md) to configure Google sign-in,
-bootstrap the private Terraform state bucket and preview the deployment. Complete the [production checklist](docs/operations.md)
-before importing originals.
+**Keep a separate copy of your originals.** The stack backs up DynamoDB
+metadata. Archiving changes the storage class of your media and creates
+no additional copy. The default USD 5 monthly budget sends account-wide
+alerts. AWS charges can exceed that amount.

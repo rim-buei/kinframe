@@ -1,29 +1,52 @@
 # Production checklist and recovery
 
-Use the [deployment guide](terraform.md) first. Keep production closed to
-family uploads until the following checks pass with disposable files.
+[Deploy](terraform.md) · [Verify the application](serverless.md#acceptance-checklist) · [Recover metadata](#recovery-drill)
+
+**Keep independent copies of family photos and videos.** The backup plan
+protects DynamoDB metadata. Glacier changes where originals are stored.
+Neither can recover a permanently deleted S3 object.
 
 ## Before opening the library
 
-- Verify the account, region, unique backend key, private versioned state
-  bucket and lock file access. Check the plan for replacements. Never use
-  force-unlock without confirming the writer has stopped.
-- Enable DynamoDB coverage in AWS Backup in the deployment region. Check
-  that the vault receives a completed recovery point for the correct table.
-  The plan runs at 03:00 UTC daily and retains points for 35 days. PITR
-  is also enabled. An alarm cannot prove that the first backup ran.
-- Confirm the SNS email subscription and any billing confirmation emails.
-  Publish a test message to the `operations_topic` output and verify delivery.
-  Test a failed job and the alarm path in staging. Do not put private data,
-  invitation URLs, OAuth codes or presigned URLs into notifications.
-- Run the [acceptance checklist](serverless.md#acceptance-checklist) with
-  two Google accounts, including sign-in from an invitation in a private
-  window. Verify cross-space and revoked-member access is denied. Check
-  that the web role cannot delete media and that the worker cannot
-  read the login secret. Test the real signed
-  POST, CORS, EventBridge delivery and Glacier restore.
-- Perform the recovery drill below. Record the recovery point, test results,
-  elapsed recovery time and the operator. Repeat after schema changes.
+Use disposable files until you have verified these items.
+
+- [ ] Confirm the AWS account, region, state bucket and backend key.
+      Verify bucket versioning and lock file access. Investigate unexpected
+      replacements. Only force-unlock after confirming the writer has stopped.
+- [ ] Enable DynamoDB coverage in AWS Backup in the deployment region.
+      Confirm the vault contains a completed recovery point for the correct
+      table. The daily plan runs at 03:00 UTC and retains points for 35 days.
+      DynamoDB point-in-time recovery (PITR) is also enabled.
+- [ ] Confirm the SNS subscription and any billing confirmation emails.
+      Send a test message and verify delivery. Test the alarm path with a
+      failed job in staging.
+- [ ] Run the [acceptance checklist](serverless.md#acceptance-checklist).
+      Verify that the web role cannot delete media and the worker cannot
+      read the login secret.
+- [ ] Complete the [recovery drill](#recovery-drill). Record the recovery
+      point, results, elapsed time and operator. Repeat after schema changes.
+
+Run these checks from `deploy/terraform` with the deployment profile and
+region active. The health endpoint checks the web route. Test a real
+upload separately to verify storage and worker processing.
+
+```sh
+aws sts get-caller-identity
+curl -sS -o /dev/null -w '%{http_code}\n' "$(terraform output -raw site)/healthz"
+terraform output -raw operations_topic
+echo
+```
+
+Expect HTTP 204. After verifying the destination topic, send a test
+notification to its subscribers.
+
+```sh
+aws sns publish --topic-arn "$(terraform output -raw operations_topic)" \
+  --message "kinframe operations delivery test"
+```
+
+Keep private data, invitation and preview links, OAuth codes and signed
+URLs out of notifications and incident reports.
 
 ## Alerts and response
 
@@ -62,25 +85,43 @@ Release tags are immutable. Periodically compare tagged digests with both
 deployed functions, other environments and rollback records. Remove only
 confirmed unused releases. Never untag a live digest.
 
+The owner's **Storage usage** panel counts original and derivative bytes
+including trash until deletion succeeds. It excludes staging objects,
+exports and failed imports. Use AWS billing data to reconcile charges.
+Keep lifecycle expiration scoped to `incoming/` and `exports/`.
+
+## Troubleshooting
+
+| Symptom | First checks |
+| --- | --- |
+| Sign-in fails | Compare [the exact callback](terraform.md#google-reports-redirect_uri_mismatch) and Google client. Confirm the account is invited or eligible for first login. |
+| Forms return 403 | Use the URL from `terraform output -raw site`. Verify membership, role and the browser Origin forwarded by the proxy. |
+| Sign-in works but styles or uploads fail | Check the [public path](terraform.md#custom-url), proxy routing and S3 CORS origin. Inspect GET and POST separately. |
+| Uploads stay pending | Check for an incoming object, the EventBridge rule, queue age and worker errors. Confirm the original transfer completed before retrying. |
+| Originals remain unavailable | Check the album state and worker logs. Retrievals are asynchronous. For a failed transition, correct the cause and choose **Restore originals**. |
+
 ## Recovery drill
 
-Only DynamoDB metadata and Terraform state have recovery protection.
-Glacier changes the storage class of the original. It does not create a
-second copy. Once media is purged, restoring metadata cannot recover it.
+1. Upload a disposable photo. Wait for processing and record its album ID,
+   media ID, byte size and SHA-256. Keep the object for the entire drill.
+2. Choose a point after the upload. Restore DynamoDB with PITR or AWS
+   Backup to a **new isolated table**. Leave the app and queues disconnected.
+3. Verify the restored row against the recorded values. Confirm the S3
+   original and derivatives still exist and the original's checksum matches.
+4. Record the result and the time needed to recover. If the restored
+   metadata points to missing objects, identify a separate source for
+   those files before attempting a cutover.
 
-1. Upload a disposable photo, wait for processing and record the album ID,
-   media ID, size and SHA-256. Keep the object in the library during the drill.
-2. Restore DynamoDB to a **new isolated table** using PITR or a recovery
-   point taken after the upload. Do not connect queues or the public app.
-   Compare the restored row with the recorded values and confirm that the
-   primary S3 original and derivatives still exist. Verify the checksum of
-   the test original.
-3. Before a real cutover, pause writes and workers. Reconcile restored rows
-   against current S3 objects, storage classes and usage. Flag missing media.
-   Review pending jobs, trash deadlines and access revocations. Remove
-   restored sessions and invitations before allowing sign-in.
-4. Verify the DueWork index, TTL, PITR, backup plan, IAM, alarms and queue
-   targets on the replacement resources. Review Terraform state and plan
-   with the replacement identifiers before switching traffic. Keep the old
-   resources and state until rollback is no longer needed. Full environment
-   cutover is a manual operation.
+### Before a real cutover
+
+Pause writes and workers. Reconcile restored rows with current S3 objects,
+storage classes, usage totals, pending jobs and trash deadlines. Restoring
+older metadata may bring back revoked access. Review the administrator,
+memberships and shared cover tokens. Invalidate restored sessions and
+invitations before allowing sign-in.
+
+Verify the `DueWork` index, TTL, PITR, backup plan, IAM, alarms and queue
+targets on the replacement resources. Review the Terraform plan against
+the replacement identifiers. Keep the old resources and state available
+until the new environment passes the acceptance checks and rollback is
+no longer needed. Cutover is manual.

@@ -1,0 +1,84 @@
+# Using kinframe
+
+A **space** groups albums and the people who can see them. Everyone in a
+space can browse all its albums. Use separate spaces for different audiences.
+
+## Sign in and invite family
+
+Sign in with Google. If someone sent you an invitation, open it with the
+account you want to use and choose **Accept invitation**. Each link works
+once and expires after seven days.
+
+The home page remembers the last space you visited for up to 180 days per
+account in that browser. Open the account menu and choose **Switch space**
+to see your other spaces. A direct album link takes you to that album.
+
+| Role | What you can do |
+| --- | --- |
+| Viewer | Browse albums, share member links and download available originals. |
+| Editor | Everything a viewer can do, plus create and rename albums, upload, move and recover media, choose covers and manage active albums. |
+| Admin | Everything an editor can do, plus invite viewers and editors, manage shared cover previews, archive, restore and permanently delete items. |
+| Owner | Everything an admin can do, plus invite admins, change roles, remove members, rename the space and see storage usage. |
+
+To invite someone, open **Members**, choose a role and select **Create
+single-use invite**. Send the link privately. To rename the space or check
+usage, open **Settings** beside **New album**. Usage includes items in
+trash until deletion completes.
+
+## Organize an album
+
+Choose **New album**, enter a title and select **Create album**. Albums
+appear in **Recently updated** order. Use **Sort by** to reverse the order
+or sort by name. Albums without a recorded update appear last in either
+date order until edited.
+
+- **Upload** accepts multiple photos and videos, up to 100 MiB each.
+  Keep the page open while files transfer and previews are prepared.
+  The album reopens automatically on success. Use **Retry failed** for
+  failed transfers. If processing takes over ten minutes, choose **View
+  album** and check back later. Avoid uploading pending files again.
+- **Select** lets you work with up to 48 items on the current page.
+  To move items, choose an active album in the same space and select
+  **Move selected**. The picker checks up to 48 destination candidates.
+- Open the **•••** menu on a thumbnail and choose **Set as cover**.
+  Moving or deleting that item returns the album to automatic selection.
+
+## Share a link or send files
+
+**Share** at the top of the album sends a link. Recipients need space
+membership to open it. Invite new members separately.
+
+**Shared link preview** is off by default. After choosing a cover, an
+owner or admin can enable the preview and use **Share** to copy a new
+link. Anyone with that link can fetch the cover thumbnail without signing
+in. Disabling the preview, changing the cover or moving the album to
+trash revokes that preview. Messaging apps may keep cached copies.
+
+| Goal | Action |
+| --- | --- |
+| Save one original | Open a photo or video and choose **Download**. |
+| Send several originals | Choose **Select → Save / Share**. Once ready, tap **Share** and choose an app or save option. |
+| Save files individually | In **Save / Share**, open **Save individually**. Available destinations depend on your device. |
+| Download a ZIP | Choose **Select → Download ZIP** for up to 300 MiB. Use **Refresh** while it is preparing, then **Download ZIP**. |
+
+**Save / Share** prepares up to 10 files and 50 MB per batch. Open larger
+files individually. Originals can include location data. Anyone who
+receives a copy can keep it after you revoke access to the space.
+
+## Archive, restore and delete
+
+- **Album settings → Archive originals in Glacier** moves originals to
+  cold storage. Thumbnails and previews remain visible. Videos show a
+  still preview. Use **Restore originals** before uploading, downloading
+  originals or playing videos. Restoration runs in the background.
+- **Move selected to trash** removes items from the gallery. Open
+  **Trash** in the album to recover them. Restore archived originals
+  before managing individual items in trash.
+- To recover a whole album, find it below the album grid and choose
+  **Recover album**. Items already in trash keep their own deadlines.
+
+Trash expires after 30 days. **Delete forever** is irreversible. Permanent
+album deletion requires the exact title. Keep independent copies of media
+you cannot replace.
+
+[Deployment](terraform.md) · [Operations and recovery](operations.md)

@@ -1,28 +1,28 @@
 # Deploy kinframe with Terraform
 
-This is a standalone deployment of the [serverless runtime](serverless.md).
-Terraform creates a new distribution, library table and private bucket. It does not migrate existing resources or photos.
+For a new library, follow the steps below in order. For an existing library,
+go to [Updates and recovery](#updates-and-recovery). The application stack
+creates its own resources and starts with an empty library.
 
 ## Prerequisites
 
-Use an existing **AWS administrator profile** for the first deployment.
-[Select and verify the profile](../deploy/iam/README.md) if needed. Keep
-that profile active for all commands below. No dedicated role is required.
-
-- Terraform 1.10 or newer in the 1.x series, Bash, AWS CLI v2, Docker
-  with Buildx and a running daemon. Run from a trusted local checkout.
-  The build targets Linux amd64. Other hosts need compatible emulation.
-- Use the same AWS account and region for the CLI and Terraform. If you
-  prefer a separate deployment role, follow the [optional IAM guide](../deploy/iam/dedicated-role.md).
-- A Google OAuth web client and an existing Secrets Manager secret in the
-  deployment region. Follow [the login secret instructions](serverless.md#login-secret). Use the default Secrets Manager key. The JSON fields are
-  `client_id`, `client_secret` and `session_secret`. The session key must be
-  at least 32 bytes. The secret **name** is the only secret input to
-  Terraform. The Web function reads its value at cold start.
+- Follow the [AWS account setup](../deploy/iam/README.md) to select an
+  administrator profile. Keep the same profile and shell for all steps.
+  A [dedicated deployment role](../deploy/iam/dedicated-role.md) is optional.
+- Install Terraform 1.10 or later in the 1.x series, AWS CLI v2, Bash and
+  Docker with Buildx. Start the Docker daemon. The build targets Linux
+  amd64, so other hosts need compatible emulation.
+- Create a Google OAuth **Web application** client. Follow
+  [Login secret](serverless.md#login-secret) to store its credentials in
+  AWS Secrets Manager in the deployment region. You will register the
+  callback once Terraform reports the public URL.
 
 ## First deployment
 
-From the repository root:
+### Configure the library
+
+Run these commands from the repository root. Replace the region if needed.
+Check the account ID and identity before creating resources.
 
 ```sh
 export AWS_REGION=ap-northeast-1
@@ -31,33 +31,27 @@ cd deploy/terraform
 cp -n terraform.tfvars.example terraform.tfvars
 ```
 
-Edit `terraform.tfvars`. Set `admin_email` to the verified Gmail or Google
-Workspace account for first sign-in. Set `region` explicitly if using a
-different region. The default name is `kinframe`. Choose a unique name
-for each environment and use separate state. Keep the name, account and
-region stable after deployment.
+Edit `terraform.tfvars`. The CLI, secret and Terraform must use the same
+account and region. Keep credentials and secret values out of this file.
 
-New installations use predictable S3 names. With the defaults they are
-`kinframe-state-<account-id>-ap-northeast-1` and
-`kinframe-media-<account-id>-ap-northeast-1`. Use one state bucket per
-account and region with a separate key for each library. Terraform keeps
-existing bucket names to avoid replacing stored data.
-
-Review the [production checklist](operations.md) and set the operations
-mailbox and account budget. Media is not backed up. Existing invitations from
-releases without issuer tracking must be reissued.
+| Setting | What to enter |
+| --- | --- |
+| `admin_email` | Verified Gmail or Google Workspace address for the [first login](serverless.md#first-login). |
+| `name`, `region` | Defaults are `kinframe` and `ap-northeast-1`. Choose a unique name per environment and keep both values stable. |
+| `login_secret` | Name of the regional secret. Defaults to `kinframe/login`. |
+| `alert_email` | Optional operations mailbox. Defaults to `admin_email`. |
+| `monthly_budget_usd` | Account-wide alert threshold. Defaults to USD 5. See [Costs](operations.md#costs). |
+| `public_base_url` | Leave unset for CloudFront. See [Custom URL](#custom-url) for an existing reverse proxy. |
 
 ### Bootstrap state
 
-**Already created the state bucket?** If `library.tfbackend` exists and you
-verified the S3 backend, skip to [Deploy the application](#deploy-the-application).
-Keep the same backend key.
+**Already have a state bucket?** Use its existing `library.tfbackend` file
+and the correct key. Skip to [Deploy the application](#deploy-the-application).
+A new key makes Terraform see an empty environment.
 
-The application requires an S3 backend with native lock files. From
-`deploy/terraform`, create the state bucket **once** with the separate
-bootstrap root. Keep its small local state encrypted and backed up off-host.
-If using an existing private, versioned bucket, skip bootstrap and supply
-`bucket` and `region` in `library.tfbackend` instead.
+The bootstrap module creates a private, versioned state bucket once per
+account and region. Its own state stays local. Keep an encrypted backup
+of that state off the deployment machine. From `deploy/terraform`, run:
 
 ```sh
 export TF_VAR_region="$AWS_REGION"
@@ -65,21 +59,22 @@ terraform -chdir=../state init
 terraform -chdir=../state plan -out=state.tfplan
 ```
 
-Check the plan for one state bucket and its settings. The next command
-creates the resources immediately.
+Expect one bucket named `kinframe-state-<account-id>-<region>` and its
+settings. Review the plan before applying. Applying a saved plan starts
+immediately.
 
 ```sh
 terraform -chdir=../state apply state.tfplan
 terraform -chdir=../state output -raw backend > library.tfbackend
 ```
 
-Use a unique, stable key per environment. Never commit backend
-inputs, state, plans or credentials. Keep Lambda roles out of this bucket.
-For an existing local deployment, back up state, add `-migrate-state` to
-the application init command and verify the resulting plan before applying.
-Do not initialize a second, empty state for an existing library.
+Use a separate key per library. Keep backend files, plans and state out
+of Git. Lambda execution roles should have no access to the state bucket.
 
 ### Deploy the application
+
+Continue in `deploy/terraform`. The application uses the S3 backend with
+native state locking. Keep the same key on subsequent runs.
 
 ```sh
 terraform init -backend-config=library.tfbackend -backend-config=key=kinframe/prod.tfstate
@@ -87,63 +82,98 @@ terraform validate
 terraform plan -out=deploy.tfplan
 ```
 
-Review IAM changes and costs. Apply the saved plan only if the account,
-region and changes match your expectations.
+Review the account, region, IAM changes, storage and costs. The default
+media bucket name is `kinframe-media-<account-id>-<region>`. Terraform
+preserves the names of existing managed buckets. Investigate unexpected
+replacements before proceeding.
+
+Keep the checkout unchanged between plan and apply. Terraform runs
+[publish.sh](../deploy/terraform/publish.sh) locally to build and push
+one immutable image to ECR. Both Lambda functions use the same digest.
 
 ```sh
 terraform apply deploy.tfplan
 terraform output -raw google_callback
+echo
 terraform output -raw site
+echo
 ```
 
-Use the same working directory and unchanged sources for plan and apply.
-Apply creates an immutable ECR repository and runs [publish.sh](../deploy/terraform/publish.sh)
-locally. It builds and pushes one image, then deploys both functions by
-digest. CloudFront propagation may take several minutes.
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/clients),
+   select the web client from the login secret. Add the exact
+   `google_callback` value to **Authorized redirect URIs**.
+2. Open the `site` URL and sign in with the configured administrator
+   account. Allow a few minutes for the distribution to become available.
+3. Run the [acceptance checklist](serverless.md#acceptance-checklist) and
+   [recovery drill](operations.md#recovery-drill) with disposable media.
 
-Register the exact `google_callback` output as a Google authorized redirect
-URI. Open `site` and sign in. Complete the
-[acceptance checklist](serverless.md#acceptance-checklist) with disposable
-media and complete the [recovery drill](operations.md#recovery-drill) before importing originals. The `bucket`, `table` and `image` outputs
-identify the deployed resources.
+### Custom URL
+
+To serve kinframe at `https://example.com/photos/`, first deploy with the
+default URL. Configure your existing HTTPS reverse proxy separately.
+Terraform configures the application's public URL, OAuth callback and S3
+CORS origin. It leaves DNS, TLS and proxy routing to you.
+
+1. Use `terraform output -raw cloudfront_host` as the HTTPS upstream.
+   Use the upstream hostname for the upstream Host header and TLS.
+2. Redirect `/photos` to `/photos/` with the query string intact. Strip
+   the prefix when forwarding, so `/photos/healthz` reaches `/healthz`.
+   Preserve methods, bodies, query strings, the browser's Origin header
+   and kinframe cookies. Pass through Set-Cookie and redirects. Disable
+   shared caching. Only use a host whose other applications you trust.
+3. Verify that `https://example.com/photos/healthz` returns HTTP 204.
+   Add `https://example.com/photos/auth/callback/google` to the Google
+   client before switching. Keep the old callback during the rollout.
+4. Set `public_base_url = "https://example.com/photos"` **without** a
+   trailing slash. Repeat the plan and apply steps. Check `site` and
+   `google_callback`, sign in again and test an upload and a shared link.
+
+Use the new site for sign-in and uploads. The browser origin for this
+example is `https://example.com`. Only the callback and application URLs
+include the path. To roll back, unset `public_base_url` and apply again
+before removing the proxy route.
 
 ### Google reports redirect_uri_mismatch
 
-Start a fresh sign-in from the CloudFront site. On Google's error page,
-compare the request's `client_id` with the web client in
-[Google Auth Platform](https://console.cloud.google.com/auth/clients).
-Check **Authorized redirect URIs** on that exact client against the output
-of `terraform output -raw google_callback`, including the path and trailing
-slash. The callback ends in `/auth/callback/google` with no final slash.
-[Google advises allowing time for changes to propagate](https://support.google.com/cloud/answer/15549257).
-If you changed the client credentials in Secrets Manager, follow the
-rotation steps below. Editing only the URI requires no Lambda update.
+Compare the failing request's `client_id` with the web client you edited.
+Compare its redirect URI with `terraform output -raw google_callback`.
+The path ends in `/auth/callback/google` with no final slash. Allow time for
+[Google to propagate changes](https://support.google.com/cloud/answer/15549257),
+then start a new sign-in from `site`. A URI-only change in Google needs
+no Lambda update. For changed credentials, rotate the secret as below.
 
 ## Updates and recovery
 
-If a previous deployment created a separate media backup bucket, stop if
-the plan proposes deleting it. Transfer that bucket and its configuration
-out of the application state before applying. Preserve its access controls
-and review retention separately. Fresh deployments need no migration.
+Use the same AWS account, region, backend and key. Repeat the
+[application deployment](#deploy-the-application) commands with a new
+plan. Never destroy the stack to upgrade it.
 
-- Repeat the application init command with the same backend and repeat the plan and apply steps after updating
-  the checkout. Source changes produce a new image tag. Change
-  `build_revision` in the variable file to rebuild unchanged sources with
-  newer base images. Keep the previous image for rollback.
-- After rotating the login secret in place, increment `login_revision`
-  and apply to refresh Web Lambda environments. Changing the session key
-  invalidates pending sign-ins.
-- For rollback, review a plan from the previous compatible checkout with
-  the same state and build revision. The publisher reuses existing tags.
-  Do not delete images referenced by deployments or rollbacks.
-- The bucket, DynamoDB table and ECR repository have Terraform
-  `prevent_destroy` guards. The table also has AWS deletion protection
-  and point-in-time recovery. Removing resource blocks can bypass Terraform
-  guards. Metadata recovery cannot restore deleted media.
-  Do not destroy the stack to upgrade it.
+| Task | Action |
+| --- | --- |
+| Update code or assets | Plan from the new checkout. Build inputs determine the image tag. |
+| Refresh the base image | Increment `build_revision` to rebuild unchanged sources. |
+| Rotate credentials | Update the secret in place, increment `login_revision` and apply. Changing the session key invalidates pending sign-ins. |
+| Roll back code | Plan from the previous compatible checkout with its build revision. Keep the old digest available for reuse. |
+| Migrate local state | Back it up first. Add `-migrate-state` to the application init command and verify the resulting plan. |
+
+If an older deployment has a separate media backup bucket, stop if Terraform
+proposes deleting it. Preserve its access controls and retention settings
+and transfer it out of the application state before upgrading. Reissue any
+invitations created before issuer tracking.
+
+The application bucket, table and ECR repository have `prevent_destroy`
+guards. Removing resource blocks can bypass those guards. The table also
+has deletion protection and point-in-time recovery. See the
+[recovery drill](operations.md#recovery-drill) for data recovery.
 
 ## Local checks
 
-After initialization, `terraform fmt -check -recursive`, `terraform validate`,
-`terraform test` and `bash tests/publish.sh` check the module and publisher
-without creating AWS resources. The test plan uses a mock AWS provider.
+After initialization, run these in `deploy/terraform`. Tests use a mock
+AWS provider and a simulated publisher.
+
+```sh
+terraform fmt -check -recursive
+terraform validate
+terraform test
+bash tests/publish.sh
+```

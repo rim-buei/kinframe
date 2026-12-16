@@ -1,34 +1,80 @@
-# Architecture and operations
+# Serverless architecture
 
-[Deploy with Terraform](terraform.md)
+[Deployment guide](terraform.md) · [Library guide](library.md) · [Operations](operations.md)
 
 ## Architecture
 
-- CloudFront forwards requests to an HTTP API with caching disabled. The
-  Go web Lambda serves HTML and JavaScript, handles Google sign-in and
-  checks membership before issuing short-lived S3 URLs.
-- DynamoDB stores the administrator, sessions, single-use invitations,
-  memberships, albums, media and job state. One table uses on-demand
-  capacity, point-in-time recovery and TTL. The application also checks
-  expiry at read time.
-- Browsers POST directly to private S3 staging keys. Each signed form is
-  valid for 15 minutes and fixes the key and file length (maximum 100 MiB).
-  S3 sends creation events through EventBridge to SQS. Only the incoming
-  prefix matches. A worker Lambda decodes the uploaded file in temporary
-  storage, records SHA-256, and stores originals, thumbnails and previews.
-- SQS drives archive, restore, deletion and ZIP jobs. A five-minute
-  EventBridge schedule queries the sparse DueWork index for missed and
-  interrupted tasks. Revision-checked leases guard against duplicate
-  delivery. Retrieval waits are rescheduled without a running Lambda.
-- Both functions use execution roles.
+The [architecture diagram](../README.md#architecture) shows the request
+and event paths. Terraform deploys two Lambda functions from one container
+image. Each has its own execution role.
+
+| Component | Responsibility |
+| --- | --- |
+| CloudFront and API Gateway | Forward requests to the web function with CloudFront caching disabled. |
+| Web Lambda | Serve HTML and assets, handle Google sign-in, authorize actions and sign S3 requests. |
+| DynamoDB | Store sessions, invitations, memberships, space settings, albums, media and job state in one on-demand table. |
+| S3 | Store staged uploads, originals, thumbnails, previews and ZIP exports in a private bucket. |
+| EventBridge and SQS | Deliver upload events and queued jobs. A scheduled sweep finds overdue work. |
+| Worker Lambda | Process uploads and execute moves to cold storage, restores, exports and permanent deletion. |
+
+### From upload to gallery
+
+1. The web function checks album access and issues a signed S3 POST
+   for one staging key and an exact file size. The form expires after
+   15 minutes. The maximum file size is 100 MiB.
+2. The browser uploads directly to S3. A creation event under `incoming/`
+   travels through EventBridge and SQS to the worker.
+3. The worker processes the file in temporary storage, computes SHA-256
+   and writes the original and JPEG derivatives. The final transaction
+   records the media state and adjusts the space's byte counts.
+4. The browser checks the uploader’s pending items and reopens the
+   album when previews are ready. Media pages use upload order.
+   Album pages sort the space's album records before pagination.
+
+### Reads and sharing
+
+The web function checks membership and media state before signing a read.
+Original downloads and playback require an active album. The browser
+fetches originals directly from S3. The bucket allows browser GET and POST
+requests from the configured site origin.
+
+An optional [shared cover preview](library.md#share-a-link-or-send-files)
+is the exception to member-only browsing. The web function validates a
+revocable token and serves the chosen JPEG thumbnail. It never substitutes
+an automatically selected cover for a public preview.
+
+| Resource | Lifetime |
+| --- | --- |
+| Single-use invitation | Seven days |
+| Session | 30 days |
+| Signed media read | Ten minutes |
+| ZIP export record | One hour |
+| Signed ZIP download | Five minutes |
+| Staging and export objects | Eligible for lifecycle expiry after one day |
+
+The application checks expiry on reads because DynamoDB TTL cleanup is
+asynchronous. Revoking membership blocks new requests. A previously
+issued signed URL can still work until it expires.
+
+### Archive and restore
+
+An owner or admin starts an album job. The worker transitions originals
+to S3 Glacier Flexible Retrieval and leaves derivatives immediately
+available. When restoring, it requests retrieval, reschedules checks and
+copies retrieved originals back to Standard. Lambda does not wait during
+retrieval. A failed transition keeps originals locked until recovery.
+
+The five-minute sweep queries the sparse `DueWork` index for missed or
+interrupted work. Revision checks and job leases protect against duplicate
+delivery. See [Alerts and response](operations.md#alerts-and-response)
+for retry limits and terminal failures.
 
 ## Login secret
 
-Create a Google OAuth web client. In AWS Secrets Manager in the same
-region, create a secret named `kinframe/login` with these JSON fields.
-Use the real Google credentials and a fresh random session secret
-(for example, the output of `openssl rand -hex 32`). Never commit the
-values. Only the web function reads the secret.
+Create a Google OAuth web client. In AWS Secrets Manager, create a secret
+named `kinframe/login` in the deployment region using the default Secrets
+Manager key. Replace all three placeholders. Generate at least 32 bytes
+of random session key material, for example with `openssl rand -hex 32`.
 
 ```json
 {
@@ -38,68 +84,60 @@ values. Only the web function reads the secret.
 }
 ```
 
+Only the web function reads the value at cold start. Give Terraform the
+secret name. Keep the JSON out of the repository, plans and logs.
+Return to [First deployment](terraform.md#first-deployment).
+
 ## First login
 
-Sign in as the configured administrator. The first qualifying login
-binds the instance administrator to that Google subject. Changing the
-email parameter later does not reassign an existing administrator.
-Create a space and album. Use a single-use invitation for another Google
-account. Invitations expire after seven days. Only space owners can
-change or remove members. An instance administrator has no automatic
-access to another user's space.
+The first verified Gmail or Google Workspace account matching
+`admin_email` becomes the instance administrator. The binding uses the
+Google account identifier. Changing `admin_email` later does not transfer
+that role and can change the default alert mailbox.
+
+Choose **New space**, enter a name and select **Create space**. Only the
+instance administrator can create spaces. The creator owns the new space.
+Membership controls access independently of the instance role.
 
 ## Acceptance checklist
 
-- Upload a disposable JPEG and short video. Refresh after processing.
-  Confirm thumbnail display, preview, original bytes and playback. Verify
-  repeated events do not increase the space totals. Totals include trash
-  until object deletion succeeds and exclude staging, exports and failed
-  imports. They are logical byte counts, not an AWS bill.
-- Test a viewer and editor. Confirm only owners and admins can archive,
-  restore and permanently purge. Remove a member and verify their next
-  request is denied. Already signed reads can last up to ten minutes.
-- Select up to 48 items on one page. Move to another hot album in the
-  same space, or create a ZIP of up to 300 MiB. Refresh the export page.
-  The export record lasts one hour. Signed ZIP links last five minutes.
-  Staging and export objects are subject to one-day lifecycle expiry.
-- As owner, archive originals to S3 Glacier Flexible Retrieval. Check
-  previews and thumbnails stay hot. Request a restore. The worker checks
-  outstanding retrievals on later passes, then copies originals back to
-  Standard. A failed transition keeps originals locked. Correct the cause
-  and select Restore originals. Retrieval and early deletion may cost money.
-- Move a photo and album to trash and recover them. Trash expires after
-  30 days. Album purge requires the exact title. Object cleanup runs in
-  the background. Independently trashed media keep their own expiry dates.
+Use a test space, a second Google account and disposable media. Run these
+checks at the public URL that family members will use.
 
-## Operations
+- [ ] Sign in, create a space and invite a viewer in a private window.
+      Check that the invitation cannot be reused and that only the owner
+      sees **Settings**. Check that another space stays private.
+- [ ] Promote a member to editor and upload a JPEG and a short video.
+      Check automatic refresh, thumbnail display, playback and original
+      downloads. Compare the original bytes and the owner's storage totals.
+- [ ] Set a cover, enable its shared preview and open a fresh link while
+      signed out. Verify the thumbnail is accessible, the album requires
+      sign-in and disabling the preview revokes the thumbnail URL.
+- [ ] Test **Save / Share** on a phone and download a ZIP. Move an item
+      to a second active album. Recover an item and an album from trash.
+      Remove the member and verify access is revoked.
+- [ ] As owner or admin, archive a test album. Verify previews remain
+      available and originals are locked. Restore it and check the
+      downloaded original again. Retrieval and early deletion can incur
+      charges.
 
-Follow the [production checklist](operations.md) for alert delivery, costs,
-backup retention and recovery. Inspect failed jobs before
-redriving. The scheduler retries unfinished work, including missed uploads.
-Do not apply storage-class rules to the whole bucket.
+## Local checks
 
-## Scope and verification
-
-This runtime has its own HTML routes and uses upload-order pagination.
-Legacy clients, custom host/path routing, resumable multipart uploads,
-automatic video transcoding, EXIF ordering, full space administration and
-filesystem backup tooling are not included. The move picker shows
-up to 48 destination candidates. Google, IAM, CloudFront, browser CORS,
-real event delivery, long Glacier retrievals and disaster recovery need
-validation on a staging stack.
-
-For an isolated test with no AWS account, run from the repository root:
+From the repository root, use Go, FFmpeg, Node.js, Docker and Python
+with venv support. Python runs the isolated AWS integration test only.
+No live AWS account or Google client is required for these checks.
 
 ```sh
-python3 -m venv /tmp/kinframe-cloud
-. /tmp/kinframe-cloud/bin/activate
-python -m pip install -r scripts/cloud-requirements.txt
-python scripts/test_cloud.py
 go test -race ./...
+for file in internal/library/*.js; do node --check "$file" || exit 1; done
+venv="$(mktemp -d)/cloud"
+python3 -m venv "$venv"
+"$venv/bin/python" -m pip install -r scripts/cloud-requirements.txt
+"$venv/bin/python" scripts/test_cloud.py
 docker build -f Dockerfile.lambda -t kinframe:lambda-local .
 ```
 
 The integration test uses a loopback Moto server, a fake Google exchange
-and simulated event delivery. It exercises the Go handler, DynamoDB
-transactions, S3 form submission, queue handling, archive, restore,
-authorization, ZIP, moves, trash, recovery and usage accounting.
+and simulated events. Validate IAM, browser CORS, event delivery, device
+sharing, Glacier timing and disaster recovery on a deployed test stack.
+See also [Terraform checks](terraform.md#local-checks).
