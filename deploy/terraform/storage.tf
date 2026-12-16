@@ -56,7 +56,7 @@ resource "aws_s3_bucket_notification" "media" {
 resource "aws_s3_bucket_cors_configuration" "media" {
   bucket = aws_s3_bucket.media.id
   cors_rule {
-    allowed_origins = [local.site]
+    allowed_origins = [local.public_origin]
     allowed_methods = ["POST"]
     allowed_headers = ["*"]
   }

@@ -57,8 +57,24 @@ resource "aws_cloudfront_distribution" "site" {
   }
   viewer_certificate { cloudfront_default_certificate = true }
 }
-locals { site = "https://${aws_cloudfront_distribution.site.domain_name}" }
 output "site" { value = local.site }
 output "google_callback" { value = "${local.site}/auth/callback/google" }
 output "bucket" { value = aws_s3_bucket.media.id }
 output "table" { value = aws_dynamodb_table.library.name }
+
+variable "public_base_url" {
+  type        = string
+  default     = ""
+  description = "Optional external HTTPS origin and path served by a reverse proxy, without a trailing slash."
+  validation {
+    condition     = var.public_base_url == "" || can(regex("^https://[a-z0-9.-]+(/[a-zA-Z0-9_-]+)*$", var.public_base_url))
+    error_message = "Use an HTTPS URL such as https://example.com/photos without a trailing slash."
+  }
+}
+
+locals {
+  site          = var.public_base_url == "" ? "https://${aws_cloudfront_distribution.site.domain_name}" : var.public_base_url
+  public_origin = "https://${split("/", local.site)[2]}"
+}
+
+output "cloudfront_host" { value = aws_cloudfront_distribution.site.domain_name }

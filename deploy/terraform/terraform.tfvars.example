@@ -7,3 +7,4 @@ login_secret = "kinframe/login"
 # alert_email = "ops@example.com"
 monthly_budget_usd = 5
 # anomaly_monitor_arn = "arn:aws:ce::123456789012:anomalymonitor/REPLACE_ME"
+# public_base_url = "https://example.com/photos"
