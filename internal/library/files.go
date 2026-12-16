@@ -57,8 +57,11 @@ func (a *app) file(w http.ResponseWriter, r *http.Request, ui screen, sk string)
 }
 
 // Skip pages of removed media when looking for an album cover.
-func (a *app) cover(w http.ResponseWriter, r *http.Request, al string) error {
-	items, _, err := a.mediaPage(r.Context(), al, "", 1, screen{}.visibleMedia)
+func (a *app) cover(w http.ResponseWriter, r *http.Request, al album) error {
+	if al.Cover != "" {
+		return a.redirectObject(w, r, storage.ThumbKey(al.Space, al.Cover))
+	}
+	items, _, err := a.mediaPage(r.Context(), al.SK, "", 1, screen{}.visibleMedia)
 	if err != nil {
 		return err
 	}

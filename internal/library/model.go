@@ -51,6 +51,7 @@ func (t *task) job() *task { return t }
 type album struct {
 	task
 	Name, Album, Previous, Cursor string
+	Cover                         string `dynamodbav:",omitempty"`
 	Waiting                       bool
 }
 

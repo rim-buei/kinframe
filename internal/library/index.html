@@ -254,12 +254,19 @@
       {{if eq .Kind "video"}}<span>{{if $hot}}▶ Video{{else}}Video preview{{end}}</span>{{end}}
     </a>
     <figcaption>
+      {{if eq .SK $.Album.Cover}}<strong>Cover</strong>{{end}}
       {{if .Captured}}<time>{{.Captured}}</time>{{end}}
       <details class="photo-actions">
         <summary aria-label="Options for {{.Name}}">•••</summary>
         <div class="menu">
           <strong>{{.Name}}</strong>{{if .Captured}}<time>{{.Captured}}</time>{{end}}
           {{if $hot}}<a href="{{$.Path}}&amp;file={{.SK}}&amp;view=original">Original</a><a href="{{$.Path}}&amp;file={{.SK}}&amp;view=download">Download</a>{{end}}
+          {{if and $hot $.Edit (ne .SK $.Album.Cover)}}
+          <form method="post">
+            <input type="hidden" name="item" value="{{.SK}}">
+            <button name="action" value="set-cover">Set as cover</button>
+          </form>
+          {{end}}
         </div>
       </details>
     </figcaption>

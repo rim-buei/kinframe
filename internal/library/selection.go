@@ -25,7 +25,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 	if !ui.Edit && action != "zip" {
 		return denied
 	}
-	writes := []item{ui.Space, al}
+	writes := []item{ui.Space, &al}
 	target := r.PostFormValue("target")
 	if action == "move" {
 		if len(target) < 3 || target[:2] != "A-" || target == al.SK {
@@ -70,6 +70,9 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 			m.schedule(30 * 86400)
 		default:
 			return invalid
+		}
+		if al.Cover == sk {
+			al.Cover = ""
 		}
 		writes = append(writes, m)
 	}

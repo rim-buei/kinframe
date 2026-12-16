@@ -33,7 +33,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		return a.uploadStatus(w, r, ui)
 	}
 	if q.Get("view") == "cover" {
-		return a.cover(w, r, al)
+		return a.cover(w, r, ui.Album)
 	}
 	if sk := q.Get("export"); sk != "" {
 		if e := a.exportLink(ctx, &ui, sk); e != nil {
@@ -83,6 +83,25 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		return denied
 	}
 	switch action {
+	case "set-cover":
+		if al.State != stateHot {
+			return denied
+		}
+		sk := r.PostFormValue("item")
+		if !strings.HasPrefix(sk, "M-") {
+			return invalid
+		}
+		m, err := get[mediaItem](ctx, a, al.SK, sk)
+		if err != nil {
+			return err
+		}
+		if m.State != stateReady {
+			return denied
+		}
+		al.Cover = sk
+		if err := a.save(ctx, ui.Space, al, m); err != nil {
+			return err
+		}
 	case "rename":
 		if al.State != stateHot || name == "" {
 			return invalid

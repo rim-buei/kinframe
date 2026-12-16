@@ -89,6 +89,7 @@ func TestCloudWorkflow(t *testing.T) {
 	request("/?spaces=1", "", "guest", 200, seen)
 	request("/", "", "owner", 200, seen)
 	request(albumURL+"&view=trash", "", "guest", 403)
+	request(albumURL, "action=set-cover&item=M-test", "guest", 403)
 	request(albumURL, "action=archive", "guest", 403)
 	request(space, "action=membership&user=U-guest&role=admin", "owner", 303)
 	delegated := request(space, "action=invite&role=editor", guest, 200)
@@ -168,6 +169,10 @@ func TestCloudWorkflow(t *testing.T) {
 	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), signed.ID) {
 		t.Fatal("missing thumbnail")
 	}
+	request(albumURL, "action=set-cover&item="+signed.ID, "owner", 303)
+	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), "<strong>Cover</strong>") {
+		t.Fatal("cover not marked")
+	}
 	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 302)
 	download := albumURL + "&file=" + signed.ID + "&view=download"
 	request(download, "", "guest", 404)
@@ -229,6 +234,8 @@ func TestCloudWorkflow(t *testing.T) {
 	request(albumURL, "action=move&item="+signed.ID+"&target="+to, "owner", 303)
 	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 404)
 	request(target+"&file="+signed.ID+"&view=original", "", "owner", 302)
+	request(albumURL+"&view=cover", "", "owner", 200)
+	request(target, "action=set-cover&item="+signed.ID, "owner", 303)
 	for _, action := range []string{"trash", "undo", "trash", "purge"} {
 		request(target, "action="+action+"&item="+signed.ID, "owner", 303)
 		if action == "trash" {
