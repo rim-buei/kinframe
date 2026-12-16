@@ -102,3 +102,20 @@ run "stable_identifiers" {
     error_message = "Use the deployment name for every policy name, target ID and Lambda permission statement ID."
   }
 }
+
+run "browser_originals" {
+  command = plan
+  variables { public_base_url = "https://example.com/photos" }
+  override_data {
+    target = data.aws_caller_identity.current
+    values = { account_id = "123456789012" }
+  }
+  assert {
+    condition = alltrue([
+      for rule in aws_s3_bucket_cors_configuration.media.cors_rule :
+      contains(rule.allowed_methods, "GET") && contains(rule.allowed_methods, "POST") &&
+      one(rule.allowed_origins) == "https://example.com"
+    ])
+    error_message = "Allow signed browser transfers only from the configured origin."
+  }
+}
