@@ -24,6 +24,9 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if ui.Album.hidden() {
 		return missing
 	}
+	if q.Get("view") == "cover" {
+		return a.cover(w, r, al)
+	}
 	if sk := q.Get("export"); sk != "" {
 		if e := a.exportLink(ctx, &ui, sk); e != nil {
 			return e

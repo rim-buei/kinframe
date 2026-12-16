@@ -38,6 +38,26 @@ func (a *app) file(w http.ResponseWriter, r *http.Request, ui screen, sk string)
 	default:
 		return invalid
 	}
+	return a.redirectObject(w, r, key)
+}
+
+// Bound cover reads to the first page, even for albums full of trashed items.
+func (a *app) cover(w http.ResponseWriter, r *http.Request, al string) error {
+	items, _, err := list[mediaItem](r.Context(), a, al, "M-", "")
+	if err != nil {
+		return err
+	}
+	for _, m := range items {
+		if m.State == stateReady {
+			return a.redirectObject(w, r, storage.ThumbKey(m.Space, m.SK))
+		}
+	}
+	w.Header().Set("Content-Type", "image/svg+xml")
+	_, err = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><path fill="none" stroke="#989ba0" d="M70 43h20v14H70z M70 54l7-7 10 10"/></svg>`))
+	return err
+}
+
+func (a *app) redirectObject(w http.ResponseWriter, r *http.Request, key string) error {
 	dest, err := a.objects.PresignGet(r.Context(), key, 10*time.Minute)
 	if err != nil {
 		return err

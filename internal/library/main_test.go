@@ -68,6 +68,8 @@ func TestCloudWorkflow(t *testing.T) {
 	space := request("/", "action=space&name=Family", "owner", 303).Header().Get("Location")
 	albumURL := request(space, "action=album&name=Summer", "owner", 303).Header().Get("Location")
 	request(albumURL, "", "guest", 404)
+	request(albumURL+"&view=cover", "", "guest", 404)
+	request(albumURL+"&view=cover", "", "owner", 200)
 	invitation := request(space, "action=invite&role=viewer", "owner", 200)
 	token := regexp.MustCompile("invite=([0-9a-f-]{72})").FindStringSubmatch(invitation.Body.String())
 	if len(token) != 2 {
@@ -144,6 +146,7 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("missing thumbnail")
 	}
 	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 302)
+	request(albumURL+"&view=cover", "", "owner", 302)
 	export := request(albumURL, "action=zip&item="+signed.ID, "owner", 303).Header().Get("Location")
 	parsed, err := url.Parse(export)
 	check(err)
@@ -167,6 +170,7 @@ func TestCloudWorkflow(t *testing.T) {
 	run(u.Query().Get("space"), al)
 	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 403)
 	request(albumURL+"&file="+signed.ID+"&view=preview", "", "owner", 302)
+	request(albumURL+"&view=cover", "", "owner", 302)
 	albumRow, err := get[album](ctx, &a, u.Query().Get("space"), al)
 	check(err)
 	if albumRow.State != "glacier" {
@@ -196,6 +200,9 @@ func TestCloudWorkflow(t *testing.T) {
 	request(target+"&file="+signed.ID+"&view=original", "", "owner", 302)
 	for _, action := range []string{"trash", "undo", "trash", "purge"} {
 		request(target, "action="+action+"&item="+signed.ID, "owner", 303)
+		if action == "trash" {
+			request(target+"&view=cover", "", "owner", 200)
+		}
 	}
 	run(to, signed.ID)
 	m, err = get[mediaItem](ctx, &a, to, signed.ID)
