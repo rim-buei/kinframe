@@ -141,3 +141,28 @@ func (a *app) changeMedia(w http.ResponseWriter, r *http.Request, ui screen, act
 	}
 	return a.redirect(w, r, ui.Path)
 }
+
+// Start at the newest outstanding upload. A single bounded query also
+// covers smaller batches without reading every album page on each poll.
+func (a *app) uploadStatus(w http.ResponseWriter, r *http.Request, ui screen) error {
+	if !ui.Edit {
+		return denied
+	}
+	first := r.URL.Query().Get("from")
+	if !strings.HasPrefix(first, "M-") || len(first) > 100 {
+		return invalid
+	}
+	// DynamoDB uses an exclusive cursor. Media keys are ASCII and fixed-length.
+	rows, _, err := list[mediaItem](r.Context(), a, ui.Album.SK, "M-", first+"~")
+	if err != nil {
+		return err
+	}
+	states := make(map[string]string)
+	for _, row := range rows {
+		if row.User == ui.User.User {
+			states[row.SK] = row.State
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	return json.NewEncoder(w).Encode(states)
+}

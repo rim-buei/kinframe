@@ -24,6 +24,9 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if ui.Album.hidden() {
 		return missing
 	}
+	if q.Get("view") == "upload-status" {
+		return a.uploadStatus(w, r, ui)
+	}
 	if q.Get("view") == "cover" {
 		return a.cover(w, r, al)
 	}

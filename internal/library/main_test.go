@@ -110,6 +110,17 @@ func TestCloudWorkflow(t *testing.T) {
 		Fields  map[string]string
 	}
 	check(json.Unmarshal(out.Body.Bytes(), &signed))
+	statusURL := albumURL + "&view=upload-status&from=" + signed.ID
+	request(statusURL, "", "guest", 404)
+	checkStatus := func(state string) {
+		t.Helper()
+		var states map[string]string
+		check(json.Unmarshal(request(statusURL, "", "owner", 200).Body.Bytes(), &states))
+		if states[signed.ID] != state {
+			t.Fatalf("expected %s, got %v", state, states)
+		}
+	}
+	checkStatus(stateUploading)
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	for k, v := range signed.Fields {
@@ -149,6 +160,7 @@ func TestCloudWorkflow(t *testing.T) {
 	if usage.Size != int64(len(data)) || usage.PreviewBytes == 0 {
 		t.Fatal("usage after duplicate import", usage)
 	}
+	checkStatus(stateReady)
 	if m.State != "ready" || len(m.SHA256) != 64 {
 		t.Fatal(m)
 	}
