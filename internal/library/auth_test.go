@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -40,6 +41,28 @@ func invoke(t *testing.T, a *app, method, path, query string, cookies ...string)
 		t.Fatal(err)
 	}
 	return res
+}
+
+func TestFormOrigin(t *testing.T) {
+	a := &app{origin: "https://family.example"}
+	page := httptest.NewRecorder()
+	a.ServeHTTP(page, httptest.NewRequest("GET", "/", nil))
+	if got := page.Header().Get("Referrer-Policy"); got != "same-origin" {
+		t.Fatalf("unexpected form referrer policy %q", got)
+	}
+	// A POST to a nonexistent route reaches routing only after origin validation.
+	for origin, want := range map[string]int{
+		a.origin: http.StatusNotFound, "null": http.StatusForbidden,
+		"": http.StatusForbidden, "https://other.example": http.StatusForbidden,
+	} {
+		req := httptest.NewRequest("POST", "/missing", nil)
+		req.Header.Set("Origin", origin)
+		w := httptest.NewRecorder()
+		a.ServeHTTP(w, req)
+		if w.Code != want {
+			t.Errorf("origin %q got %d, want %d", origin, w.Code, want)
+		}
+	}
 }
 
 func TestGateway(t *testing.T) {

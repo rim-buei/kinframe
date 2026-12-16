@@ -104,7 +104,9 @@ func Start() {
 
 func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
+	// no-referrer can turn a same-origin form POST's Origin into "null".
+	// Keep external redirects private without breaking the CSRF check.
+	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https:; media-src 'self' https:; connect-src 'self' https:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
 	if r.Method != "GET" && (r.Method != "POST" || r.Header.Get("Origin") != a.origin) {
