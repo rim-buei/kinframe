@@ -286,14 +286,15 @@
       <div id="selection-actions">
         {{if not .Selection}}<button name="action" value="share-selection">Create link</button>{{end}}
         <button type="button" data-save hidden>Save / Share</button>
-        <button class="ghost" name="action" value="zip">Download ZIP (up to 300 MiB)</button>
+        <button class="ghost" name="action" value="zip">Download ZIP<span> (up to 300 MiB)</span></button>
         {{if .Edit}}
+          <button class="danger" name="action" value="trash">Move to trash</button>
           {{if .Targets}}
           <select name="target" aria-label="Destination album">{{range .Targets}}<option value="{{.SK}}">{{.Name}}</option>{{end}}</select>
-          <button name="action" value="move">Move selected</button>
+          <button name="action" value="move">Move here</button>
           {{end}}
-          <button class="danger" name="action" value="trash">Move selected to trash</button>
         {{end}}
+        <small class="zip-limit">ZIP limit: 300 MiB</small>
       </div>
     </form>
   </details>

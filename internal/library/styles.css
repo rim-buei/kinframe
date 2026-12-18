@@ -174,6 +174,7 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
 #selection output { color: var(--muted); }
 #selection-actions { margin-left: auto; }
 #selection-actions select { max-width: min(100%, 250px); }
+#selection-actions .zip-limit { display: none; }
 .media-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
 .media-item { position: relative; min-width: 0; }
 .media-item > a, .video-tile { display: block; background: var(--soft); aspect-ratio: 1; border-radius: 5px; overflow: hidden; }
@@ -235,6 +236,15 @@ html:has(.viewer[open]) { overflow: hidden; }
   .media-item:nth-child(4n+1) .menu { right: auto; left: 0; }
 }
 @media (max-width: 760px) {
+  #selection output { margin-left: auto; }
+  #selection-actions {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch; width: 100%; gap: 8px;
+  }
+  #selection-actions :is(button, select) { width: 100%; max-width: none; min-height: 44px; padding: 6px; }
+  #selection-actions select { text-overflow: ellipsis; }
+  #selection-actions [value=zip] span { display: none; }
+  #selection-actions .zip-limit { display: block; align-self: center; font-size: 12px; }
   .mast .wrap { height: 62px; }
   .brand { font-size: 20px; }
   .album-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 12px; }
@@ -258,7 +268,6 @@ html:has(.viewer[open]) { overflow: hidden; }
   .viewer-bar button, .viewer-bar a { padding: 8px; font-size: 13px; }
 }
 @media (max-width: 40rem) {
-  #selection-actions { width: 100%; }
   .gallery-tools { grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
   .gallery-tools summary.outline { padding-inline: 8px; font-size: 13px; gap: 5px; }
   .media-sort { gap: 12px; }
@@ -300,9 +309,6 @@ html:has(.viewer[open]) { overflow: hidden; }
 #save-files li { list-style: none; border-top: 1px solid var(--line); }
 #save-files a { display: block; padding: 12px 0; text-decoration: underline; }
 html:has(#save-files[open]) { overflow: hidden; }
-@media (max-width: 600px) {
-  #selection-actions [data-save] { width: 100%; }
-}
 
 
 .album-order { justify-content: flex-end; margin-bottom: 20px; font-size: 14px; }
