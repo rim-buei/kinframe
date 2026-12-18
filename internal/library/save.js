@@ -8,6 +8,7 @@
   const dismiss = dialog.querySelector("[data-dismiss]");
   const details = dialog.querySelector("details");
   const list = dialog.querySelector("ul");
+  const help = dialog.querySelector("[data-save-help]");
   const maxBytes = 50_000_000;
   const urls = [];
   let controller;
@@ -49,16 +50,24 @@
     const range = items.length === group.length ? "" : `Items ${offset + 1}–${end} of ${items.length}. `;
     details.open = false;
     dismiss.textContent = "Cancel";
+    help.textContent = "";
     const links = group.map(item => {
       const row = document.createElement("li");
       const link = document.createElement("a");
       link.href = item.url;
-      link.textContent = item.name;
+      link.textContent = "Open original";
       link.target = "_blank";
       link.rel = "noopener";
-      row.append(link);
+      const download = document.createElement("a");
+      const url = new URL(item.url, location.href);
+      url.searchParams.set("view", "download");
+      download.href = url.href;
+      download.textContent = "Download file";
+      const name = document.createElement("div");
+      name.textContent = item.name;
+      row.append(name, link, download);
       list.append(row);
-      return link;
+      return download;
     });
 
     function next() {
@@ -69,6 +78,12 @@
 
     if (bytes > maxBytes) {
       individual(range + "Over 50 MB. Open the original to save it directly.");
+      next();
+      return;
+    }
+
+    if (!navigator.share || !navigator.canShare) {
+      individual(range + "File sharing is unavailable in this browser.");
       next();
       return;
     }
@@ -117,21 +132,34 @@
       }
       progress.hidden = true;
       dismiss.textContent = "Close";
-      if (!navigator.share || !navigator.canShare?.({files})) {
-        individual(range + "File sharing is unavailable. Tap each file to download it.");
+      if (!navigator.canShare({files})) {
+        individual(range + "This device cannot share these files together.");
         next();
         return;
       }
-      status.textContent = range + "Ready. Choose Share, then a save option or an app.";
+      status.textContent = range + "Ready to share.";
+      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      if (ios) {
+        help.textContent = "Tap Share, then look for Save Image or Save Video to add to Photos.";
+      } else if (/Android/.test(navigator.userAgent)) {
+        help.textContent = "Tap Share and choose a photo app if available. For downloads, check Google Photos → Collections → On this device.";
+      } else {
+        help.textContent = "Choose Share to see available apps and save options.";
+      }
       // A fresh tap is required after asynchronous downloads on mobile.
       action("Share", async () => {
         try {
           await navigator.share({files});
           if (signal.aborted) return;
-          status.textContent = range + (end < items.length ? "Continue with the next batch." : "Shared.");
+          help.textContent = "";
+          status.textContent = range + (end < items.length ? "Continue with the next batch." : "Check the destination app for your files.");
           next();
         } catch (error) {
-          if (!signal.aborted && error.name !== "AbortError") {
+          if (signal.aborted) return;
+          if (error.name === "AbortError") {
+            individual(range + "Share canceled. Try again or save individually.");
+          } else {
             individual(range + "Sharing failed. Try again or download each file below.");
           }
         }
@@ -140,16 +168,21 @@
     prepare();
   }
 
-  start.hidden = false;
-  start.onclick = () => {
-    const items = [...document.querySelectorAll(".pick input:checked")].map(input => {
+  function open(inputs) {
+    const items = Array.from(inputs, input => {
       const link = input.closest("figure").querySelector("a");
       return {name: input.dataset.name, size: Number(input.dataset.size), url: link.dataset.original || link.href};
     });
     if (!items.length) return;
     dialog.showModal();
     batch(items, 0);
-  };
+  }
+
+  start.hidden = false;
+  start.onclick = () => open(document.querySelectorAll(".pick input:checked"));
+  const current = document.querySelector("[data-save-current]");
+  current.hidden = false;
+  current.addEventListener("save-original", event => open([event.detail]));
   dismiss.onclick = () => dialog.close();
   dialog.onclose = release;
 })();

@@ -38,7 +38,7 @@ func TestGalleryPermissions(t *testing.T) {
 				"data-photo": true, "data-video": hot, "view=original": hot, "view=preview": true,
 				"Removed.jpg": false, "M-trash&amp;view": false, "/upload.js": hot && tc.edit,
 				`value="archive"`: hot && tc.manage, `value="restore"`: !hot && tc.manage,
-				`id="selection"`: hot, "#ZgotmplZ": false, "data-save": hot, "data-download": hot, "view=download": hot, "value=\"zip\"": hot,
+				`id="selection"`: hot, "#ZgotmplZ": false, "data-save-current": hot, "data-save": hot, "data-download": hot, "view=download": hot, "value=\"zip\"": hot,
 			} {
 				if strings.Contains(out.String(), token) != want {
 					t.Errorf("expected %q present: %t", token, want)

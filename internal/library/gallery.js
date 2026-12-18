@@ -14,6 +14,12 @@ document.addEventListener("submit", event => {
   const error = viewer.querySelector("[role=alert]");
   const count = viewer.querySelector("[aria-live]");
   const download = viewer.querySelector("[data-download]");
+  const save = viewer.querySelector("[data-save-current]");
+  if (save) save.onclick = () => {
+    video.pause();
+    const input = links[current].closest("figure").querySelector(".pick input");
+    save.dispatchEvent(new CustomEvent("save-original", {detail: input}));
+  };
   const steps = viewer.querySelectorAll("[data-step]");
   let current = 0;
   const stage = viewer.querySelector(".photo-stage");

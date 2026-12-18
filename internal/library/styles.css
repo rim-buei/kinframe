@@ -304,8 +304,6 @@ html:has(#save-files[open]) { overflow: hidden; }
   #selection-actions [data-save] { width: 100%; }
 }
 
-.viewer-bar [data-download] { background: var(--ink); color: white; }
-.viewer-bar [data-download]:hover { background: #36373b; }
 
 .album-order { justify-content: flex-end; margin-bottom: 20px; font-size: 14px; }
 .album-order label { color: var(--muted); }
@@ -318,4 +316,13 @@ html:has(#save-files[open]) { overflow: hidden; }
   .space .heading > h1 { grid-column: 1 / -1; margin-bottom: 8px; }
   .space .heading > details > summary { grid-row: 2; grid-column: auto; }
   .space .heading .create form, .space-settings .panel { grid-row: 3; }
+}
+
+.viewer-bar [data-save-current] { background: var(--ink); color: white; }
+.viewer-bar [data-save-current]:hover { background: #36373b; }
+#save-files li { padding-top: 10px; }
+#save-files li a { display: inline-block; margin-right: 16px; }
+@media (max-width: 540px) {
+  .viewer-bar [data-download] span { display: none; }
+  .viewer-bar [data-download] { min-width: 42px; }
 }

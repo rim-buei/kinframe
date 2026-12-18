@@ -56,10 +56,16 @@ trash revokes that preview. Messaging apps may keep cached copies.
 
 | Goal | Action |
 | --- | --- |
-| Save one original | Open a photo or video and choose **Download**. |
+| Save a photo or video on a phone | Open it and choose **Save / Share → Share**. Look for **Save Image** or **Save Video** on iPhone, or a compatible photo app on Android. |
+| Keep a file in Downloads | Use the download arrow in the viewer or **Download file** under **Save individually**. |
 | Send several originals | Choose **Select → Save / Share**. Once ready, tap **Share** and choose an app or save option. |
 | Save files individually | In **Save / Share**, open **Save individually**. Available destinations depend on your device. |
 | Download a ZIP | Choose **Select → Download ZIP** for up to 300 MiB. Use **Refresh** while it is preparing, then **Download ZIP**. |
+
+If your device offers no save option, choose **Save individually → Open original**.
+On iPhone, press and hold the full-size photo to see saving options. On Android,
+look for downloaded files in Google Photos under **Collections → On this device**.
+The browser cannot guarantee that a shared file was added to your photo library.
 
 **Save / Share** prepares up to 10 files and 50 MB per batch. Open larger
 files individually. Originals can include location data. Anyone who
