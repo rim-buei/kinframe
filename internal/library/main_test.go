@@ -225,6 +225,9 @@ func TestCloudWorkflow(t *testing.T) {
 	googleLogin(t, &a, "ok", strings.TrimPrefix(subset, "/?"))
 	request(subset, "", "guest", 404)
 	selectedHTML := request(subset, "", "owner", 200).Body.String()
+	if !strings.Contains(selectedHTML, "Showing only the 2 items shared from this album.") || !strings.Contains(selectedHTML, `href="`+strings.ReplaceAll(albumURL, "&", "&amp;")+`">View full album</a>`) {
+		t.Fatal("missing selection context or original album link")
+	}
 	if strings.Contains(selectedHTML, "trip.jpg") || !strings.Contains(selectedHTML, "second.jpg") || strings.Index(selectedHTML, "first.jpg") < strings.Index(selectedHTML, "second.jpg") {
 		t.Fatal("unexpected shared selection")
 	}

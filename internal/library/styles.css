@@ -332,3 +332,12 @@ html:has(#save-files[open]) { overflow: hidden; }
 #share .settings { margin-top: 16px; padding-top: 4px; }
 #share [data-share-result] { margin-top: 12px; }
 #share input { width: 100%; }
+
+.selection-label {
+  display: inline-block; padding: 4px 10px; margin-bottom: 10px;
+  background: var(--soft); border: 1px solid var(--line); border-radius: 20px;
+  font-size: 13px; font-weight: 600;
+}
+.album .heading:has(.selection-label) .title-block { grid-column: 1 / -1; }
+.album .pager a.outline { padding: 9px 17px; }
+.album:has(.selection-label) .media-grid:not(:has(.media-item)) { display: none; }
