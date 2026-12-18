@@ -219,8 +219,17 @@ document.addEventListener("submit", event => {
   const button = document.querySelector("[data-share]");
   if (!button) return;
   const result = document.querySelector("[data-share-result]");
+  const panel = document.querySelector("#share");
+  const toggle = document.querySelector("[data-share-toggle]");
+  function showShare(open) {
+    panel.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+  }
+  toggle.hidden = false;
+  toggle.onclick = () => showShare(panel.hidden);
+  showShare(location.hash === "#share");
   const url = new URL(button.dataset.share, location.origin).href;
-  const title = document.querySelector("h1").textContent;
+  const title = url.includes("&set=") ? "Shared photos · kinframe" : "Shared album · kinframe";
   button.hidden = false;
   button.onclick = async () => {
     result.hidden = true;
@@ -234,7 +243,7 @@ document.addEventListener("submit", event => {
     }
     try {
       await navigator.clipboard.writeText(url);
-      result.textContent = "Album link copied. Only space members can open the album.";
+      result.textContent = "Link copied. Only space members can open it.";
     } catch {
       const input = document.createElement("input");
       input.readOnly = true;

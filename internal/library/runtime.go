@@ -155,7 +155,14 @@ func sharedAlbumPath(r *http.Request) string {
 	if q.Get("invite") != "" || !spaceID.MatchString(sp) || !albumID.MatchString(al) {
 		return ""
 	}
-	return "/?space=" + sp + "&album=" + al
+	path := "/?space=" + sp + "&album=" + al
+	if q.Has("set") {
+		if !previewToken.MatchString(q.Get("set")) {
+			return ""
+		}
+		path += "&set=" + q.Get("set")
+	}
+	return path
 }
 
 func (a *app) login(w http.ResponseWriter, r *http.Request) error {

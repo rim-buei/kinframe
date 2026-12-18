@@ -208,6 +208,48 @@ func TestCloudWorkflow(t *testing.T) {
 		return albumURL + "&" + token
 	}
 	shared := publish()
+	// Selection links never grant membership. The public image is always
+	// the approved album cover, even when that item is outside the selection.
+	first := mediaItem{task: task{metadata: metadata{PK: al, SK: "M-first"}, State: stateReady, Space: m.Space}, Name: "first.jpg"}
+	second := first
+	second.SK = "M-second"
+	second.Name = "second.jpg"
+	check(a.save(ctx, first, second))
+	request(albumURL, "action=share-selection&item=M-first&item=M-first", "owner", 400)
+	request(albumURL, "action=share-selection&item=M-first", "guest", 404)
+	location := request(albumURL, "action=share-selection&item=M-second&item=M-first", "owner", 303).Header().Get("Location")
+	subset, ok := strings.CutSuffix(location, "#share")
+	if !ok || !strings.HasPrefix(subset, albumURL+"&set=") {
+		t.Fatal("selection redirect")
+	}
+	googleLogin(t, &a, "ok", strings.TrimPrefix(subset, "/?"))
+	request(subset, "", "guest", 404)
+	selectedHTML := request(subset, "", "owner", 200).Body.String()
+	if strings.Contains(selectedHTML, "trip.jpg") || !strings.Contains(selectedHTML, "second.jpg") || strings.Index(selectedHTML, "first.jpg") < strings.Index(selectedHTML, "second.jpg") {
+		t.Fatal("unexpected shared selection")
+	}
+	selectionURL := subset + strings.TrimPrefix(shared, albumURL)
+	a.prefix = "/photos"
+	landing := public(selectionURL, 200).Body.String()
+	a.prefix = ""
+	if strings.Contains(landing, "first.jpg") || strings.Contains(landing, "second.jpg") || strings.Contains(landing, "Sign in ·") || !strings.Contains(landing, `property="og:description"`) || !strings.Contains(landing, `property="og:image" content="https://family.example/photos/?space=`) || !strings.Contains(landing, `&amp;set=`) {
+		t.Fatal("invalid shared landing page")
+	}
+	public(selectionURL+"&view=shared-cover", 200)
+	first, err = get[mediaItem](ctx, &a, al, first.SK)
+	check(err)
+	second, err = get[mediaItem](ctx, &a, al, second.SK)
+	check(err)
+	first.State = stateTrash
+	second.remove = true
+	check(a.save(ctx, first, second))
+	if strings.Contains(request(subset, "", "owner", 200).Body.String(), "data-photo") {
+		t.Fatal("removed items in selection")
+	}
+	first, err = get[mediaItem](ctx, &a, al, first.SK)
+	check(err)
+	first.remove = true
+	check(a.save(ctx, first))
 	html := public(shared, 200).Body.String()
 	if !strings.Contains(html, "og:image") || strings.Contains(html, "trip.jpg") || strings.Contains(html, "Summer") {
 		t.Fatal("invalid public metadata")

@@ -22,7 +22,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 	if al.State != stateHot || len(items) == 0 || len(items) > 48 {
 		return invalid
 	}
-	if !ui.Edit && action != "zip" {
+	if !ui.Edit && action != "zip" && action != "share-selection" {
 		return denied
 	}
 	al.touch()
@@ -57,6 +57,8 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 			return denied
 		}
 		switch action {
+		case "share-selection":
+			continue
 		case "zip":
 			size += m.Size
 			continue
@@ -80,6 +82,14 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		writes = append(writes, m)
 	}
 	path := ui.Path
+	if action == "share-selection" {
+		token := id()
+		link := sharedSelection{metadata: metadata{PK: al.SK, SK: "L-" + token}, Items: items}
+		if err := a.save(ctx, link); err != nil {
+			return err
+		}
+		return a.redirect(w, r, path+"&set="+token+"#share")
+	}
 	if action == "zip" {
 		if size > exportLimit {
 			return invalid

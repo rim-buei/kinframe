@@ -45,14 +45,23 @@ date order until edited.
 
 ## Share a link or send files
 
-**Share** at the top of the album sends a link. Recipients need space
-membership to open it. Invite new members separately.
+For the full album, choose **Share → Share link**. For a selection, choose
+**Select**, mark up to 48 items on the current page and choose **Create link**.
+Review the selection, then tap **Share link**. This shares a URL, unlike
+**Save / Share**, which sends the actual files.
 
-**Shared link preview** is off by default. After choosing a cover, an
-owner or admin can enable the preview and use **Share** to copy a new
-link. Anyone with that link can fetch the cover thumbnail without signing
-in. Disabling the preview, changing the cover or moving the album to
-trash revokes that preview. Messaging apps may keep cached copies.
+After Google sign-in, members see only the selected items on that page.
+Moved or deleted items disappear. The link does not change permissions.
+Members can still browse the full space separately. Invite new members
+separately.
+
+To show an album cover in LINE, choose **Set as cover** in the gallery,
+then open **Share → Shared link preview → Enable preview** as an owner or
+admin. Use **Share link** again. Anyone with that link can fetch the album
+cover thumbnail without signing in, even if it is outside the selection.
+The selection itself stays private. Previews are off by default. Disabling
+the preview, changing the cover or trashing the album revokes the image URL.
+Messaging apps may retain cached copies.
 
 | Goal | Action |
 | --- | --- |

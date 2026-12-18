@@ -21,6 +21,9 @@ type screen struct {
 	Prefix                    string
 	Sort                      string
 	PreviewURL                string
+	SharedAlbum               bool
+	CanPublishCover           bool
+	Selection                 string
 	Trash                     bool
 	Usage                     spaceUsage
 	ExportState, ExportURL    string
@@ -88,6 +91,8 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 		}
 		ui.Invite = invite
 		if path := sharedAlbumPath(r); path != "" {
+			ui.SharedAlbum = true
+			ui.Selection = q.Get("set")
 			ui.Path = "/login" + path[1:]
 			if token := q.Get("preview"); token != "" {
 				if _, err := a.previewAlbum(r); err == nil {

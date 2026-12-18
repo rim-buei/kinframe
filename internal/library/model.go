@@ -69,6 +69,11 @@ type mediaItem struct {
 	Accounted                                       bool
 }
 
+type sharedSelection struct {
+	metadata
+	Items []string
+}
+
 type exportJob struct {
 	task
 	User  string

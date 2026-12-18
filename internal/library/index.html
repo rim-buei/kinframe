@@ -33,13 +33,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}Invitation{{else if .User.User}}Your spaces{{else}}Sign in{{end}} · kinframe</title>
-  {{if .PreviewURL}}
+  <title>{{if .SharedAlbum}}{{if .Selection}}Shared photos{{else}}Shared album{{end}}{{else if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}Invitation{{else if .User.User}}Your spaces{{else}}Sign in{{end}} · kinframe</title>
+  {{if .SharedAlbum}}
   <meta name="robots" content="noindex, noarchive">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Shared album · kinframe">
+  <meta property="og:title" content="{{if .Selection}}Shared photos{{else}}Shared album{{end}} · kinframe">
+  <meta property="og:description" content="Open kinframe to view {{if .Selection}}the selected photos and videos{{else}}this family album{{end}}. Space membership required.">
+  {{if .PreviewURL}}
   <meta property="og:url" content="{{.PreviewURL}}">
   <meta property="og:image" content="{{.PreviewURL}}&amp;view=shared-cover">
+  {{end}}
   {{end}}
   <link rel="icon" type="image/svg+xml" href="{{$.Prefix}}/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="{{$.Prefix}}/icon-180.png">
@@ -58,8 +61,14 @@
       <form method="post"><button class="btn btn-block" name="action" value="accept">Accept invitation</button></form>
       <form method="post" action="{{$.Prefix}}/"><button class="ghost btn-block" name="action" value="logout">Sign out</button></form>
     {{else}}
+      {{if .SharedAlbum}}
+      {{if .PreviewURL}}<img class="shared-cover" src="{{.PreviewURL}}&amp;view=shared-cover" alt="Shared album cover">{{end}}
+      <h1>{{if .Selection}}Shared photos{{else}}Shared album{{end}}</h1>
+      <p>Sign in with your space member account.</p>
+      {{else}}
       <h1>Sign in</h1>
       <p>Access your shared albums.</p>
+      {{end}}
       <div class="login-actions">
       <a href="{{if .Path}}{{.Path}}{{else}}{{$.Prefix}}/login?invite={{.Invite}}{{end}}" class="google"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path fill="currentColor" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9A6.1 6.1 0 0 1 12 18.6a6.6 6.6 0 1 1 4.5-11.4l3.1-3.1A11 11 0 1 0 12 23c6.4 0 10.5-4.5 10.5-10.8Z"/></svg>Continue with Google</a>
       </div>
@@ -200,12 +209,35 @@
 {{$hot := eq .Album.State "hot"}}
 <div class="trail">
   <a class="back" href="{{$.Prefix}}/?space={{.Space.SK}}">{{.Space.Name}}</a>
-  <button class="ghost" data-share="{{.Path}}{{if .Album.CoverToken}}&amp;preview={{.Album.CoverToken}}{{end}}" hidden>Share</button>
+  <button type="button" class="ghost" aria-expanded="false" aria-controls="share" data-share-toggle hidden>Share</button>
 </div>
-<div class="flash" data-share-result role="status" hidden></div>
+<section id="share" class="flash" hidden>
+  {{if .Album.CoverToken}}
+  <img width="120" alt="Public link preview" src="{{.Path}}&amp;view=cover">
+  <p>Anyone with this link can see the cover thumbnail. Only space members can view {{if .Selection}}the selection{{else}}the album{{end}}.</p>
+  {{else}}
+  <p>Only space members can view this link. No public cover preview.</p>
+  {{if and .CanPublishCover (not .Album.Cover)}}<p class="meta">Choose Set as cover in the full album’s thumbnail menu, then enable its preview here.</p>{{end}}
+  {{end}}
+  <button type="button" data-share="{{.Path}}{{if .Selection}}&amp;set={{.Selection}}{{end}}{{if .Album.CoverToken}}&amp;preview={{.Album.CoverToken}}{{end}}">Share link</button>
+  <div data-share-result role="status" hidden></div>
+  {{if and .CanPublishCover .Album.Cover}}
+  <details class="settings">
+    <summary>Shared link preview · {{if .Album.CoverToken}}On{{else}}Off{{end}}</summary>
+    {{if not .Album.CoverToken}}<img width="120" alt="Selected album cover" src="{{.Path}}&amp;file={{.Album.Cover}}&amp;view=thumb">{{end}}
+    <p>Anyone with the shared link can see this thumbnail without signing in. Messaging apps may cache it. Changing the cover turns previews off.</p>
+    <form method="post">
+      <input type="hidden" name="item" value="{{.Album.Cover}}">
+      {{if .Album.CoverToken}}<button class="ghost" name="action" value="unpublish-cover">Disable preview</button>
+      {{else}}<button name="action" value="publish-cover">Enable preview</button>{{end}}
+    </form>
+  </details>
+  {{end}}
+</section>
 <div class="heading">
   <div class="title-block">
     <h1>{{.Album.Name}}</h1>
+    {{if .Selection}}<p class="meta">Shared selection · {{len .Media}} available</p>{{end}}
     {{if not $hot}}<p class="meta">Storage status · {{.Album.State}}</p>{{end}}
   </div>
   {{if and .Edit $hot}}
@@ -245,6 +277,7 @@
       <label hidden><input type="checkbox" data-all> Select page</label>
       <output></output>
       <div id="selection-actions">
+        {{if not .Selection}}<button name="action" value="share-selection">Create link</button>{{end}}
         <button type="button" data-save hidden>Save / Share</button>
         <button class="ghost" name="action" value="zip">Download ZIP (up to 300 MiB)</button>
         {{if .Edit}}
@@ -335,18 +368,6 @@
       <button type="button" data-step="1">Next →</button>
     </div>
   </dialog>
-{{if and .Manage .Album.Cover}}
-<details class="settings">
-  <summary>Shared link preview · {{if .Album.CoverToken}}On{{else}}Off{{end}}</summary>
-  <img width="120" alt="Selected album cover" src="{{.Path}}&amp;file={{.Album.Cover}}&amp;view=thumb">
-  <p>Anyone with the shared link can see this thumbnail without signing in. Messaging apps may cache it. Changing the cover turns previews off.</p>
-  <form method="post">
-    <input type="hidden" name="item" value="{{.Album.Cover}}">
-    {{if .Album.CoverToken}}<button class="ghost" name="action" value="unpublish-cover">Disable preview</button>
-    {{else}}<button name="action" value="publish-cover">Enable preview</button>{{end}}
-  </form>
-</details>
-{{end}}
 {{if .Edit}}
 {{range .Media}}
   {{if or (eq .State "uploading") (eq .State "failed")}}

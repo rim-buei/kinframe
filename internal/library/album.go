@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 )
@@ -25,6 +26,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if ui.Album.hidden() {
 		return missing
 	}
+	ui.CanPublishCover = ui.Manage
 	ui.Trash = q.Get("view") == "trash"
 	if ui.Trash && !ui.Edit {
 		return denied
@@ -43,7 +45,29 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if file := q.Get("file"); file != "" {
 		return a.file(w, r, ui, file)
 	}
-	if !ui.Trash && ui.Edit && ui.Album.State == stateHot {
+	if q.Has("set") {
+		ui.Selection = q.Get("set")
+		if !previewToken.MatchString(ui.Selection) || ui.Trash {
+			return missing
+		}
+		link, e := get[sharedSelection](ctx, a, al, "L-"+ui.Selection)
+		if e != nil {
+			return e
+		}
+		for _, sk := range link.Items {
+			m, e := get[mediaItem](ctx, a, al, sk)
+			if errors.Is(e, missing) {
+				continue
+			}
+			if e != nil {
+				return e
+			}
+			if m.State == stateReady {
+				ui.Media = append(ui.Media, m)
+			}
+		}
+		ui.Edit, ui.Manage = false, false
+	} else if !ui.Trash && ui.Edit && ui.Album.State == stateHot {
 		choices, _, e := list[album](ctx, a, sp, "A-", "")
 		if e != nil {
 			return e
@@ -54,7 +78,9 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 			}
 		}
 	}
-	ui.Media, ui.Next, err = a.mediaPage(ctx, al, q.Get("after"), 48, ui.visibleMedia)
+	if ui.Selection == "" {
+		ui.Media, ui.Next, err = a.mediaPage(ctx, al, q.Get("after"), 48, ui.visibleMedia)
+	}
 	ui.Busy = ui.Album.Work != ""
 	for _, m := range ui.Media {
 		if m.State == stateUploading {
@@ -84,7 +110,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 	if al.hidden() {
 		return missing
 	}
-	if action == "zip" || action == "move" || action == "trash" {
+	if action == "share-selection" || action == "zip" || action == "move" || action == "trash" {
 		return a.selection(w, r, ui, action)
 	}
 	if !ui.Edit {
@@ -102,6 +128,10 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		if err := a.save(ctx, ui.Space, al); err != nil {
 			return err
 		}
+		if set := r.URL.Query().Get("set"); previewToken.MatchString(set) {
+			ui.Path += "&set=" + set
+		}
+		return a.redirect(w, r, ui.Path+"#share")
 	case "set-cover":
 		if al.State != stateHot {
 			return denied
