@@ -18,6 +18,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/storage"
+	"github.com/rim-buei/kinframe/internal/validation"
 )
 
 func digest(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
@@ -70,6 +71,17 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 }
 
 const maxAttempts = 5
+
+func permanentFailure(state string, err error) bool {
+	var input validation.Error
+	switch state {
+	case stateUploading:
+		return errors.Is(err, invalid) || errors.As(err, &input)
+	case stateExport:
+		return errors.Is(err, missing) || errors.Is(err, denied) || errors.Is(err, invalid)
+	}
+	return false
+}
 
 func failureState(state string) string {
 	switch state {
@@ -144,9 +156,10 @@ func runTask[T item, P interface {
 	if err = step(stepCtx, &row); err != nil {
 		log.Printf("task_error state=%s attempt=%d type=%T", r.State, r.Attempts, err)
 		row = original
-		if r.Attempts >= maxAttempts {
+		permanent := permanentFailure(r.State, err)
+		if permanent || r.Attempts >= maxAttempts {
+			exhausted = !permanent
 			P(&row).finish(failureState(r.State))
-			exhausted = true
 		} else {
 			r.schedule(120)
 		}

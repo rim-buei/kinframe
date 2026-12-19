@@ -63,11 +63,13 @@ Lambda logs (30 days), the table and the queue before retrying.
 | AWS Backup job fails, expires or aborts | Inspect the job and service role. Take an on-demand backup after correcting the cause and verify completion. |
 
 The worker leases a revision for six minutes. The five-minute sweep
-requeues up to 100 due jobs each time. A failed step is retried after at
+requeues up to 100 due jobs each time. A transient failure is retried after at
 least two minutes. Five consecutive failed or abandoned attempts end that
 step. Successful pages and pending Glacier retrievals reset the counter.
 SQS delivery failures have a separate five-receive limit. Never edit
 `Rev`, usage counters or leases manually to force completion.
+
+Invalid media and exports with missing items or lost access fail immediately.
 
 ## Costs
 

@@ -3,7 +3,6 @@ package media
 import (
 	"bytes"
 	"context"
-	"errors"
 	"io"
 	"os/exec"
 	"time"
@@ -38,9 +37,6 @@ func decodeHEIF(ctx context.Context, raw []byte) ([]byte, error) {
 		return nil, err
 	}
 	if err := cmd.Start(); err != nil {
-		if errors.Is(err, exec.ErrNotFound) {
-			return nil, validation.Error("HEIF photos require ImageMagick with HEIC support")
-		}
 		return nil, err
 	}
 	const maxJPEG = 80 << 20
@@ -55,7 +51,13 @@ func decodeHEIF(ctx context.Context, raw []byte) ([]byte, error) {
 	if len(jpeg) > maxJPEG {
 		return nil, largeImage
 	}
-	if err != nil || readErr != nil || len(jpeg) == 0 {
+	if timeout.Err() != nil {
+		return nil, timeout.Err()
+	}
+	if readErr != nil {
+		return nil, readErr
+	}
+	if err != nil || len(jpeg) == 0 {
 		return nil, validation.Error("cannot decode HEIF photo within server limits")
 	}
 	return jpeg, nil

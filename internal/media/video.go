@@ -34,10 +34,10 @@ func videoFileDerivatives(ctx context.Context, input *os.File) (Derivative, Deri
 		return Derivative{}, Derivative{}, ctx.Err()
 	}
 	if timeout.Err() != nil {
-		return Derivative{}, Derivative{}, validation.Error("video preview timed out")
+		return Derivative{}, Derivative{}, timeout.Err()
 	}
 	if errors.Is(err, exec.ErrNotFound) {
-		return Derivative{}, Derivative{}, validation.Error("video uploads require FFmpeg on the server")
+		return Derivative{}, Derivative{}, err
 	}
 	if err != nil || len(frame) == 0 {
 		return Derivative{}, Derivative{}, validation.Error("cannot extract a frame from this video")
