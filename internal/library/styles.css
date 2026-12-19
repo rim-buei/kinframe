@@ -174,7 +174,6 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
 #selection output { color: var(--muted); }
 #selection-actions { margin-left: auto; }
 #selection-actions select { max-width: min(100%, 250px); }
-#selection-actions .zip-limit { display: none; }
 .media-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
 .media-item { position: relative; min-width: 0; }
 .media-item > a, .video-tile { display: block; background: var(--soft); aspect-ratio: 1; border-radius: 5px; overflow: hidden; }
@@ -243,8 +242,8 @@ html:has(.viewer[open]) { overflow: hidden; }
   }
   #selection-actions :is(button, select) { width: 100%; max-width: none; min-height: 44px; padding: 6px; }
   #selection-actions select { text-overflow: ellipsis; }
-  #selection-actions [value=zip] span { display: none; }
-  #selection-actions .zip-limit { display: block; align-self: center; font-size: 12px; }
+  .zip-export { display: none; }
+  #selection-actions [value=trash], #selection-actions [data-save]:first-child { grid-column: 1 / -1; }
   .mast .wrap { height: 62px; }
   .brand { font-size: 20px; }
   .album-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 12px; }

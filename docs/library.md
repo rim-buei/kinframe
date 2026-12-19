@@ -77,7 +77,7 @@ Messaging apps may retain cached copies.
 | Keep a file in Downloads | Use the download arrow in the viewer or **Download file** under **Save individually**. |
 | Send several originals | Choose **Select → Save / Share**. Once ready, tap **Share** and choose an app or save option. |
 | Save files individually | In **Save / Share**, open **Save individually**. Available destinations depend on your device. |
-| Download a ZIP | Choose **Select → Download ZIP** for up to 300 MiB. Use **Refresh** while it is preparing, then **Download ZIP**. |
+| Download a ZIP (screens wider than 760 px) | Choose **Select → Download ZIP** for up to 300 MiB. Use **Refresh** while it is preparing, then **Download ZIP**. |
 
 If your device offers no save option, choose **Save individually → Open original**.
 On iPhone, press and hold the full-size photo to see saving options. On Android,
