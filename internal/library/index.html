@@ -351,7 +351,6 @@
           <strong>{{.Name}}</strong>{{if .Captured}}<time>{{.Captured}}</time>{{end}}
           {{if $hot}}
           <button type="button" data-save-item hidden>{{template "save-icon"}}{{if eq .Kind "video"}}Save video{{else}}Save image{{end}}</button>
-          <a href="{{$.Path}}&amp;file={{.SK}}&amp;view=original">Original</a>
           {{end}}
           {{if and $hot $.Edit (ne .SK $.Album.Cover)}}
           <form method="post">
