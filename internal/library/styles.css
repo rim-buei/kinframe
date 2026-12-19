@@ -333,6 +333,9 @@ html:has(#save-files[open]) { overflow: hidden; }
 .viewer-bar [data-save-current]:hover { background: #36373b; }
 #save-files li { padding-top: 10px; }
 #save-files li a { display: inline-block; margin-right: 16px; }
+@media (max-width: 760px), (pointer: coarse) {
+  .viewer:has(video:not([hidden])) [data-save-current]:not([hidden]) + [data-download] { display: none; }
+}
 @media (max-width: 540px) {
   .viewer-bar [data-download] span { display: none; }
   .viewer-bar [data-download] { min-width: 42px; }

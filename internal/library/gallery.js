@@ -78,6 +78,7 @@ document.addEventListener("submit", event => {
     current = index;
     const link = links[index];
     const movie = link.hasAttribute("data-video");
+    if (save) save.querySelector("span").textContent = movie ? "Save video" : "Save file";
     count.textContent = `${movie ? "Video" : "Photo"} ${index + 1} of ${links.length}`;
     error.hidden = true;
     stage.hidden = zoom.hidden = movie;

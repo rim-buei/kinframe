@@ -320,7 +320,7 @@
   </div>
   <p class="meta" data-save-help></p>
   <details><summary>Save individually</summary>
-    <p class="meta">Open a photo and press and hold it for saving options. Download file saves to your browser’s download folder.</p>
+    <p class="meta">Open a photo and press and hold it for saving options. Save to Downloads uses your browser’s download folder.</p>
     <ul></ul>
   </details>
 </dialog>
@@ -349,7 +349,7 @@
         <summary aria-label="Options for {{.Name}}">•••</summary>
         <div class="menu">
           <strong>{{.Name}}</strong>{{if .Captured}}<time>{{.Captured}}</time>{{end}}
-          {{if $hot}}<a href="{{$.Path}}&amp;file={{.SK}}&amp;view=original">Original</a><a href="{{$.Path}}&amp;file={{.SK}}&amp;view=download">Download</a>{{end}}
+          {{if $hot}}<a href="{{$.Path}}&amp;file={{.SK}}&amp;view=original">Original</a><a href="{{$.Path}}&amp;file={{.SK}}&amp;view=download">Save to Downloads</a>{{end}}
           {{if and $hot $.Edit (ne .SK $.Album.Cover)}}
           <form method="post">
             <input type="hidden" name="item" value="{{.SK}}">
@@ -367,8 +367,8 @@
     <div class="viewer-bar">
       <span aria-live="polite"></span>
       {{if $hot}}
-      <button type="button" data-save-current hidden>{{template "save-icon"}}Save file</button>
-      <a data-download class="btn" aria-label="Download file" title="Download file"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Download file</span></a>
+      <button type="button" data-save-current hidden>{{template "save-icon"}}<span>Save file</span></button>
+      <a data-download class="btn" aria-label="Save to Downloads" title="Save to Downloads"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Save to Downloads</span></a>
       {{end}}
       <button type="button" data-close autofocus aria-label="Close">×</button>
     </div>

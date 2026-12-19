@@ -9,7 +9,8 @@
   const details = dialog.querySelector("details");
   const list = dialog.querySelector("ul");
   const help = dialog.querySelector("[data-save-help]");
-  const maxBytes = 50_000_000;
+  const batchLimit = 50_000_000;
+  const videoLimit = 100 * 1024 * 1024;
   const urls = [];
   let controller;
 
@@ -43,11 +44,14 @@
     const group = [];
     let bytes = 0;
     for (const item of items.slice(offset)) {
-      if (group.length && (group.length >= 10 || bytes + item.size > maxBytes)) break;
+      if (group.length && (group.length >= 10 || bytes + item.size > batchLimit)) break;
       group.push(item);
       bytes += item.size;
     }
     const end = offset + group.length;
+    // A single video may use the full upload limit. Keep mixed batches small.
+    const singleVideo = group.length === 1 && group[0].video;
+    const maxBytes = singleVideo ? videoLimit : batchLimit;
     const range = items.length === group.length ? "" : `Items ${offset + 1}–${end} of ${items.length}. `;
     details.open = false;
     dismiss.textContent = "Cancel";
@@ -63,7 +67,7 @@
       const url = new URL(item.url, location.href);
       url.searchParams.set("view", "download");
       download.href = url.href;
-      download.textContent = "Download file";
+      download.textContent = "Save to Downloads";
       const name = document.createElement("div");
       name.textContent = item.name;
       row.append(name, link, download);
@@ -78,7 +82,7 @@
     }
 
     if (bytes > maxBytes) {
-      individual(range + "Over 50 MB. Open the original to save it directly.");
+      individual(range + "Too large to share. Open the original to save it directly.");
       next();
       return;
     }
@@ -109,7 +113,7 @@
           }
           const blob = await response.blob();
           if (signal.aborted) return;
-          if (!blob.size || done + blob.size > maxBytes) throw Error("Invalid size");
+          if (!blob.size || blob.size !== item.size || done + blob.size > maxBytes) throw Error("Invalid size");
           let name = item.name;
           for (let n = 2; usedNames.has(name); n++) {
             name = item.name.replace(/(\.[^.]+)?$/, ` (${n})$1`);
@@ -134,7 +138,9 @@
       progress.hidden = true;
       dismiss.textContent = "Close";
       if (!navigator.canShare({files})) {
-        individual(range + "This device cannot share these files together.");
+        individual(range + (singleVideo
+          ? "This browser cannot share this video. Save it to Downloads, then open it in your file manager."
+          : "This device cannot share these files together."));
         next();
         return;
       }
@@ -172,7 +178,8 @@
   function open(inputs) {
     const items = Array.from(inputs, input => {
       const link = input.closest("figure").querySelector("a");
-      return {name: input.dataset.name, size: Number(input.dataset.size), url: link.dataset.original || link.href};
+      return {name: input.dataset.name, size: Number(input.dataset.size),
+        video: link.hasAttribute("data-video"), url: link.dataset.original || link.href};
     });
     if (!items.length) return;
     dialog.showModal();
