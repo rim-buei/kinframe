@@ -77,6 +77,10 @@ main.wrap { padding-block: clamp(30px, 4vw, 60px) 80px; }
 .brand:hover { text-decoration: none; }
 .account { position: relative; min-width: 0; }
 .account summary { display: flex; align-items: center; gap: 8px; font-size: 14px; max-width: 100%; }
+.action-icon {
+  width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
 .account svg { flex: none; }
 .account summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 24ch; }
 .account summary::after, .space-list a::after {
@@ -277,6 +281,8 @@ html:has(.viewer[open]) { overflow: hidden; }
   .video-tile span { font-size: 11px; left: 4px; bottom: 4px; padding: 2px 4px; }
 }
 @media (max-width: 390px) {
+  [data-share-toggle], .viewer-bar [data-save-current] { gap: 5px; padding-inline: 7px; }
+  .viewer-bar:first-child > span { font-size: 12px; }
   .media-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .media-item:nth-child(n) .menu { right: 0; left: auto; transform: none; }
   .media-item:nth-child(odd) .menu { right: auto; left: 0; }

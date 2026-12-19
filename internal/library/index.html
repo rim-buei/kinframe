@@ -1,5 +1,8 @@
 {{define "expiry"}}This view expires on <time data-expiry datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}">{{.Format "2006-01-02 15:04:05 UTC"}}</time>{{end -}}
 
+{{define "link-icon"}}<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2"/></svg>{{end -}}
+{{define "save-icon"}}<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H10ZM12 9v7m-3-3 3 3 3-3"/></svg>{{end -}}
+{{define "share-icon"}}<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 10H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>{{end -}}
 {{define "logo"}}
   <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round">
     <path d="M4 7v15a2 2 0 0 0 2 2h15"/>
@@ -229,7 +232,7 @@
   {{else}}
   <a class="back" href="{{$.Prefix}}/?space={{.Space.SK}}">{{.Space.Name}}</a>
   {{end}}
-  <button type="button" class="ghost" aria-expanded="false" aria-controls="share" data-share-toggle hidden>Share</button>
+  <button type="button" class="ghost" aria-expanded="false" aria-controls="share" data-share-toggle hidden>{{template "share-icon"}}{{if .Selection}}Share selection{{else}}Share album{{end}}</button>
 </div>
 <section id="share" class="flash" hidden>
   {{if .PreviewKey}}
@@ -239,7 +242,7 @@
   <p>No thumbnail is available yet. Only space members can view this link.</p>
   {{end}}
   {{if .Selection}}<p class="link-expiry">{{template "expiry" .SelectionExpiry}}</p>{{end}}
-  <button type="button" data-share="{{.Path}}{{if .Selection}}&amp;set={{.Selection}}{{end}}{{if .PreviewKey}}&amp;preview={{.PreviewKey}}{{end}}">Share link</button>
+  <button type="button" data-share="{{.Path}}{{if .Selection}}&amp;set={{.Selection}}{{end}}{{if .PreviewKey}}&amp;preview={{.PreviewKey}}{{end}}">{{template "link-icon"}}Share link</button>
   {{if .Manage}}<a class="ghost" href="{{.Path}}&amp;view=links">Manage selection links</a>{{end}}
   <div data-share-result role="status" hidden></div>
 </section>
@@ -290,8 +293,8 @@
       <label hidden><input type="checkbox" data-all> Select page</label>
       <output></output>
       <div id="selection-actions">
-        {{if not .Selection}}<button name="action" value="share-selection">Create 14-day link</button>{{end}}
-        <button type="button" data-save hidden>Save / Share</button>
+        {{if not .Selection}}<button name="action" value="share-selection">{{template "link-icon"}}Share link</button>{{end}}
+        <button type="button" data-save hidden>{{template "save-icon"}}Save files</button>
         <button class="ghost zip-export" name="action" value="zip">Download ZIP<span> (up to 300 MiB)</span></button>
         {{if .Edit}}
           <button class="danger" name="action" value="trash">Move to trash</button>
@@ -307,12 +310,12 @@
 </div>
 {{if and $hot .Media}}
 <dialog id="save-files" aria-labelledby="save-title">
-  <h2 id="save-title">Save / Share</h2>
+  <h2 id="save-title">Save or send files</h2>
   <p class="meta">Original files may include location data.</p>
   <p role="status"></p>
   <progress hidden aria-label="Download progress"></progress>
   <div class="stack">
-    <button data-primary hidden></button>
+    <button data-primary hidden>{{template "share-icon"}}<span></span></button>
     <button class="ghost" data-dismiss>Cancel</button>
   </div>
   <p class="meta" data-save-help></p>
@@ -364,7 +367,7 @@
     <div class="viewer-bar">
       <span aria-live="polite"></span>
       {{if $hot}}
-      <button type="button" data-save-current hidden>Save / Share</button>
+      <button type="button" data-save-current hidden>{{template "save-icon"}}Save file</button>
       <a data-download class="btn" aria-label="Download file" title="Download file"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Download file</span></a>
       {{end}}
       <button type="button" data-close autofocus aria-label="Close">×</button>

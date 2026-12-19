@@ -45,10 +45,10 @@ date order until edited.
 
 ## Share a link or send files
 
-For the full album, choose **Share → Share link**. For a selection, choose
-**Select**, mark up to 48 items on the current page and choose **Create 14-day link**.
+For the full album, choose **Share album → Share link**. For a selection, choose
+**Select**, mark up to 48 items on the current page and choose **Share link**.
 Review the selection, then tap **Share link**. This shares a URL, unlike
-**Save / Share**, which sends the actual files.
+**Save files**, which prepares the originals for saving or sending.
 
 After Google sign-in, members see only the selected items on that page.
 Moved or deleted items disappear. The link does not change permissions.
@@ -59,7 +59,7 @@ Selection links expire 14 days after creation. The shared selection, Share
 panel and selection link list show the expiry in your device’s time zone.
 Without JavaScript the time is shown in UTC. Older selections created
 without an expiry expire on 2 January 2027 at 08:42:19 UTC. Owners and
-admins can open **Share → Manage selection links** on the full album to
+admins can open **Share album → Manage selection links** on the full album to
 review active links and revoke individual selections. Revoking a selection
 also stops its preview URL.
 
@@ -73,10 +73,10 @@ Messaging apps may retain cached copies.
 
 | Goal | Action |
 | --- | --- |
-| Save a photo or video on a phone | Open it and choose **Save / Share → Share**. Look for **Save Image** or **Save Video** on iPhone, or a compatible photo app on Android. |
+| Save a photo or video on a phone | Open it and choose **Save file → Open share sheet**. Look for **Save Image** or **Save Video** on iPhone, or a compatible photo app on Android. |
 | Keep a file in Downloads | Use the download arrow in the viewer or **Download file** under **Save individually**. |
-| Send several originals | Choose **Select → Save / Share**. Once ready, tap **Share** and choose an app or save option. |
-| Save files individually | In **Save / Share**, open **Save individually**. Available destinations depend on your device. |
+| Send several originals | Choose **Select → Save files**. Once ready, tap **Open share sheet** and choose an app or save option. |
+| Save files individually | In **Save or send files**, open **Save individually**. Available destinations depend on your device. |
 | Download a ZIP (screens wider than 760 px) | Choose **Select → Download ZIP** for up to 300 MiB. Use **Refresh** while it is preparing, then **Download ZIP**. |
 
 If your device offers no save option, choose **Save individually → Open original**.
@@ -84,7 +84,7 @@ On iPhone, press and hold the full-size photo to see saving options. On Android,
 look for downloaded files in Google Photos under **Collections → On this device**.
 The browser cannot guarantee that a shared file was added to your photo library.
 
-**Save / Share** prepares up to 10 files and 50 MB per batch. Open larger
+**Save files** prepares up to 10 files and 50 MB per batch. Open larger
 files individually. Originals can include location data. Anyone who
 receives a copy can keep it after you revoke access to the space.
 

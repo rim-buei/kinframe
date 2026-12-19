@@ -24,7 +24,8 @@
   }
 
   function action(label, callback) {
-    primary.textContent = label;
+    primary.querySelector("span").textContent = label;
+    primary.querySelector("svg").style.display = label === "Open share sheet" ? "" : "none";
     primary.onclick = callback;
     primary.hidden = false;
   }
@@ -141,14 +142,14 @@
       const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       if (ios) {
-        help.textContent = "Tap Share, then look for Save Image or Save Video to add to Photos.";
+        help.textContent = "Tap Open share sheet, then look for Save Image or Save Video to add to Photos.";
       } else if (/Android/.test(navigator.userAgent)) {
-        help.textContent = "Tap Share and choose a photo app if available. For downloads, check Google Photos → Collections → On this device.";
+        help.textContent = "Tap Open share sheet and choose a photo app if available. For downloads, check Google Photos → Collections → On this device.";
       } else {
-        help.textContent = "Choose Share to see available apps and save options.";
+        help.textContent = "Choose Open share sheet to see available apps and save options.";
       }
       // A fresh tap is required after asynchronous downloads on mobile.
-      action("Share", async () => {
+      action("Open share sheet", async () => {
         try {
           await navigator.share({files});
           if (signal.aborted) return;
