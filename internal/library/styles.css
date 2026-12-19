@@ -378,7 +378,8 @@ html:has(#save-files[open]) { overflow: hidden; }
 }
 .album-footer [open] summary { box-shadow: inset 0 -2px currentColor; }
 .album-footer form { order: 1; flex: 0 0 100%; padding-top: 16px; min-width: 0; }
-.archive-options { max-width: 640px; }
+/* Keep the form on its own flex line even on wide screens. */
+.archive-options > :is(fieldset, .meta) { max-width: 640px; }
 .archive-options fieldset { border: none; min-width: 0; }
 .archive-options legend { font-weight: 600; padding: 0; }
 .archive-options label {
