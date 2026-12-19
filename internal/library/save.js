@@ -25,9 +25,15 @@
 
   function release() {
     controller?.abort();
+    controller = null;
     primary.onclick = null;
     primary.hidden = true;
     progress.hidden = true;
+    progress.value = 0;
+    status.textContent = "";
+    help.textContent = "";
+    details.open = false;
+    dismiss.textContent = "Cancel";
     for (const url of urls) URL.revokeObjectURL(url);
     urls.length = 0;
     list.replaceChildren();
@@ -62,9 +68,6 @@
     const singleVideo = group.length === 1 && group[0].video;
     const maxBytes = singleVideo ? videoLimit : batchLimit;
     const range = items.length === group.length ? "" : `Items ${offset + 1}–${end} of ${items.length}. `;
-    details.open = false;
-    dismiss.textContent = "Cancel";
-    help.textContent = "";
     const links = group.map(item => {
       const row = document.createElement("li");
       const link = document.createElement("a");
@@ -191,8 +194,12 @@
       location.assign(downloadURL(items[0].url));
       return;
     }
-    dialog.showModal();
+    if (dialog.open) return;
+    // Prepare the new contents before the browser paints or focuses the modal.
     batch(items, 0);
+    document.body.append(dialog);
+    dialog.showModal();
+    dialog.scrollTop = 0;
   }
 
   function saveOne(input) {
@@ -213,6 +220,15 @@
   const current = document.querySelector("[data-save-current]");
   current.hidden = false;
   current.addEventListener("save-original", event => saveOne(event.detail));
-  dismiss.onclick = () => dialog.close();
-  dialog.onclose = release;
+  function cleanup() {
+    // A queued close event can arrive after the next item has opened.
+    if (dialog.open || !dialog.isConnected) return;
+    dialog.remove();
+    release();
+  }
+  dismiss.onclick = () => {
+    dialog.close();
+    cleanup();
+  };
+  dialog.onclose = cleanup;
 })();
