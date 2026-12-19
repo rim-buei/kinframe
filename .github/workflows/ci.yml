@@ -97,4 +97,4 @@ jobs:
       - run: terraform test
       - run: bash tests/publish.sh
       - run: bash tests/cleanup_amd64.sh
-      - run: python3 -m unittest discover -s tests
+      - run: bash tests/prune_images.sh

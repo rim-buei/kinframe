@@ -9,7 +9,7 @@ creates its own resources and starts with an empty library.
 - Follow the [AWS account setup](../deploy/iam/README.md) to select an
   administrator profile. Keep the same profile and shell for all steps.
   A [dedicated deployment role](../deploy/iam/dedicated-role.md) is optional.
-- Install Terraform 1.10 or later in the 1.x series, AWS CLI v2, Python 3.9+, Bash and
+- Install Terraform 1.10 or later in the 1.x series, AWS CLI v2, Bash and
   Docker with Buildx. Start the Docker daemon. The web and worker functions both run on
   Linux ARM64. Use an ARM64 Docker builder or one with linux/arm64
   emulation. The architecture is part of the immutable image tag, so
@@ -180,4 +180,6 @@ terraform fmt -check -recursive
 terraform validate
 terraform test
 bash tests/publish.sh
+bash tests/cleanup_amd64.sh
+bash tests/prune_images.sh
 ```

@@ -101,7 +101,7 @@ at least USD 5, provide an existing Cost Anomaly Detection monitor ARN via
 Allow for media storage, metadata snapshots, requests, logs, billing features,
 egress, and Glacier minimum duration and retrieval charges.
 ECR expires untagged images 14 days after push. Keep deployed images tagged.
-After a release, Terraform runs `prune_images.py` under the state lock.
+After a release, Terraform runs `prune_images.sh` under the state lock.
 It retains the five most recently pushed tagged digests, the target digest
 and any older images referenced by regional Lambda functions in this account,
 including published versions. Multiple tags on a digest count as one image.
