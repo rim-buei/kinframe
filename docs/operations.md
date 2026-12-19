@@ -122,13 +122,13 @@ Keep lifecycle expiration scoped to `incoming/` and `exports/`.
 ### Remove old AMD64 releases after migration
 
 In the initialized `deploy/terraform` directory, with the deployment profile
-and Docker Buildx available, run `python3 cleanup_amd64.py` to review the
+and Docker Buildx available, run `bash cleanup_amd64.sh` to review the
 account, repository, both Lambda architectures and tagged release candidates.
 The command uses temporary Docker credentials. It reads the Terraform
 `image` output and requires both functions to match that ARM64 release.
 
 Only for a dedicated repository, pause deployments and run
-`python3 cleanup_amd64.py --delete` to remove unused Linux AMD64 releases
+`bash cleanup_amd64.sh --delete` to remove unused Linux AMD64 releases
 even within the newest five. This one-time operation rechecks Lambda versions
 in the same account and region before each deletion. It skips untagged images,
 indexes and images with non-release tags. Run the audit again to verify.
