@@ -15,6 +15,7 @@ func TestGalleryPermissions(t *testing.T) {
 		Space: membership{metadata: metadata{SK: "S-family"}, Name: "Family"},
 		Album: album{task: task{metadata: metadata{SK: "A-trip"}, State: stateHot}, Name: "Summer"},
 		Path:  "/?space=S-family&album=A-trip",
+		Next:  "next",
 		Media: []mediaItem{
 			{task: task{metadata: metadata{SK: "M-photo"}, State: stateReady}, Name: "Beach.jpg"},
 			{task: task{metadata: metadata{SK: "M-video"}, State: stateReady}, Name: "Trip.mp4", Kind: "video"},
@@ -32,6 +33,9 @@ func TestGalleryPermissions(t *testing.T) {
 			var out bytes.Buffer
 			if err := page.Execute(&out, ui); err != nil {
 				t.Fatal(err)
+			}
+			if tc.edit && strings.Index(out.String(), `class="gallery-trash"`) < strings.Index(out.String(), `rel="next"`) {
+				t.Error("trash link should follow pagination")
 			}
 			hot := tc.state == stateHot
 			for token, want := range map[string]bool{

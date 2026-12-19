@@ -132,6 +132,12 @@
     </ul>
   {{end}}
   {{if .Next}}<nav class="pager"><a rel="next" href="{{.Path}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}">{{t "Next page →"}}</a></nav>{{end}}
+  {{if and .Album.SK .Edit (not .Trash) (not .LinksView)}}
+  <a class="gallery-trash" href="{{.Path}}&amp;view=trash">
+    <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>
+    {{t "Trash"}}
+  </a>
+  {{end}}
 </main>
 {{end}}
 </body>
@@ -293,12 +299,6 @@
 {{else if .ExportState}}<p class="zip-export flash flash-err">{{t "Export failed"}}</p>{{end}}
 {{if .Busy}}<p class="flash">{{t "Processing"}} · <a href="{{.Path}}">{{t "Refresh status"}}</a></p>{{end}}
 <div class="gallery-tools" id="photos">
-  {{if .Edit}}
-  <a class="gallery-trash" href="{{.Path}}&amp;view=trash">
-    <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>
-    {{t "Trash"}}
-  </a>
-  {{end}}
   {{if and (not $hot) .Manage (not .Busy)}}
   <form method="post"><button name="action" value="restore">{{t "Restore originals"}}</button></form>
   {{end}}
