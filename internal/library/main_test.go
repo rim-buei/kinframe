@@ -368,32 +368,63 @@ func TestCloudWorkflow(t *testing.T) {
 	if len(z.File) != 1 || z.File[0].Name != "001-trip.jpg" {
 		t.Fatal("unexpected ZIP contents")
 	}
-	request(albumURL, "action=archive", "owner", 303)
-	request(export, "", "owner", 403)
-	run(u.Query().Get("space"), al)
-	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 403)
-	request(download, "", "owner", 403)
-	request(albumURL+"&file="+signed.ID+"&view=preview", "", "owner", 302)
-	request(albumURL+"&view=cover", "", "owner", 302)
-	albumRow, err := get[album](ctx, &a, u.Query().Get("space"), al)
-	check(err)
-	if albumRow.State != "glacier" {
-		t.Fatal(albumRow)
-	}
-
-	request(albumURL, "action=restore", "owner", 303)
-	run(u.Query().Get("space"), al)
-	albumRow, err = get[album](ctx, &a, u.Query().Get("space"), al)
-	check(err)
-	if albumRow.State == "restoring" {
-		albumRow.Due = now() - 1
-		check(a.save(ctx, albumRow))
-		run(albumRow.PK, al)
-	}
-	albumRow, err = get[album](ctx, &a, u.Query().Get("space"), al)
-	check(err)
-	if albumRow.State != "hot" {
-		t.Fatal(albumRow)
+	request(albumURL, "action=archive&archive-class=STANDARD", "owner", 400)
+	for _, tc := range []struct{ param, class string }{
+		{"&archive-class=GLACIER_IR", storage.ClassInstant},
+		{"&archive-class=DEEP_ARCHIVE", storage.ClassDeepArchive},
+		{"", storage.ClassGlacier},
+	} {
+		request(albumURL, "action=archive"+tc.param, "owner", 303)
+		request(export, "", "owner", 403)
+		request(download, "", "owner", 403)
+		run(u.Query().Get("space"), al)
+		albumRow, err := get[album](ctx, &a, u.Query().Get("space"), al)
+		check(err)
+		if albumRow.State != stateGlacier || albumRow.ArchiveClass != tc.class {
+			t.Fatal(albumRow)
+		}
+		head, err := client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &a.bucket, Key: aws.String(storage.OriginalKey(albumRow.Space, signed.ID))})
+		check(err)
+		if string(head.StorageClass) != tc.class {
+			t.Fatalf("S3 class %s, want %s", head.StorageClass, tc.class)
+		}
+		request(albumURL+"&file="+signed.ID+"&view=preview", "", "owner", 302)
+		request(albumURL+"&view=cover", "", "owner", 302)
+		status := 403
+		if tc.class == storage.ClassInstant {
+			status = 302
+			request(albumURL, "action=trash&item="+signed.ID, "owner", 403)
+			request(albumURL, "action=move&item="+signed.ID, "owner", 403)
+			request(albumURL, "action=upload&name=blocked.jpg", "owner", 400)
+			request(albumURL, "action=set-cover&item="+signed.ID, "owner", 403)
+			request(albumURL, "action=share-selection&item="+signed.ID, "owner", 303)
+			request(export, "", "owner", 200)
+			zipURL := request(albumURL, "action=zip&item="+signed.ID, "owner", 303).Header().Get("Location")
+			zipQuery, err := url.Parse(zipURL)
+			check(err)
+			run(al, zipQuery.Query().Get("export"))
+			if !strings.Contains(request(zipURL, "", "owner", 200).Body.String(), "exports/") {
+				t.Fatal("missing Instant export")
+			}
+		} else {
+			request(albumURL, "action=zip&item="+signed.ID, "owner", 400)
+		}
+		request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", status)
+		request(download, "", "owner", status)
+		request(albumURL, "action=restore", "owner", 303)
+		run(u.Query().Get("space"), al)
+		albumRow, err = get[album](ctx, &a, u.Query().Get("space"), al)
+		check(err)
+		if albumRow.State == "restoring" {
+			albumRow.Due = now() - 1
+			check(a.save(ctx, albumRow))
+			run(albumRow.PK, al)
+		}
+		albumRow, err = get[album](ctx, &a, u.Query().Get("space"), al)
+		check(err)
+		if albumRow.State != "hot" || albumRow.ArchiveClass != "" {
+			t.Fatal(albumRow)
+		}
 	}
 	target := request(space, "action=album&name=Winter", "owner", 303).Header().Get("Location")
 	checkFirst := func(query, title string) {

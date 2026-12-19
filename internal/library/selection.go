@@ -19,10 +19,10 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 	ctx := r.Context()
 	al := ui.Album
 	items := r.PostForm["item"]
-	if al.State != stateHot || len(items) == 0 || len(items) > 48 {
+	if !al.OriginalsAvailable() || len(items) == 0 || len(items) > 48 {
 		return invalid
 	}
-	if !ui.Edit && action != "zip" && action != "share-selection" {
+	if (!ui.Edit || al.State != stateHot) && action != "zip" && action != "share-selection" {
 		return denied
 	}
 	al.touch()
@@ -118,7 +118,7 @@ func (a *app) checkExport(ctx context.Context, job exportJob) ([]mediaItem, erro
 	if err != nil {
 		return nil, err
 	}
-	if al.State != stateHot {
+	if !al.OriginalsAvailable() {
 		return nil, denied
 	}
 	var rows []mediaItem

@@ -26,6 +26,8 @@ func TestReconcileOriginal(t *testing.T) {
 		conflict                             bool
 	}{
 		{"", "", ClassGlacier, "PUT", ClassGlacier, false},
+		{"", "", ClassInstant, "PUT", ClassInstant, false},
+		{"", "", ClassDeepArchive, "PUT", ClassDeepArchive, false},
 		{ClassGlacier, "", ClassGlacier, "", ClassGlacier, false},
 		{ClassGlacier, "", ClassStandard, "POST", ClassGlacier, false},
 		{ClassDeepArchive, "", ClassStandard, "POST", ClassDeepArchive, true},

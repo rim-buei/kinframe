@@ -188,6 +188,10 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 			return denied
 		}
 		if action == "archive" && al.State == stateHot {
+			al.ArchiveClass = archiveOptionFor(r.PostFormValue("archive-class")).Class
+			if al.ArchiveClass == "" {
+				return invalid
+			}
 			al.State = stateArchiving
 		} else if action == "restore" && (al.State == stateGlacier || al.State == stateFailed) {
 			al.State = stateRestoring

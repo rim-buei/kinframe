@@ -33,7 +33,7 @@ func (a *app) file(w http.ResponseWriter, r *http.Request, ui screen, sk string)
 	case "preview":
 		key = storage.PreviewKey(m.Space, m.SK)
 	case "original", "download":
-		if ui.Album.State != stateHot {
+		if !ui.Album.OriginalsAvailable() {
 			return denied
 		}
 		key = storage.OriginalKey(m.Space, m.SK)

@@ -295,7 +295,10 @@ func (a *app) transition(ctx context.Context, r *album) error {
 	}
 	target, state := storage.ClassStandard, stateHot
 	if r.State == stateArchiving {
-		target = storage.ClassGlacier
+		target = r.ArchiveOption().Class
+		if target == "" {
+			return invalid
+		}
 		state = stateGlacier
 	}
 	waiting := false
@@ -326,6 +329,9 @@ func (a *app) transition(ctx context.Context, r *album) error {
 		r.Waiting = false
 		r.schedule(600)
 		return nil
+	}
+	if state == stateHot {
+		r.ArchiveClass = ""
 	}
 	r.finish(state)
 	return nil
