@@ -115,7 +115,7 @@ checks at the public URL that family members will use.
 - [ ] Set a cover, enable its shared preview and open a fresh link while
       signed out. Verify the thumbnail is accessible, the album requires
       sign-in and disabling the preview revokes the thumbnail URL.
-- [ ] Test **Save video** and **Save files** on a phone and download a ZIP. Move an item
+- [ ] Test **Save image** and **Save video** from both the thumbnail menu and viewer on a phone. Test **Save files** and ZIP download on desktop. Move an item
       to a second active album. Recover an item and an album from trash.
       Remove the member and verify access is revoked.
 - [ ] As owner or admin, archive a test album. Verify previews remain

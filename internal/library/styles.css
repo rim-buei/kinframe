@@ -197,6 +197,7 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
   box-shadow: 0 1px 6px #0002;
 }
 .photo-actions .menu { margin-top: 4px; max-width: calc(100vw - 40px); }
+.photo-actions [data-save-item] { display: flex; justify-content: flex-start; }
 .photo-actions .menu time, .photo-actions .menu strong { display: block; padding: 5px 10px; font-size: 12px; }
 .media-item:nth-child(5n+1) .menu { right: auto; left: 0; }
 .pick { display: none; }
