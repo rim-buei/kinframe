@@ -180,6 +180,5 @@ terraform fmt -check -recursive
 terraform validate
 terraform test
 bash tests/publish.sh
-bash tests/cleanup_amd64.sh
 bash tests/prune_images.sh
 ```

@@ -96,5 +96,4 @@ jobs:
       - run: terraform validate
       - run: terraform test
       - run: bash tests/publish.sh
-      - run: bash tests/cleanup_amd64.sh
       - run: bash tests/prune_images.sh
