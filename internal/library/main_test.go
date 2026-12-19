@@ -99,7 +99,7 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("error page ignored language")
 	}
 	localized := request(albumURL, "", guest, 200).Body.String()
-	for _, label := range []string{`<html lang="ja">`, `lang="ja" selected`, "アルバムを共有", "写真と動画", "Summer"} {
+	for _, label := range []string{`<html lang="ja">`, `lang="ja" selected`, "アルバムを共有", "言語", "Summer"} {
 		if !strings.Contains(localized, label) {
 			t.Fatalf("missing %q", label)
 		}

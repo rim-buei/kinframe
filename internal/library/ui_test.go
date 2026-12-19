@@ -35,6 +35,7 @@ func TestGalleryPermissions(t *testing.T) {
 			}
 			hot := tc.state == stateHot
 			for token, want := range map[string]bool{
+				`class="gallery-trash"`: tc.edit, `class="select-start"`: hot, `class="select-end"`: hot, ">Photos and videos": false,
 				"Share album": true, "Share link": true, "Save files": hot, "Save or send files": hot, "Save / Share": false, "Create 14-day link": false,
 				">Original</a>": false, `data-original="/?space=S-family&amp;album=A-trip&amp;file=M-photo&amp;view=original"`: hot, `href="/?space=S-family&amp;album=A-trip&amp;file=M-video&amp;view=original"`: hot,
 				"data-photo": true, "data-video": hot, "view=original": hot, "view=preview": true,

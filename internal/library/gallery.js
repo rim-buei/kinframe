@@ -232,6 +232,11 @@ document.addEventListener("submit", event => {
     update();
   };
   for (const item of items) item.onchange = update;
+  mode.addEventListener("toggle", () => {
+    if (mode.open) return;
+    for (const item of items) item.checked = false;
+    update();
+  });
   update();
 })();
 

@@ -287,18 +287,29 @@
   </details>
   {{end}}
 </div>
-{{if and (not $hot) .Manage (not .Busy)}}
-<form method="post"><button name="action" value="restore">{{t "Restore originals"}}</button></form>
-{{end}}
 {{if .ExportURL}}<a class="zip-export btn" href="{{.ExportURL}}">{{t "Download ZIP"}}</a>
 {{else if eq .ExportState "export"}}<p class="zip-export flash">{{t "Preparing ZIP"}} · <a href="">{{t "Refresh"}}</a></p>
 {{else if .ExportState}}<p class="zip-export flash flash-err">{{t "Export failed"}}</p>{{end}}
 {{if .Busy}}<p class="flash">{{t "Processing"}} · <a href="{{.Path}}">{{t "Refresh status"}}</a></p>{{end}}
 <div class="gallery-tools" id="photos">
-  <div class="media-sort">{{t "Photos and videos"}} {{if .Edit}}<a href="{{.Path}}&amp;view=trash">{{t "Trash"}}</a>{{end}}</div>
+  {{if .Edit}}
+  <a class="gallery-trash" href="{{.Path}}&amp;view=trash">
+    <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>
+    {{t "Trash"}}
+  </a>
+  {{end}}
+  {{if and (not $hot) .Manage (not .Busy)}}
+  <form method="post"><button name="action" value="restore">{{t "Restore originals"}}</button></form>
+  {{end}}
   {{if and $hot .Media}}
   <details class="select-mode">
-    <summary class="outline">{{t "Select"}}</summary>
+    <summary class="outline">
+      <span class="select-start">
+        <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+        {{t "Select"}}
+      </span>
+      <span class="select-end">{{t "Cancel"}}</span>
+    </summary>
     <form method="post" id="selection" class="stack">
       <label hidden><input type="checkbox" data-all> {{t "Select page"}}</label>
       <output></output>
