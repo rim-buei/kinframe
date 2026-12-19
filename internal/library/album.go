@@ -58,6 +58,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		if e != nil {
 			return e
 		}
+		ui.SelectionExpiry = link.Expiry()
 		for _, sk := range link.Items {
 			m, e := get[mediaItem](ctx, a, al, sk)
 			if errors.Is(e, missing) {

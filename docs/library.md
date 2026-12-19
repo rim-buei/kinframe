@@ -55,7 +55,9 @@ Moved or deleted items disappear. The link does not change permissions.
 Members can still browse the full space separately. Invite new members
 separately.
 
-Selection links expire 14 days after creation. Older selections created
+Selection links expire 14 days after creation. The shared selection, Share
+panel and selection link list show the expiry in your device’s time zone.
+Without JavaScript the time is shown in UTC. Older selections created
 without an expiry expire on 2 January 2027 at 08:42:19 UTC. Owners and
 admins can open **Share → Manage selection links** on the full album to
 review active links and revoke individual selections. Revoking a selection

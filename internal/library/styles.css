@@ -338,6 +338,7 @@ html:has(#save-files[open]) { overflow: hidden; }
 #share .settings { margin-top: 16px; padding-top: 4px; }
 #share [data-share-result] { margin-top: 12px; }
 #share input { width: 100%; }
+#share:not([hidden]) + .heading .link-expiry { display: none; }
 
 .selection-label {
   display: inline-block; padding: 4px 10px; margin-bottom: 10px;

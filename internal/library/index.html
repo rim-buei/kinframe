@@ -1,3 +1,5 @@
+{{define "expiry"}}Link expires <time data-expiry datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}">{{.Format "2006-01-02 15:04:05 UTC"}}</time>{{end -}}
+
 {{define "logo"}}
   <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round">
     <path d="M4 7v15a2 2 0 0 0 2 2h15"/>
@@ -85,7 +87,7 @@
     {{range .Links}}
     <article class="removed">
       <a href="{{$.Prefix}}/?space={{$.Space.SK}}&amp;album={{$.Album.SK}}&amp;set={{.Token}}">View selection · {{len .Items}} selected · {{printf "%.8s" .Token}}</a>
-      <small>{{.Expiry}}</small>
+      <small>{{template "expiry" .Expiry}}</small>
       <form method="post" data-confirm="Revoke this selection link?">
         <input type="hidden" name="token" value="{{.Token}}">
         <button class="danger" name="action" value="revoke-selection">Revoke link</button>
@@ -237,6 +239,7 @@
   <p>Only space members can view this link. No public cover preview.</p>
   {{if and .CanPublishCover (not .Album.Cover)}}<p class="meta">Choose Set as cover in the full album’s thumbnail menu, then enable its preview here.</p>{{end}}
   {{end}}
+  {{if .Selection}}<p class="link-expiry">{{template "expiry" .SelectionExpiry}}</p>{{end}}
   <button type="button" data-share="{{.Path}}{{if .Selection}}&amp;set={{.Selection}}{{end}}{{if .Album.CoverToken}}&amp;preview={{.Album.CoverToken}}{{end}}">Share link</button>
   {{if .Manage}}<a class="ghost" href="{{.Path}}&amp;view=links">Manage selection links</a>{{end}}
   <div data-share-result role="status" hidden></div>
@@ -259,6 +262,7 @@
     <h1>{{.Album.Name}}</h1>
     {{if .Selection}}
     <p class="meta">{{if .Media}}Showing only the {{len .Media}} {{if eq (len .Media) 1}}item{{else}}items{{end}} shared from this album.{{else}}The shared items are no longer available.{{end}}</p>
+    <p class="meta link-expiry">{{template "expiry" .SelectionExpiry}}</p>
     {{end}}
     {{if not $hot}}<p class="meta">Storage status · {{.Album.State}}</p>{{end}}
   </div>

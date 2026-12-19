@@ -18,8 +18,8 @@ func (s sharedSelection) meta() metadata {
 }
 
 func (s sharedSelection) Token() string { return strings.TrimPrefix(s.SK, "L-") }
-func (s sharedSelection) Expiry() string {
-	return "Expires " + time.Unix(s.meta().Expires, 0).UTC().Format("2006-01-02 15:04 UTC")
+func (s sharedSelection) Expiry() time.Time {
+	return time.Unix(s.meta().Expires, 0).UTC()
 }
 
 func (a *app) selectionLinks(w http.ResponseWriter, r *http.Request, ui screen) error {

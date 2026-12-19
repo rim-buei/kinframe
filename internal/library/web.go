@@ -7,6 +7,7 @@ import (
 	"html/template"
 	"net/http"
 	"strings"
+	"time"
 )
 
 //go:embed index.html
@@ -18,6 +19,7 @@ var assets embed.FS
 var page = template.Must(template.New("library").Funcs(template.FuncMap{"hidden": album.hidden, "formatSize": formatSize}).Parse(markup))
 
 type screen struct {
+	SelectionExpiry           time.Time
 	LinksView                 bool
 	Links                     []sharedSelection
 	Prefix                    string

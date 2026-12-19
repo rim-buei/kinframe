@@ -1,3 +1,10 @@
+for (const element of document.querySelectorAll("time[data-expiry]")) {
+  element.textContent = new Date(element.dateTime).toLocaleString(undefined, {
+    year: "numeric", month: "short", day: "numeric",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short"
+  });
+}
+
 document.addEventListener("submit", event => {
   const question = event.submitter?.value === "trash"
     ? "Move the selected items to trash?" : event.target.dataset.confirm;

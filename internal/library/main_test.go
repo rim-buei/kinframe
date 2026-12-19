@@ -269,7 +269,12 @@ func TestCloudWorkflow(t *testing.T) {
 	if delta := savedLink.Expires - now(); delta < 14*86400-30 || delta > 14*86400 {
 		t.Fatal("selection lifetime", delta)
 	}
-	if !strings.Contains(request(albumURL+"&view=links", "", "owner", 200).Body.String(), selectionToken) {
+	linksHTML := request(albumURL+"&view=links", "", "owner", 200).Body.String()
+	expiryMarkup := `Link expires <time data-expiry datetime="` + savedLink.Expiry().Format("2006-01-02T15:04:05Z") + `">`
+	if !strings.Contains(selectedHTML, expiryMarkup) || !strings.Contains(linksHTML, expiryMarkup) || strings.Contains(landing, "data-expiry") {
+		t.Fatal("incorrect selection expiry display")
+	}
+	if !strings.Contains(linksHTML, selectionToken) {
 		t.Fatal("missing link")
 	}
 	expiredLink := sharedSelection{metadata: metadata{PK: al, SK: "L-" + id(), Expires: now() - 1}}
