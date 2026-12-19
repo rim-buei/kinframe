@@ -431,6 +431,41 @@ func TestCloudWorkflow(t *testing.T) {
 	if latest.Name != "Concurrent" || unchanged.Rev != member.Rev {
 		t.Fatal("upload overwrote a concurrent change")
 	}
+	// Simulate a partial import and lost final commit. Replaying the cleanup
+	// must be safe even if an object was never written.
+	for _, attempts := range []int{0, maxAttempts - 1, maxAttempts} {
+		bad := mediaItem{task: task{metadata: metadata{PK: al, SK: "M-" + id()}, Space: m.Space, State: stateUploading, Attempts: attempts}}
+		bad.schedule(0)
+		check(a.save(ctx, bad))
+		keys := []string{"incoming/" + al + "/" + bad.SK, storage.OriginalKey(m.Space, bad.SK), storage.ThumbKey(m.Space, bad.SK)}
+		for _, key := range keys {
+			check(obj.Put(ctx, key, bytes.NewReader(data), "image/jpeg"))
+		}
+		check(runTask(ctx, &a, al, bad.SK, false, func(context.Context, *mediaItem) error {
+			if attempts == 0 {
+				return invalid
+			}
+			return context.DeadlineExceeded
+		}))
+		pending, err := get[mediaItem](ctx, &a, al, bad.SK)
+		check(err)
+		if pending.State != statePurging || !pending.FailedImport || pending.Attempts != 0 || pending.Due > now() {
+			t.Fatal(pending)
+		}
+		run(al, bad.SK)
+		cleaned, err := get[mediaItem](ctx, &a, al, bad.SK)
+		check(err)
+		if cleaned.State != stateFailed || cleaned.Work != "" || cleaned.Accounted {
+			t.Fatal(cleaned)
+		}
+		for _, key := range keys {
+			out, err := client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: &a.bucket, Prefix: &key})
+			check(err)
+			if len(out.Contents) != 0 {
+				t.Fatal("failed import left", key)
+			}
+		}
+	}
 	// Simulate repeated hard timeouts and a final failed side effect.
 	for _, attempts := range []int{maxAttempts, maxAttempts - 1} {
 		stuck := mediaItem{task: task{metadata: metadata{PK: al, SK: "M-" + id()}, Space: u.Query().Get("space"), State: statePurging, Attempts: attempts}, Accounted: true, Size: 10}

@@ -94,6 +94,21 @@ func failureState(state string) string {
 	}
 }
 
+// Persist the cleanup claim before deleting any objects. A lost queue
+// message or timeout is recovered by the same sweep as ordinary purges.
+func failTask(row interface {
+	job() *task
+	finish(string)
+}) {
+	if m, ok := row.(*mediaItem); ok && m.State == stateUploading && !m.Accounted {
+		m.finish(statePurging)
+		m.FailedImport = true
+		m.schedule(0)
+		return
+	}
+	row.finish(failureState(row.job().State))
+}
+
 // Claim a revision before performing side effects. Roll back in-memory changes
 // on failure so the next attempt starts at the last committed checkpoint.
 func runTask[T item, P interface {
@@ -131,11 +146,14 @@ func runTask[T item, P interface {
 	// A hard Lambda timeout leaves the claim in place. Count abandoned
 	// leases too, even if the previous invocation never reached commit.
 	if r.Attempts >= maxAttempts {
-		P(&row).finish(failureState(r.State))
+		failTask(P(&row))
 		if err := a.save(ctx, row); err != nil {
 			return err
 		}
 		log.Printf("task_exhausted state=%s item=%s reason=expired_lease", r.State, r.SK)
+		if r.Work == workPending {
+			return a.send(ctx, row)
+		}
 		return nil
 	}
 	r.Due = now() + 360
@@ -159,7 +177,7 @@ func runTask[T item, P interface {
 		permanent := permanentFailure(r.State, err)
 		if permanent || r.Attempts >= maxAttempts {
 			exhausted = !permanent
-			P(&row).finish(failureState(r.State))
+			failTask(P(&row))
 		} else {
 			r.schedule(120)
 		}
@@ -201,12 +219,21 @@ func (a *app) mediaStep(ctx context.Context, r *mediaItem) error {
 	case stateUploading:
 		return a.ingest(ctx, r)
 	case stateTrash, statePurging:
-		for _, key := range []string{storage.OriginalKey(r.Space, r.SK), storage.ThumbKey(r.Space, r.SK), storage.PreviewKey(r.Space, r.SK)} {
+		keys := []string{storage.OriginalKey(r.Space, r.SK), storage.ThumbKey(r.Space, r.SK), storage.PreviewKey(r.Space, r.SK)}
+		if r.FailedImport {
+			keys = append(keys, "incoming/"+r.PK+"/"+r.SK)
+		}
+		for _, key := range keys {
 			if err := a.objects.Delete(ctx, key); err != nil {
 				return err
 			}
 		}
 		r.Accounted = false
+		if r.FailedImport {
+			r.FailedImport = false
+			r.finish(stateFailed)
+			return nil
+		}
 		r.finish(stateDeleted)
 		r.Expires = now() + 3600
 		return nil

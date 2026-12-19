@@ -67,6 +67,7 @@ type mediaItem struct {
 	Album, User, Name, Kind, MIME, Captured, SHA256 string
 	Size, PreviewBytes                              int64
 	Accounted                                       bool
+	FailedImport                                    bool `dynamodbav:",omitempty"`
 }
 
 type sharedSelection struct {

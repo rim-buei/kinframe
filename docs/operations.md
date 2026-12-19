@@ -70,6 +70,10 @@ SQS delivery failures have a separate five-receive limit. Never edit
 `Rev`, usage counters or leases manually to force completion.
 
 Invalid media and exports with missing items or lost access fail immediately.
+A terminal import failure queues immediate deletion of the staged copy,
+original and derivatives. The failed entry remains visible to editors after
+cleanup. If deletion exhausts its own retry budget, use **Trash → Retry
+deletion**. Older failed entries still require **Remove failed item**.
 
 ## Costs
 

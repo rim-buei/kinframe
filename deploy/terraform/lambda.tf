@@ -13,7 +13,7 @@ locals {
     worker = [
       { Action = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem"], Resource = [local.table, "${local.table}/index/DueWork"] },
       { Action = ["sqs:SendMessage", "sqs:GetQueueAttributes", "sqs:ReceiveMessage", "sqs:DeleteMessage"], Resource = [aws_sqs_queue.tasks.arn] },
-      { Action = ["s3:GetObject"], Resource = ["${local.bucket}/incoming/*"] },
+      { Action = ["s3:GetObject", "s3:DeleteObject"], Resource = ["${local.bucket}/incoming/*"] },
       { Action = ["s3:PutObject"], Resource = ["${local.bucket}/exports/*"] },
       { Action = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject", "s3:RestoreObject"], Resource = ["${local.bucket}/spaces/*"] }
     ]
