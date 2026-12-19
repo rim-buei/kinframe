@@ -9,7 +9,7 @@ creates its own resources and starts with an empty library.
 - Follow the [AWS account setup](../deploy/iam/README.md) to select an
   administrator profile. Keep the same profile and shell for all steps.
   A [dedicated deployment role](../deploy/iam/dedicated-role.md) is optional.
-- Install Terraform 1.10 or later in the 1.x series, AWS CLI v2, Bash and
+- Install Terraform 1.10 or later in the 1.x series, AWS CLI v2, Python 3.9+, Bash and
   Docker with Buildx. Start the Docker daemon. The build targets Linux
   amd64, so other hosts need compatible emulation.
 - Create a Google OAuth **Web application** client. Follow
@@ -90,6 +90,8 @@ replacements before proceeding.
 Keep the checkout unchanged between plan and apply. Terraform runs
 [publish.sh](../deploy/terraform/publish.sh) locally to build and push
 one immutable image to ECR. Both Lambda functions use the same digest.
+After deployment, Terraform automatically [prunes old releases](operations.md#costs).
+The first apply with this change also prunes existing tagged images.
 
 ```sh
 terraform apply deploy.tfplan

@@ -69,3 +69,20 @@ resource "aws_ecr_repository_policy" "lambda" {
     }]
   })
 }
+
+# Run under the Terraform state lock, after both Lambda updates succeed.
+# ECR lifecycle rules cannot check which digests a Lambda still references.
+resource "terraform_data" "prune_images" {
+  triggers_replace = [local.image, local.tag, filesha256("${path.module}/prune_images.py")]
+  depends_on       = [aws_lambda_function.service]
+
+  provisioner "local-exec" {
+    working_dir = path.module
+    command     = "python3 prune_images.py"
+    environment = {
+      TARGET_REGION = var.region
+      RELEASE_IMAGE = local.image
+      FUNCTIONS     = jsonencode([for fn in aws_lambda_function.service : fn.function_name])
+    }
+  }
+}

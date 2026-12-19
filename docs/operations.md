@@ -100,10 +100,19 @@ at least USD 5, provide an existing Cost Anomaly Detection monitor ARN via
 
 Allow for media storage, metadata snapshots, requests, logs, billing features,
 egress, and Glacier minimum duration and retrieval charges.
-ECR expires untagged images 14 days after push.
-Release tags are immutable. Periodically compare tagged digests with both
-deployed functions, other environments and rollback records. Remove only
-confirmed unused releases. Never untag a live digest.
+ECR expires untagged images 14 days after push. Keep deployed images tagged.
+After a release, Terraform runs `prune_images.py` under the state lock.
+It retains the five most recently pushed tagged digests, the target digest
+and any older images referenced by regional Lambda functions in this account,
+including published versions. Multiple tags on a digest count as one image.
+Deleting a digest removes all its tags. Rollbacks beyond this window may
+require a rebuild. Keep a separate copy for long-term rollback.
+
+Use a dedicated repository. Do not share it across accounts or change Lambda
+references outside Terraform during cleanup. Reference checks and deletion
+are separate AWS calls. If inventory fails, resolve permissions and reapply.
+The cleanup can also be rerun with `-replace=terraform_data.prune_images`
+when planning.
 
 The owner's **Storage usage** panel counts original and derivative bytes
 including trash until deletion succeeds. It excludes staging objects,

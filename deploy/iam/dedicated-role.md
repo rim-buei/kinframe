@@ -252,6 +252,12 @@ bootstrap section. The default USD 5 budget needs no extra policy.
   Set `API_ID` to that value and update `KinframeEdgeOperations` with
   `bash deploy/iam/render.sh edge-operations --account "$ACCOUNT" --api-id "$API_ID"`.
 
+Refresh the compute policy before enabling image pruning. It grants
+`ecr:BatchDeleteImage` on the dedicated repository and `lambda:ListFunctions`.
+If the region has other image-based functions, the deployer also needs
+`lambda:GetFunction` on those functions and their versions to verify references.
+Review this access carefully. Cleanup stops if it cannot inspect a version.
+
 The deployer can edit three execution roles, change Lambda code and push
 images. Treat access as administrative. Never give it to untrusted CI or
 pull requests. The templates cover setup and updates, not general destroy,
