@@ -195,6 +195,10 @@
     batch(items, 0);
   }
 
+  function saveOne(input) {
+    open([input], !mobile);
+  }
+
   start.hidden = false;
   start.onclick = () => open(document.querySelectorAll(".pick input:checked"));
   for (const button of document.querySelectorAll("[data-save-item]")) {
@@ -203,12 +207,12 @@
       const menu = button.closest("details");
       menu.open = false;
       menu.querySelector("summary").focus({preventScroll: true});
-      open([button.closest("figure").querySelector(".pick input")], !mobile);
+      saveOne(button.closest("figure").querySelector(".pick input"));
     };
   }
   const current = document.querySelector("[data-save-current]");
   current.hidden = false;
-  current.addEventListener("save-original", event => open([event.detail]));
+  current.addEventListener("save-original", event => saveOne(event.detail));
   dismiss.onclick = () => dialog.close();
   dialog.onclose = release;
 })();
