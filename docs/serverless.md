@@ -38,10 +38,11 @@ Original downloads and playback require an active album. The browser
 fetches originals directly from S3. The bucket allows browser GET and POST
 requests from the configured site origin.
 
-An optional [shared cover preview](library.md#share-a-link-or-send-files)
-is the exception to member-only browsing. The web function validates a
-revocable token and serves the chosen JPEG thumbnail. It never substitutes
-an automatically selected cover for a public preview.
+Shared URLs include a sealed preview token for one JPEG thumbnail, bound
+to the album, cover revision and optional selection. The web function checks
+visibility, selection expiry and media state on each public request. Rotating
+the session secret invalidates sealed previews. Earlier UUID previews remain
+valid until the cover changes. See [sharing](library.md#share-a-link-or-send-files).
 
 | Resource | Lifetime |
 | --- | --- |

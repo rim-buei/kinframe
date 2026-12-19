@@ -335,7 +335,6 @@ html:has(#save-files[open]) { overflow: hidden; }
 
 .shared-cover { display: block; margin: 24px auto 0; max-width: 100%; max-height: 32dvh; border-radius: var(--radius); }
 #share img { border-radius: var(--radius); }
-#share .settings { margin-top: 16px; padding-top: 4px; }
 #share [data-share-result] { margin-top: 12px; }
 #share input { width: 100%; }
 #share:not([hidden]) + .heading .link-expiry { display: none; }

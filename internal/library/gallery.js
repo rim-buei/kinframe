@@ -250,7 +250,9 @@ document.addEventListener("submit", event => {
     }
     try {
       await navigator.clipboard.writeText(url);
-      result.textContent = "Link copied. Only space members can open it.";
+      result.textContent = url.includes("&preview=")
+        ? "Link copied. Anyone with the link can see the thumbnail."
+        : "Link copied. Only space members can open it.";
     } catch {
       const input = document.createElement("input");
       input.readOnly = true;

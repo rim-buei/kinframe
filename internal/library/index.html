@@ -232,29 +232,16 @@
   <button type="button" class="ghost" aria-expanded="false" aria-controls="share" data-share-toggle hidden>Share</button>
 </div>
 <section id="share" class="flash" hidden>
-  {{if .Album.CoverToken}}
-  <img width="120" alt="Public link preview" src="{{.Path}}&amp;view=cover">
+  {{if .PreviewKey}}
+  <img width="120" alt="Public link preview" src="{{.Path}}&amp;file={{.PreviewItem}}&amp;view=thumb">
   <p>Anyone with this link can see the cover thumbnail. Only space members can view {{if .Selection}}the selection{{else}}the album{{end}}.</p>
   {{else}}
-  <p>Only space members can view this link. No public cover preview.</p>
-  {{if and .CanPublishCover (not .Album.Cover)}}<p class="meta">Choose Set as cover in the full album’s thumbnail menu, then enable its preview here.</p>{{end}}
+  <p>No thumbnail is available yet. Only space members can view this link.</p>
   {{end}}
   {{if .Selection}}<p class="link-expiry">{{template "expiry" .SelectionExpiry}}</p>{{end}}
-  <button type="button" data-share="{{.Path}}{{if .Selection}}&amp;set={{.Selection}}{{end}}{{if .Album.CoverToken}}&amp;preview={{.Album.CoverToken}}{{end}}">Share link</button>
+  <button type="button" data-share="{{.Path}}{{if .Selection}}&amp;set={{.Selection}}{{end}}{{if .PreviewKey}}&amp;preview={{.PreviewKey}}{{end}}">Share link</button>
   {{if .Manage}}<a class="ghost" href="{{.Path}}&amp;view=links">Manage selection links</a>{{end}}
   <div data-share-result role="status" hidden></div>
-  {{if and .CanPublishCover .Album.Cover}}
-  <details class="settings">
-    <summary>Shared link preview · {{if .Album.CoverToken}}On{{else}}Off{{end}}</summary>
-    {{if not .Album.CoverToken}}<img width="120" alt="Selected album cover" src="{{.Path}}&amp;file={{.Album.Cover}}&amp;view=thumb">{{end}}
-    <p>Anyone with the shared link can see this thumbnail without signing in. Messaging apps may cache it. Changing the cover turns previews off.</p>
-    <form method="post">
-      <input type="hidden" name="item" value="{{.Album.Cover}}">
-      {{if .Album.CoverToken}}<button class="ghost" name="action" value="unpublish-cover">Disable preview</button>
-      {{else}}<button name="action" value="publish-cover">Enable preview</button>{{end}}
-    </form>
-  </details>
-  {{end}}
 </section>
 <div class="heading">
   <div class="title-block">

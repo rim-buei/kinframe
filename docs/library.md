@@ -17,7 +17,7 @@ to see your other spaces. A direct album link takes you to that album.
 | --- | --- |
 | Viewer | Browse albums, share member links and download available originals. |
 | Editor | Everything a viewer can do, plus create and rename albums, upload, move and recover media, choose covers and manage active albums. |
-| Admin | Everything an editor can do, plus invite viewers and editors, manage shared cover previews, archive, restore and permanently delete items. |
+| Admin | Everything an editor can do, plus invite viewers and editors, manage selection links, archive, restore and permanently delete items. |
 | Owner | Everything an admin can do, plus invite admins, change roles, remove members, rename the space and see storage usage. |
 
 To invite someone, open **Members**, choose a role and select **Create
@@ -61,15 +61,14 @@ Without JavaScript the time is shown in UTC. Older selections created
 without an expiry expire on 2 January 2027 at 08:42:19 UTC. Owners and
 admins can open **Share → Manage selection links** on the full album to
 review active links and revoke individual selections. Revoking a selection
-also stops its preview URL. To turn off the public cover for the entire
-album, disable the shared link preview separately.
+also stops its preview URL.
 
-To show an album cover in LINE, choose **Set as cover** in the gallery,
-then open **Share → Shared link preview → Enable preview** as an owner or
-admin. Use **Share link** again. Anyone with that link can fetch the album
-cover thumbnail without signing in, even if it is outside the selection.
-The selection itself stays private. Previews are off by default. Disabling
-the preview, changing the cover or trashing the album revokes the image URL.
+**Share link** automatically includes a public thumbnail when available.
+Anyone with the URL can see it without signing in. A manual album cover
+takes priority, even outside the selection. Otherwise the first available
+selected item or the full album’s automatic cover is used. Check the
+thumbnail in the Share panel before sending. Later uploads do not change
+the image on an existing link. Changing the cover invalidates old previews.
 Messaging apps may retain cached copies.
 
 | Goal | Action |

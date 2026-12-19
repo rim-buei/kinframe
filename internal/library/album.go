@@ -30,7 +30,6 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if q.Get("view") == "links" {
 		return a.selectionLinks(w, r, ui)
 	}
-	ui.CanPublishCover = ui.Manage
 	ui.Trash = q.Get("view") == "trash"
 	if ui.Trash && !ui.Edit {
 		return denied
@@ -102,6 +101,30 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if err != nil {
 		return err
 	}
+	if !ui.Trash {
+		ui.PreviewItem = ui.Album.Cover
+		if ui.PreviewItem == "" {
+			rows := ui.Media
+			if ui.Selection == "" && q.Get("after") != "" {
+				rows, _, err = a.mediaPage(ctx, al, "", 1, screen{}.visibleMedia)
+				if err != nil {
+					return err
+				}
+			}
+			for _, m := range rows {
+				if m.State == stateReady {
+					ui.PreviewItem = m.SK
+					break
+				}
+			}
+		}
+		if ui.PreviewItem != "" {
+			ui.PreviewKey, err = a.seal.Seal([]byte(previewScope(ui.Album, ui.Selection) + ui.PreviewItem))
+			if err != nil {
+				return err
+			}
+		}
+	}
 	if ui.Space.Role != roleOwner {
 		profile, e := a.spaceProfile(ctx, sp, ui.Space.Name)
 		if e != nil {
@@ -132,21 +155,6 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		return denied
 	}
 	switch action {
-	case "publish-cover", "unpublish-cover":
-		if !ui.Manage || al.Cover == "" || al.Cover != r.PostFormValue("item") {
-			return denied
-		}
-		al.CoverToken = ""
-		if action == "publish-cover" {
-			al.CoverToken = id()
-		}
-		if err := a.save(ctx, checkRevision(ui.Space), al); err != nil {
-			return err
-		}
-		if set := r.URL.Query().Get("set"); previewToken.MatchString(set) {
-			ui.Path += "&set=" + set
-		}
-		return a.redirect(w, r, ui.Path+"#share")
 	case "set-cover":
 		if al.State != stateHot {
 			return denied
@@ -163,7 +171,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 			return denied
 		}
 		al.Cover = sk
-		al.CoverToken = ""
+		al.CoverToken = id()
 		if err := a.save(ctx, checkRevision(ui.Space), al, checkRevision(m)); err != nil {
 			return err
 		}

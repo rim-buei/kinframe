@@ -210,7 +210,6 @@ func TestCloudWorkflow(t *testing.T) {
 	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), signed.ID) {
 		t.Fatal("missing thumbnail")
 	}
-	request(albumURL, "action=set-cover&item="+signed.ID, "owner", 303)
 	public := func(path string, status int) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
 		a.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
@@ -222,18 +221,15 @@ func TestCloudWorkflow(t *testing.T) {
 	if strings.Contains(public(albumURL, 200).Body.String(), "og:image") {
 		t.Fatal("private cover published")
 	}
-	request(albumURL, "action=publish-cover&item=M-wrong", "owner", 403)
-	publish := func() string {
-		request(albumURL, "action=publish-cover&item="+signed.ID, "owner", 303)
-		token := regexp.MustCompile("preview=([a-f0-9-]{36})").FindString(request(albumURL, "", "owner", 200).Body.String())
-		if token == "" {
-			t.Fatal("missing preview token")
+	preview := func(body string) string {
+		token := regexp.MustCompile("preview=([a-zA-Z0-9_-]+)").FindString(body)
+		if token == "" || strings.Contains(body, "publish-cover") {
+			t.Fatal("expected automatic preview")
 		}
-		return albumURL + "&" + token
+		return "&" + token
 	}
-	shared := publish()
-	// Selection links never grant membership. The public image is always
-	// the approved album cover, even when that item is outside the selection.
+	automatic := albumURL + preview(request(albumURL, "", "owner", 200).Body.String())
+	public(automatic+"&view=shared-cover", 200)
 	first := mediaItem{task: task{metadata: metadata{PK: al, SK: "M-first"}, State: stateReady, Space: m.Space}, Name: "first.jpg"}
 	second := first
 	second.SK = "M-second"
@@ -248,6 +244,17 @@ func TestCloudWorkflow(t *testing.T) {
 	}
 	googleLogin(t, &a, "ok", strings.TrimPrefix(subset, "/?"))
 	request(subset, "", "guest", 404)
+	// With no manual cover, the first selected image wins over gallery order.
+	autoSelection := subset + preview(request(subset, "", "owner", 200).Body.String())
+	resolved, err := a.previewAlbum(httptest.NewRequest("GET", autoSelection, nil))
+	check(err)
+	if resolved.Cover != second.SK {
+		t.Fatal("wrong selection preview", resolved.Cover)
+	}
+	public(automatic+"&view=shared-cover", 200)
+	request(albumURL, "action=set-cover&item="+signed.ID, "owner", 303)
+	public(automatic+"&view=shared-cover", 404)
+	shared := albumURL + preview(request(albumURL, "", "owner", 200).Body.String())
 	selectedHTML := request(subset, "", "owner", 200).Body.String()
 	if !strings.Contains(selectedHTML, "Showing only the 2 items shared from this album.") || !strings.Contains(selectedHTML, `href="`+strings.ReplaceAll(albumURL, "&", "&amp;")+`">View full album</a>`) {
 		t.Fatal("missing selection context or original album link")
@@ -255,7 +262,8 @@ func TestCloudWorkflow(t *testing.T) {
 	if strings.Contains(selectedHTML, "trip.jpg") || !strings.Contains(selectedHTML, "second.jpg") || strings.Index(selectedHTML, "first.jpg") < strings.Index(selectedHTML, "second.jpg") {
 		t.Fatal("unexpected shared selection")
 	}
-	selectionURL := subset + strings.TrimPrefix(shared, albumURL)
+	selectionURL := subset + preview(selectedHTML)
+	public(albumURL+preview(selectedHTML)+"&view=shared-cover", 404)
 	a.prefix = "/photos"
 	landing := public(selectionURL, 200).Body.String()
 	a.prefix = ""
@@ -306,9 +314,8 @@ func TestCloudWorkflow(t *testing.T) {
 	if !bytes.HasPrefix(public(imageURL, 200).Body.Bytes(), []byte{0xff, 0xd8}) {
 		t.Fatal("expected JPEG thumbnail")
 	}
-	request(albumURL, "action=unpublish-cover&item="+signed.ID, "owner", 303)
-	public(imageURL, 404)
-	shared = publish()
+	request(albumURL, "action=set-cover&item="+signed.ID, "owner", 303)
+	shared = albumURL + preview(request(albumURL, "", "owner", 200).Body.String())
 	public(imageURL, 404)
 	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), "<strong>Cover</strong>") {
 		t.Fatal("cover not marked")

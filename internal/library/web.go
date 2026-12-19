@@ -20,13 +20,13 @@ var page = template.Must(template.New("library").Funcs(template.FuncMap{"hidden"
 
 type screen struct {
 	SelectionExpiry           time.Time
+	PreviewItem, PreviewKey   string
 	LinksView                 bool
 	Links                     []sharedSelection
 	Prefix                    string
 	Sort                      string
 	PreviewURL                string
 	SharedAlbum               bool
-	CanPublishCover           bool
 	Selection                 string
 	Trash                     bool
 	Usage                     spaceUsage
