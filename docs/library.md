@@ -103,7 +103,7 @@ receives a copy can keep it after you revoke access to the space.
   still preview. Use **Restore originals** before uploading, downloading
   originals or playing videos. Restoration runs in the background.
 - **Move to trash** removes items from the gallery. Open
-  **Trash** in the album to recover them. Restore archived originals
+  **Trash** at the bottom of the album page to recover them. Restore archived originals
   before managing individual items in trash.
 - To recover a whole album, find it below the album grid and choose
   **Recover album**. Items already in trash keep their own deadlines.
