@@ -130,3 +130,46 @@ func TestHomeIcons(t *testing.T) {
 		}
 	}
 }
+
+func TestArchiveControls(t *testing.T) {
+	ui := screen{User: session{User: "user"}, Album: album{task: task{metadata: metadata{SK: "A-test"}, State: stateHot}}, Edit: true, Manage: true,
+		Media: []mediaItem{{task: task{metadata: metadata{SK: "M-video"}, State: stateReady}, Kind: "video", Name: "movie.mp4"}}}
+	render := func() string {
+		t.Helper()
+		var buf bytes.Buffer
+		if err := page.Execute(&buf, ui); err != nil {
+			t.Fatal(err)
+		}
+		return buf.String()
+	}
+	html := render()
+	if strings.Count(html, `name="archive-class"`) != 3 || !strings.Contains(html, `value="GLACIER" checked`) {
+		t.Fatal("expected three classes with Flexible Retrieval selected")
+	}
+	for _, opt := range archiveOptions {
+		if japanese[opt.Access] == "" || japanese[opt.Minimum] == "" {
+			t.Error("missing translation for", opt.Name)
+		}
+	}
+	ui.Album.State = stateGlacier
+	if html = render(); !strings.Contains(html, "Glacier Flexible Retrieval") || strings.Contains(html, "data-video") {
+		t.Fatal("legacy archive must require restore")
+	}
+	ui.Album.ArchiveClass = "GLACIER_IR"
+	for _, manage := range []bool{true, false} {
+		ui.Edit, ui.Manage = manage, manage
+		html = render()
+		for token, want := range map[string]bool{
+			"Glacier Instant Retrieval": true, "data-video": true, "data-save-item": true, "data-save-current": true, `value="zip"`: true,
+			`value="restore"`: manage, `value="archive"`: false, `value="set-cover"`: false, `value="trash"`: false, `id="upload"`: false,
+		} {
+			if strings.Contains(html, token) != want {
+				t.Errorf("manage=%t: %q present should be %t", manage, token, want)
+			}
+		}
+	}
+	ui.Album.State = stateRestoring
+	if ui.Album.OriginalsAvailable() {
+		t.Error("originals unlocked during restore")
+	}
+}

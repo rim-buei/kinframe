@@ -13,7 +13,10 @@ for (const element of document.querySelectorAll("time[data-expiry]")) {
 document.addEventListener("submit", event => {
   const question = event.submitter?.value === "trash"
     ? localize("Move the selected items to trash?", "選択した項目をゴミ箱に移動しますか？") : event.target.dataset.confirm;
-  if (question && !window.confirm(question)) event.preventDefault();
+  if (!question) return;
+  const option = event.target.querySelector('input[name="archive-class"]:checked');
+  const name = option?.dataset.className;
+  if (!window.confirm(name ? name + "\n\n" + question : question)) event.preventDefault();
 });
 
 (() => {

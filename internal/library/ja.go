@@ -1,6 +1,17 @@
 package library
 
 var japanese = map[string]string{
+	"Archive":           "アーカイブ",
+	"Restore":           "復元",
+	"Archive originals": "原本をアーカイブ",
+	"90 days minimum":   "最低保存期間 90日",
+	"180 days minimum":  "最低保存期間 180日",
+	"Immediate access. Playing videos and downloading originals incur retrieval charges.":  "すぐに閲覧できます。動画再生や原本のダウンロードには取り出し料金がかかります。",
+	"Restore typically takes 3–5 hours.":                                                   "復元には通常3〜5時間かかります。",
+	"Restore typically finishes within 12 hours.":                                          "復元は通常12時間以内に完了します。",
+	"Previews stay available. Restoring or deleting early may incur extra charges.":        "プレビューは引き続き閲覧できます。最低保存期間内の復元や削除には追加料金がかかる場合があります。",
+	"Return all originals to S3 Standard. Retrieval and early deletion charges may apply.": "すべての原本を S3 Standard に戻します。取り出し料金や早期削除料金がかかる場合があります。",
+
 	"Bad Request":           "リクエストの内容が正しくありません。",
 	"Forbidden":             "この操作を行う権限がありません。",
 	"Not Found":             "指定された項目が見つかりません。",
@@ -14,7 +25,6 @@ var japanese = map[string]string{
 	"Accept invitation":                 "招待を承認",
 	"Access your shared albums.":        "ログインして共有アルバムを表示します。",
 	"Account menu":                      "アカウントメニュー",
-	"Album settings":                    "アルバム設定",
 	"Album title":                       "アルバム名",
 	"Albums":                            "アルバム",
 	"Anyone with this link can see the cover thumbnail. Only space members can view the album.":     "リンクを知っている人は誰でもカバー画像を確認できます。アルバムを閲覧できるのはスペースのメンバーだけです。",
@@ -138,7 +148,6 @@ var japanese = map[string]string{
 	"deleting":        "削除中",
 	"editor":          "編集者",
 	"failed":          "失敗",
-	"glacier":         "アーカイブ済み",
 	"kinframe home":   "kinframe ホーム",
 	"owner":           "所有者",
 	"remove":          "メンバーから削除",

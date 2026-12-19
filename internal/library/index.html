@@ -133,10 +133,7 @@
   {{end}}
   {{if .Next}}<nav class="pager"><a rel="next" href="{{.Path}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}">{{t "Next page →"}}</a></nav>{{end}}
   {{if and .Album.SK .Edit (not .Trash) (not .LinksView)}}
-  <a class="gallery-trash" href="{{.Path}}&amp;view=trash">
-    <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>
-    {{t "Trash"}}
-  </a>
+  {{template "album-footer" .}}
   {{end}}
 </main>
 {{end}}
@@ -214,7 +211,7 @@
     <a class="album-card" href="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
       <img loading="lazy" alt="" src="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
       <strong>{{.Name}}</strong>
-      {{if ne .State "hot"}}<span class="state">{{t .State}}</span>{{end}}
+      {{if ne .State "hot"}}<span class="state">{{if eq .State "glacier"}}{{.ArchiveOption.Name}}{{else}}{{t .State}}{{end}}</span>{{end}}
     </a>
     {{end}}{{end}}
   </div>
@@ -242,6 +239,7 @@
 
 {{define "album"}}
 {{$hot := eq .Album.State "hot"}}
+{{$readable := .Album.OriginalsAvailable}}
 <div class="trail">
   {{if .Selection}}
   <a class="back" href="{{.Path}}">{{t "View full album"}}</a>
@@ -271,7 +269,9 @@
     <p class="meta">{{if .Media}}{{if eq lang "ja"}}このアルバムから共有された{{len .Media}}件のみ表示しています。{{else}}Showing only the {{len .Media}} {{if eq (len .Media) 1}}item{{else}}items{{end}} shared from this album.{{end}}{{else}}{{t "The shared items are no longer available."}}{{end}}</p>
     <p class="meta link-expiry">{{template "expiry" .SelectionExpiry}}</p>
     {{end}}
-    {{if not $hot}}<p class="meta">{{t "Storage status"}} · {{t .Album.State}}</p>{{end}}
+    {{if eq .Album.State "glacier"}}
+    <p class="meta"><strong>{{.Album.ArchiveOption.Name}}</strong> · {{t .Album.ArchiveOption.Access}}</p>
+    {{else if not $hot}}<p class="meta">{{t "Storage status"}} · {{t .Album.State}}</p>{{end}}
   </div>
   {{if and .Edit $hot}}
   <details class="upload" name="album-tools">
@@ -299,10 +299,7 @@
 {{else if .ExportState}}<p class="zip-export flash flash-err">{{t "Export failed"}}</p>{{end}}
 {{if .Busy}}<p class="flash">{{t "Processing"}} · <a href="{{.Path}}">{{t "Refresh status"}}</a></p>{{end}}
 <div class="gallery-tools" id="photos">
-  {{if and (not $hot) .Manage (not .Busy)}}
-  <form method="post"><button name="action" value="restore">{{t "Restore originals"}}</button></form>
-  {{end}}
-  {{if and $hot .Media}}
+  {{if and $readable .Media}}
   <details class="select-mode">
     <summary class="outline">
       <span class="select-start">
@@ -318,7 +315,7 @@
         {{if not .Selection}}<button name="action" value="share-selection">{{template "link-icon"}}{{t "Share link"}}</button>{{end}}
         <button type="button" data-save hidden>{{template "save-icon"}}{{t "Save files"}}</button>
         <button class="ghost zip-export" name="action" value="zip">{{t "Download ZIP"}}<span> {{t "(up to 300 MiB)"}}</span></button>
-        {{if .Edit}}
+        {{if and .Edit $hot}}
           <button class="danger" name="action" value="trash">{{t "Move to trash"}}</button>
           {{if .Targets}}
           <select name="target" aria-label="{{t "Destination album"}}">{{range .Targets}}<option value="{{.SK}}">{{.Name}}</option>{{end}}</select>
@@ -331,7 +328,7 @@
   {{end}}
 </div>
 </div>
-{{if and $hot .Media}}
+{{if and $readable .Media}}
 <dialog id="save-files" aria-labelledby="save-title">
   <h2 id="save-title">{{t "Save or send files"}}</h2>
   <p class="meta">{{t "Original files may include location data."}}</p>
@@ -352,18 +349,18 @@
 <section class="media-grid" data-empty="{{t "No photos or videos on this page."}}">
   {{range .Media}}{{if eq .State "ready"}}
   <figure class="media-item">
-    {{if $hot}}<label class="pick"><input data-size="{{.Size}}" data-name="{{.Name}}" aria-label="{{t "Select"}} {{.Name}}" type="checkbox" name="item" value="{{.SK}}" form="selection"></label>{{end}}
+    {{if $readable}}<label class="pick"><input data-size="{{.Size}}" data-name="{{.Name}}" aria-label="{{t "Select"}} {{.Name}}" type="checkbox" name="item" value="{{.SK}}" form="selection"></label>{{end}}
     <a data-details="{{.Name}}{{if .Captured}} · {{.Captured}}{{end}}"
       {{if eq .Kind "video"}}class="video-tile"{{end}}
-      {{if and $hot (eq .Kind "video")}}
+      {{if and $readable (eq .Kind "video")}}
       data-video data-poster="{{$.Path}}&amp;file={{.SK}}&amp;view=preview"
       href="{{$.Path}}&amp;file={{.SK}}&amp;view=original"
       {{else}}
       data-photo href="{{$.Path}}&amp;file={{.SK}}&amp;view=preview"
-      {{if $hot}}data-original="{{$.Path}}&amp;file={{.SK}}&amp;view=original"{{end}}
+      {{if $readable}}data-original="{{$.Path}}&amp;file={{.SK}}&amp;view=original"{{end}}
       {{end}}>
       <img loading="lazy" alt="{{.Name}}" src="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb">
-      {{if eq .Kind "video"}}<span>{{if $hot}}{{t "▶ Video"}}{{else}}{{t "Video preview"}}{{end}}</span>{{end}}
+      {{if eq .Kind "video"}}<span>{{if $readable}}{{t "▶ Video"}}{{else}}{{t "Video preview"}}{{end}}</span>{{end}}
     </a>
     <figcaption>
       {{if eq .SK $.Album.Cover}}<strong>{{t "Cover"}}</strong>{{end}}
@@ -372,7 +369,7 @@
         <summary aria-label="{{t "Options for"}} {{.Name}}">•••</summary>
         <div class="menu">
           <strong>{{.Name}}</strong>{{if .Captured}}<time>{{.Captured}}</time>{{end}}
-          {{if $hot}}
+          {{if $readable}}
           <button type="button" data-save-item hidden>{{template "save-icon"}}{{if eq .Kind "video"}}{{t "Save video"}}{{else}}{{t "Save image"}}{{end}}</button>
           {{end}}
           {{if and $hot $.Edit (ne .SK $.Album.Cover)}}
@@ -391,7 +388,7 @@
   <dialog class="viewer" aria-label="{{t "Media viewer"}}">
     <div class="viewer-bar">
       <span aria-live="polite"></span>
-      {{if $hot}}
+      {{if $readable}}
       <button type="button" data-save-current hidden>{{template "save-icon"}}<span>{{t "Save image"}}</span></button>
       {{end}}
       <button type="button" data-close autofocus aria-label="{{t "Close"}}">×</button>
@@ -420,19 +417,56 @@
   {{end}}
 {{end}}
 {{end}}
-{{if or (and .Edit $hot) (and .Manage (eq .Album.State "glacier"))}}
-<details class="settings">
-  <summary>{{t "Album settings"}}</summary>
-  {{if and .Manage $hot}}
-  <form method="post" data-confirm="{{t "Archive originals? Restore the album before adding more photos."}}">
-    <button class="ghost" name="action" value="archive">{{t "Archive originals in Glacier"}}</button>
-  </form>
-  {{end}}
-  <form class="danger-zone" method="post" data-confirm="{{t "Move this album and its contents to trash?"}}">
-    <button class="danger" name="action" value="album-trash">{{t "Move album to trash for 30 days"}}</button>
-  </form>
-</details>
 {{end}}
+
+{{define "album-footer"}}
+{{$hot := eq .Album.State "hot"}}
+<footer class="album-footer">
+  {{$restore := and (not .Busy) (or (eq .Album.State "glacier") (eq .Album.State "failed"))}}
+  {{if and .Manage (or $hot $restore)}}
+  <details name="album-footer">
+    <summary>
+      <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg>
+      {{if $hot}}{{t "Archive"}}{{else}}{{t "Restore"}}{{end}}
+    </summary>
+    {{if $hot}}
+    <form class="archive-options" method="post" data-confirm="{{t "Archive originals? Restore the album before adding more photos."}}">
+      <fieldset>
+        <legend>{{t "Archive originals in Glacier"}}</legend>
+        {{range .ArchiveOptions}}
+        <label>
+          <input type="radio" name="archive-class" data-class-name="{{.Name}}" value="{{.Class}}" {{if eq .Class "GLACIER"}}checked{{end}} required>
+          <span><strong>{{.Name}}</strong><small>{{t .Access}}</small><small>{{t .Minimum}}</small></span>
+        </label>
+        {{end}}
+      </fieldset>
+      <p class="meta">{{t "Previews stay available. Restoring or deleting early may incur extra charges."}}</p>
+      <button name="action" value="archive">{{t "Archive originals"}}</button>
+    </form>
+    {{else}}
+    <form method="post">
+      <p>{{t "Return all originals to S3 Standard. Retrieval and early deletion charges may apply."}}</p>
+      <button name="action" value="restore">{{t "Restore originals"}}</button>
+    </form>
+    {{end}}
+  </details>
+  {{end}}
+  <a class="gallery-trash" href="{{.Path}}&amp;view=trash">
+    <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>
+    {{t "Trash"}}
+  </a>
+  {{if or $hot (and .Manage (eq .Album.State "glacier"))}}
+  <details name="album-footer">
+    <summary>
+      <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4m4 0h8M4 17h8m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg>
+      {{t "Settings"}}
+    </summary>
+    <form method="post" data-confirm="{{t "Move this album and its contents to trash?"}}">
+      <button class="danger" name="action" value="album-trash">{{t "Move album to trash for 30 days"}}</button>
+    </form>
+  </details>
+  {{end}}
+</footer>
 {{end}}
 
 {{define "trash"}}

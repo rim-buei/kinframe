@@ -49,12 +49,12 @@ button, .btn, .primary, .outline, .login-actions a {
 .danger:hover { background: #fff5f5; }
 button:disabled { opacity: .48; cursor: default; }
 :focus-visible { outline: 3px solid #467ad6; outline-offset: 3px; }
-input:not([type=checkbox]), select {
+input:not([type=checkbox],[type=radio]), select {
   min-height: 42px; padding: 8px 12px; border: 1px solid #d4d6da;
   background: white; border-radius: var(--radius);
 }
 input[type=checkbox] { width: 18px; height: 18px; vertical-align: middle; margin: 0 5px 0 0; }
-label input:not([type=checkbox]) { display: block; width: 100%; margin-top: 6px; }
+label input:not([type=checkbox],[type=radio]) { display: block; width: 100%; margin-top: 6px; }
 h1, h2, h3, strong { font-weight: 600; line-height: 1.25; }
 h1 { font-size: clamp(26px, 3vw, 38px); letter-spacing: -.04em; }
 h2 { font-size: 21px; letter-spacing: -.025em; margin: 40px 0 16px; }
@@ -68,7 +68,7 @@ p { margin-block: 10px; }
 .stack, .pager, .trail, .tabs, #selection-actions {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
 }
-.stack input:not([type=checkbox]) { flex: 1 1 180px; }
+.stack input:not([type=checkbox],[type=radio]) { flex: 1 1 180px; }
 .wrap { width: min(1320px, 100% - 2 * var(--gutter)); margin-inline: auto; }
 main.wrap { padding-block: clamp(30px, 4vw, 60px) 80px; }
 .mast { border-bottom: 1px solid var(--line); }
@@ -152,7 +152,7 @@ main.wrap { padding-block: clamp(30px, 4vw, 60px) 80px; }
 .space:not(:has(#members:target)) [href="#albums"], .space:has(#members:target) [href="#members"] { color: var(--ink); border-color: currentColor; }
 #members, #albums { scroll-margin-top: 22rem; }
 #members:not(:target), .space:has(#members:target) #albums { display: none; }
-.danger-zone, .settings { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 14px; }
+.danger-zone, .album-footer { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 14px; }
 .album-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,245px),1fr)); gap: 32px 20px; list-style: none; }
 .album-card { display: grid; gap: 5px; align-content: start; position: relative; min-width: 0; }
 .album-card strong { font-size: 17px; letter-spacing: -.02em; }
@@ -173,14 +173,8 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
   grid-template-columns: minmax(0,1fr) auto; align-items: center;
   scroll-margin-top: 16px;
 }
-.gallery-tools:has(> form, > .select-mode:not([hidden])) { margin-bottom: 12px; }
-.gallery-trash, .select-start { display: inline-flex; align-items: center; gap: 6px; }
-.gallery-trash {
-  min-height: 44px; padding-right: 10px;
-  font-size: 14px; font-weight: 500; color: var(--muted);
-}
-.gallery-trash:hover { color: var(--ink); text-decoration: none; }
-.gallery-tools > form { grid-column: 2; }
+.gallery-tools:has(> .select-mode:not([hidden])) { margin-bottom: 12px; }
+.select-start { display: inline-flex; align-items: center; gap: 6px; }
 .select-mode summary { min-width: 96px; padding-inline: 12px; }
 .select-mode:not([open]) .select-end, .select-mode[open] .select-start { display: none; }
 #selection { margin-top: 0; padding: 12px; }
@@ -225,8 +219,6 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
 .pager { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; font-size: 14px; }
 .pager { padding: 22px 0; }
 .pager a { padding: 10px 0; }
-.settings > summary { color: var(--muted); font-size: 14px; }
-.settings .danger-zone { margin-top: 16px; }
 html:has(.viewer[open]) { overflow: hidden; }
 .viewer {
   background: white; border: 0; color: var(--ink); padding: 12px 20px;
@@ -371,3 +363,34 @@ html:has(#save-files[open]) { overflow: hidden; }
 .account .language label { display: grid; gap: 4px; padding: 5px 10px; font-size: 13px; }
 .account .language select { width: 100%; min-width: 0; }
 .account .language { border-bottom: 1px solid var(--line); }
+
+.album-footer {
+  display: flex; flex-wrap: wrap; align-items: center;
+  column-gap: clamp(12px, 4vw, 32px);
+}
+.album-footer details, .album-footer details::details-content { display: contents; }
+.album-footer :is(summary, a) {
+  display: inline-flex; gap: 6px; align-items: center; min-height: 44px;
+  font-size: 14px; font-weight: 500; color: var(--muted); list-style: none;
+}
+.album-footer :is(summary, a):hover, .album-footer [open] summary {
+  color: var(--ink); text-decoration: none;
+}
+.album-footer [open] summary { box-shadow: inset 0 -2px currentColor; }
+.album-footer form { order: 1; flex: 0 0 100%; padding-top: 16px; min-width: 0; }
+.archive-options { max-width: 640px; }
+.archive-options fieldset { border: none; min-width: 0; }
+.archive-options legend { font-weight: 600; padding: 0; }
+.archive-options label {
+  display: flex; align-items: flex-start; gap: 10px; padding: 12px;
+  border: 1px solid var(--line); border-radius: var(--radius); margin-top: 8px; cursor: pointer;
+}
+.archive-options label:has(:checked) { border-color: var(--ink); background: var(--soft); }
+.archive-options input { width: 17px; height: 17px; flex: none; margin: 2px 0 0; cursor: pointer; }
+.archive-options small { display: block; color: var(--muted); margin-top: 3px; }
+.archive-options button { margin-top: 16px; }
+.state { max-width: calc(100% - 20px); }
+@media (max-width: 370px) {
+  .album-footer { column-gap: 10px; }
+  .album-footer :is(summary, a) { gap: 4px; font-size: 13px; }
+}
