@@ -20,7 +20,6 @@ document.addEventListener("submit", event => {
   const video = viewer.querySelector("video");
   const error = viewer.querySelector("[role=alert]");
   const count = viewer.querySelector("[aria-live]");
-  const download = viewer.querySelector("[data-download]");
   const save = viewer.querySelector("[data-save-current]");
   if (save) save.onclick = () => {
     video.pause();
@@ -78,7 +77,7 @@ document.addEventListener("submit", event => {
     current = index;
     const link = links[index];
     const movie = link.hasAttribute("data-video");
-    if (save) save.querySelector("span").textContent = movie ? "Save video" : "Save file";
+    if (save) save.querySelector("span").textContent = movie ? "Save video" : "Save image";
     count.textContent = `${movie ? "Video" : "Photo"} ${index + 1} of ${links.length}`;
     error.hidden = true;
     stage.hidden = zoom.hidden = movie;
@@ -97,11 +96,6 @@ document.addEventListener("submit", event => {
     } else {
       image.alt = count.textContent;
       image.src = link.href;
-    }
-    if (download) {
-      const url = new URL(movie ? link.href : link.dataset.original, location.href);
-      url.searchParams.set("view", "download");
-      download.href = url.href;
     }
     for (const button of steps) {
       const target = index + Number(button.dataset.step);

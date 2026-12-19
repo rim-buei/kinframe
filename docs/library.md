@@ -73,8 +73,8 @@ Messaging apps may retain cached copies.
 
 | Goal | Action |
 | --- | --- |
-| Save a photo or video on a phone | Choose **Save video** (videos) or **Save file** (photos), then **Open share sheet**. Look for **Save Image** or **Save Video** on iPhone, or a compatible photo app on Android. |
-| Keep a file in Downloads | Choose **Save individually → Save to Downloads** or the download arrow where available. |
+| Save a photo or video on a phone | Choose **Save video** (videos) or **Save image** (photos), then **Open share sheet**. Look for **Save Image** or **Save Video** on iPhone, or a compatible photo app on Android. |
+| Keep a file in Downloads | Choose **Save individually → Save to Downloads**. |
 | Send several originals | Choose **Select → Save files**. Once ready, tap **Open share sheet** and choose an app or save option. |
 | Save files individually | In **Save or send files**, open **Save individually**. Available destinations depend on your device. |
 | Download a ZIP (screens wider than 760 px) | Choose **Select → Download ZIP** for up to 300 MiB. Use **Refresh** while it is preparing, then **Download ZIP**. |

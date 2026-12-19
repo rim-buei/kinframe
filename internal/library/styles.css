@@ -225,8 +225,8 @@ html:has(.viewer[open]) { overflow: hidden; }
 .viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0,1fr); gap: 10px; }
 .viewer-bar { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; font-size: 14px; }
 .viewer-bar:first-child > span { margin-right: auto; }
-.viewer-bar button, .viewer-bar a { border: none; background: white; color: var(--ink); padding: 9px 14px; min-height: 42px; }
-.viewer-bar button:hover, .viewer-bar a:hover { background: var(--soft); text-decoration: none; }
+.viewer-bar button { border: none; background: white; color: var(--ink); padding: 9px 14px; min-height: 42px; }
+.viewer-bar button:hover { background: var(--soft); text-decoration: none; }
 .viewer-bar [data-close] { font: 26px/1 system-ui; padding-block: 4px; }
 .photo-stage { position: relative; overflow: hidden; min-height: 0; }
 .photo-stage img, .viewer video { display: block; width: 100%; height: 100%; object-fit: contain; min-height: 0; }
@@ -268,7 +268,7 @@ html:has(.viewer[open]) { overflow: hidden; }
   .outline, .primary { padding-inline: 12px; }
   .viewer { padding: 6px; }
   .viewer-bar { gap: 2px; font-size: 13px; }
-  .viewer-bar button, .viewer-bar a { padding: 8px; font-size: 13px; }
+  .viewer-bar button { padding: 8px; font-size: 13px; }
 }
 @media (max-width: 40rem) {
   .gallery-tools { grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
@@ -333,13 +333,6 @@ html:has(#save-files[open]) { overflow: hidden; }
 .viewer-bar [data-save-current]:hover { background: #36373b; }
 #save-files li { padding-top: 10px; }
 #save-files li a { display: inline-block; margin-right: 16px; }
-@media (max-width: 760px), (pointer: coarse) {
-  .viewer:has(video:not([hidden])) [data-save-current]:not([hidden]) + [data-download] { display: none; }
-}
-@media (max-width: 540px) {
-  .viewer-bar [data-download] span { display: none; }
-  .viewer-bar [data-download] { min-width: 42px; }
-}
 
 .shared-cover { display: block; margin: 24px auto 0; max-width: 100%; max-height: 32dvh; border-radius: var(--radius); }
 #share img { border-radius: var(--radius); }
