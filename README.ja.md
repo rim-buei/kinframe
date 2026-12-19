@@ -22,8 +22,9 @@
 
 ## アーカイブしたあとも、写真を見返せる
 
-昨年のキャンプの原本を S3 Glacier Flexible Retrieval に移しても、写真のプレビューと動画の静止画はすぐに見られます。
-動画を再生したり、原本をダウンロードしたりするときは「オリジナルを復元」を選びます。復元には数時間かかることがあります。
+アルバムごとに Glacier の保存クラスを選べます。どのクラスでも写真のプレビューとサムネイルはすぐに見られます。
+**Instant Retrieval** なら、取り出し料金はかかりますが、動画の再生や原本のダウンロードもすぐにできます。
+**Flexible Retrieval** と **Deep Archive** では、アルバムを復元するまで動画は静止画で表示されます。
 
 ![アーカイブ済みのキャンプのアルバムに並ぶ写真、動画の静止画、原本の復元ボタン](docs/images/archive.jpg)
 
@@ -38,7 +39,7 @@
 | **Glacier Flexible Retrieval** | **$0.78** | **$3.90** | **$7.80** |
 | Glacier Deep Archive | $0.56 | $2.78 | $5.55 |
 
-kinframe のアーカイブ先は **Glacier Flexible Retrieval** です。ほかの2種類は比較用です。
+[アーカイブ時に保存クラスを選択](docs/library.md#archive-restore-and-delete)できます。初期値は **Glacier Flexible Retrieval** です。
 最低保存期間は Instant Retrieval と Flexible Retrieval が90日、Deep Archive が180日です。
 取り出し、転送、リクエストなどの費用は含みません。[計算方法と AWS の料金表](docs/operations.md#storage-examples)
 

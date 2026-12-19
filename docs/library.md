@@ -98,10 +98,27 @@ receives a copy can keep it after you revoke access to the space.
 
 ## Archive, restore and delete
 
-- **Album settings → Archive originals in Glacier** moves originals to
-  cold storage. Thumbnails and previews remain visible. Videos show a
-  still preview. Use **Restore originals** before uploading, downloading
-  originals or playing videos. Restoration runs in the background.
+Owners and admins can open **Archive** at the bottom of an active album.
+Choose a class, select **Archive originals** and confirm the class name.
+Previews remain available in every class. Restore before adding, moving
+or editing media.
+
+| Glacier class | Original access | Minimum storage |
+| --- | --- | --- |
+| Instant Retrieval | Immediate playback, download and ZIP export with retrieval charges | 90 days |
+| Flexible Retrieval (default) | Restore first, typically 3–5 hours | 90 days |
+| Deep Archive | Restore first, typically within 12 hours | 180 days |
+
+To return the whole album to S3 Standard, choose **Restore → Restore
+originals** at the bottom of the page. The job runs in the background.
+The times above are [S3 Standard retrieval estimates](https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html).
+Allow extra time for processing and copying. Instant Retrieval skips the
+retrieval wait but still needs to copy each file. To change classes,
+restore first, then archive again. [Early deletion charges](operations.md#storage-examples)
+can apply even when restoring.
+
+- **Settings → Move album to trash for 30 days** moves the entire album,
+  including its contents, to trash.
 - **Move to trash** removes items from the gallery. Open
   **Trash** at the bottom of the album page to recover them. Restore archived originals
   before managing individual items in trash.

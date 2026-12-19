@@ -50,7 +50,8 @@ flowchart TD
 ### Reads and sharing
 
 The web function checks membership and media state before signing a read.
-Original downloads and playback require an active album. The browser
+Original downloads and playback require an active album or a completed
+Instant Retrieval archive. The browser
 fetches originals directly from S3. The bucket allows browser GET and POST
 requests from the configured site origin.
 
@@ -76,11 +77,18 @@ issued signed URL can still work until it expires.
 
 ### Archive and restore
 
-An owner or admin starts an album job. The worker transitions originals
-to S3 Glacier Flexible Retrieval and leaves derivatives immediately
-available. When restoring, it requests retrieval, reschedules checks and
-copies retrieved originals back to Standard. Lambda does not wait during
-retrieval. A failed transition keeps originals locked until recovery.
+An owner or admin chooses a Glacier class for each album. The archive
+request records the S3 class in the album’s `ArchiveClass` attribute in
+the same transaction that schedules the job. Missing values on older
+archives and queued jobs mean Flexible Retrieval (`GLACIER`).
+
+The worker changes the storage class of ready originals. Derivatives
+stay in Standard. Instant Retrieval (`GLACIER_IR`) allows original reads
+after the job completes. Flexible Retrieval and Deep Archive (`DEEP_ARCHIVE`)
+require a Standard-tier retrieval before the worker can copy originals
+back to Standard. The worker reschedules pending retrievals and clears
+the class after the entire restore succeeds. A failed transition keeps
+originals locked until recovery.
 
 The five-minute sweep queries the sparse `DueWork` index for missed or
 interrupted work. Revision checks and job leases protect against duplicate
@@ -124,7 +132,7 @@ checks at the public URL that family members will use.
 
 - [ ] Sign in, create a space and invite a viewer in a private window.
       Check that the invitation cannot be reused and that only the owner
-      sees **Settings**. Check that another space stays private.
+      sees the space settings. Check that another space stays private.
 - [ ] Promote a member to editor and upload a JPEG and a short video.
       Check automatic refresh, thumbnail display, playback and original
       downloads. Compare the original bytes and the owner's storage totals.
@@ -135,7 +143,8 @@ checks at the public URL that family members will use.
       to a second active album. Recover an item and an album from trash.
       Remove the member and verify access is revoked.
 - [ ] As owner or admin, archive a test album. Verify previews remain
-      available and originals are locked. Restore it and check the
+      available. Originals should be readable only for Instant Retrieval.
+      Check that uploads and moves stay blocked. Restore and check the
       downloaded original again. Retrieval and early deletion can incur
       charges.
 

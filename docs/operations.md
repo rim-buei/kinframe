@@ -128,7 +128,8 @@ and [Glacier Deep Archive](https://pricing.us-east-1.amazonaws.com/offers/v1.0/a
 
 For 1,000 GB of originals, assume 50 GB of previews and thumbnails stay
 in Standard. Each archive scenario keeps 100 GB of originals active.
-kinframe uses Flexible Retrieval for archived originals.
+Flexible Retrieval is the default. Owners and admins can select a different
+class when archiving each album.
 
 | Storage class | Monthly calculation | Minimum duration |
 | --- | ---: | ---: |

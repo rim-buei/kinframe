@@ -23,12 +23,12 @@ Everyone in a space can browse all its albums. A shared link can show a
 
 ## Archive the originals, keep the gallery
 
-You can still flip through last summer’s camping photos after the album
-moves to S3 Glacier Flexible Retrieval. Videos show a still frame. Choose
-**Restore originals** to play them or download full-resolution files.
-Restoring an album can take hours.
+Choose a Glacier storage class per album. Thumbnails and photo previews
+stay online in every class. **Instant Retrieval** keeps videos playable
+and originals downloadable for a retrieval fee. **Flexible Retrieval**
+and **Deep Archive** show video stills until you restore the album.
 
-![An archived camping album showing photo previews, a video still and the Restore originals button](docs/images/archive.jpg)
+![An archived camping album showing photo previews, a video still and the Restore control](docs/images/archive.jpg)
 
 ## Storage costs
 
@@ -43,8 +43,8 @@ of originals. All rows include an extra 5% in Standard for previews and thumbnai
 | **Glacier Flexible Retrieval** | **$0.78** | **$3.90** | **$7.80** |
 | Glacier Deep Archive | $0.56 | $2.78 | $5.55 |
 
-kinframe archives to **Glacier Flexible Retrieval**. The other two Glacier
-classes are shown for comparison only. Minimum storage periods are 90 days
+[Choose a class](docs/library.md#archive-restore-and-delete) when archiving.
+**Glacier Flexible Retrieval** is the default. Minimum storage periods are 90 days
 for Instant and Flexible Retrieval and 180 days for Deep Archive.
 [Calculation and AWS rates](docs/operations.md#storage-examples) exclude
 retrievals, transfers, requests and other services.
