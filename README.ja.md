@@ -1,0 +1,73 @@
+# kinframe
+
+[![CI](https://github.com/rim-buei/kinframe/actions/workflows/ci.yml/badge.svg)](https://github.com/rim-buei/kinframe/actions/workflows/ci.yml)
+[![最新タグ](https://img.shields.io/github/v/tag/rim-buei/kinframe?sort=semver&label=version)](https://github.com/rim-buei/kinframe/tags)
+[English](README.md)
+
+**自分の AWS アカウントに、家族の写真と動画をまとめて保管。**
+原本を S3 Glacier に移したあとも、スマホや PC からいつものアルバムを見返せます。
+
+[デプロイ手順](docs/terraform.md) · [保存料の目安](#保存料の目安) · [アーキテクチャ](#アーキテクチャ) · [使い方](docs/library.md)
+
+![PC で見る家族のアルバム一覧と、スマホで開いたアルプス旅行の写真と動画](docs/images/hero.jpg)
+
+## 家族で使うアルバム
+
+- **みんなで写真を持ち寄る。** 家族を招待し、Google アカウントでログイン。閲覧、投稿、管理の権限を一人ずつ設定できます。
+- **お気に入りを共有する。** 旅行のアルバム全体も、選んだ数枚だけのページも、リンクでメンバーに送れます。選択した項目の共有リンクは14日間有効です。
+- **原本を手元に保存する。** スマホでは共有メニューから動画を保存でき、PC では複数のファイルを ZIP でまとめてダウンロードできます。
+- **日本語と英語を切り替える。** 初期表示はブラウザの優先言語に従います。アカウントごとに言語を指定すると、別の端末にも反映されます。
+
+スペースのメンバーは、その中の全アルバムを閲覧できます。共有リンクに付く**カバーのサムネイルは、リンクを知っていればログイン前でも閲覧できます**。[共有の仕組み](docs/library.md#share-a-link-or-send-files)
+
+## アーカイブしたあとも、写真を見返せる
+
+昨年のキャンプの原本を S3 Glacier Flexible Retrieval に移しても、写真のプレビューと動画の静止画はすぐに見られます。
+動画を再生したり、原本をダウンロードしたりするときは「オリジナルを復元」を選びます。復元には数時間かかることがあります。
+
+![アーカイブ済みのキャンプのアルバムに並ぶ写真、動画の静止画、原本の復元ボタン](docs/images/archive.jpg)
+
+## 保存料の目安
+
+東京リージョンでの **S3 の月額保存料のみ**を米ドルで比較しました。どちらも原本の容量の 5% をサムネイルとプレビュー用に加算しています。
+
+| 原本の合計 | 全件を S3 Standard に保存 | 原本の 90% をアーカイブ |
+| ---: | ---: | ---: |
+| 100 GB | $2.63 | $0.78 |
+| 500 GB | $13.13 | $3.90 |
+| 1,000 GB | $26.25 | $7.80 |
+
+Glacier の最低保存期間は90日です。リクエスト、データ転送、復元、その他の AWS サービスには別途料金がかかります。[計算方法と AWS の料金表](docs/operations.md#storage-examples)
+
+## アーキテクチャ
+
+Terraform で Go 製の Lambda 関数を ARM64 環境に2つデプロイします。
+Web 側がアクセス権を確認して有効期間の短い署名付き URL を発行し、ブラウザは S3 と直接ファイルをやり取りします。
+プレビュー生成、アーカイブ、復元はワーカーが担当します。
+
+```mermaid
+flowchart LR
+    Browser --> Edge["CloudFront + API Gateway"] --> Web["Web Lambda"]
+    Browser <-->|Signed transfers| S3[("Private S3")]
+    Web <--> DB[("DynamoDB")]
+    Web --> Queue["SQS"]
+    S3 -->|Upload via EventBridge| Queue
+    Queue --> Worker["Worker Lambda"]
+    Worker <--> S3
+    Worker <--> DB
+```
+
+[詳細な構成図とジョブの流れ](docs/serverless.md)
+
+## はじめ方
+
+1. [AWS アカウント](deploy/iam/README.md)と [Google OAuth クライアント](docs/serverless.md#login-secret)を準備します。
+2. AWS CLI v2、Bash、ARM64 対応の Docker Buildx を用意し、[Terraform でデプロイ](docs/terraform.md)します。
+3. 家族を招待する前に、テスト用の写真や動画で[動作を確認](docs/operations.md#before-opening-the-library)します。アップロード上限は1ファイル 100 MiB です。
+
+**原本のバックアップは別途保管してください。** AWS Backup の対象は DynamoDB のメタデータです。アーカイブは原本の保存クラスを変更するため、コピーは増えません。
+初期設定の月額 5 米ドルの予算は AWS アカウント全体の通知用で、支出を制限する機能はありません。
+
+[運用と復旧](docs/operations.md) · [開発への参加](CONTRIBUTING.md) · [写真の出典](docs/images/README.md)
+
+リンク先のガイドは英語です。

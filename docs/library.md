@@ -3,6 +3,13 @@
 A **space** groups albums and the people who can see them. Everyone in a
 space can browse all its albums. Use separate spaces for different audiences.
 
+## Choose a language
+
+Open the account menu, choose a language and select **Apply**. English
+and Japanese follow your account across devices. **Browser default** uses
+the browser’s preferred supported language, falling back to English. This
+also applies before sign-in.
+
 ## Sign in and invite family
 
 Sign in with Google. If someone sent you an invitation, open it with the
@@ -39,7 +46,7 @@ date order until edited.
   album** and check back later. Avoid uploading pending files again.
 - **Select** lets you work with up to 48 items on the current page.
   To move items, choose an active album in the same space and select
-  **Move selected**. The picker checks up to 48 destination candidates.
+  **Move here**.
 - Open the **•••** menu on a thumbnail and choose **Set as cover**.
   Moving or deleting that item returns the album to automatic selection.
 
@@ -95,7 +102,7 @@ receives a copy can keep it after you revoke access to the space.
   cold storage. Thumbnails and previews remain visible. Videos show a
   still preview. Use **Restore originals** before uploading, downloading
   originals or playing videos. Restoration runs in the background.
-- **Move selected to trash** removes items from the gallery. Open
+- **Move to trash** removes items from the gallery. Open
   **Trash** in the album to recover them. Restore archived originals
   before managing individual items in trash.
 - To recover a whole album, find it below the album grid and choose

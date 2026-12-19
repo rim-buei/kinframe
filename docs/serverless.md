@@ -4,9 +4,25 @@
 
 ## Architecture
 
-The [architecture diagram](../README.md#architecture) shows the request
-and event paths. Terraform deploys two Lambda functions from one container
-image. Each has its own execution role.
+Terraform deploys two ARM64 Lambda functions from one container image.
+Each has its own execution role. Browsers transfer media directly to S3.
+The web function authorizes requests and the worker processes queued jobs.
+
+```mermaid
+flowchart TD
+    Browser --> CloudFront --> API["API Gateway"] --> Web["Web Lambda"]
+    Web <-->|Sign-in| Google["Google OIDC"]
+    Web <-->|Sessions and library| DB[(DynamoDB)]
+    Browser <-->|Signed uploads and downloads| S3[("Private S3 bucket")]
+    Web -->|Album and media jobs| Queue["SQS"]
+    DB -->|Daily metadata snapshots| Vault["AWS Backup"]
+    S3 -->|New uploads| Events["EventBridge"] --> Queue
+    Queue --> Worker["Worker Lambda"]
+    Schedule["EventBridge schedule"] -->|Every 5 minutes| Worker
+    Worker -->|Retry due jobs| Queue
+    Worker <-->|Media processing and archiving| S3
+    Worker <-->|Metadata and job state| DB
+```
 
 | Component | Responsibility |
 | --- | --- |
@@ -112,9 +128,9 @@ checks at the public URL that family members will use.
 - [ ] Promote a member to editor and upload a JPEG and a short video.
       Check automatic refresh, thumbnail display, playback and original
       downloads. Compare the original bytes and the owner's storage totals.
-- [ ] Set a cover, enable its shared preview and open a fresh link while
-      signed out. Verify the thumbnail is accessible, the album requires
-      sign-in and disabling the preview revokes the thumbnail URL.
+- [ ] Set a cover and open a new selection link while signed out. Verify
+      that the thumbnail is public and the album requires sign-in. Revoke
+      the selection and check that its preview URL stops working.
 - [ ] Test **Save image** and **Save video** from both the thumbnail menu and viewer on a phone. Test **Save files** and ZIP download on desktop. Move an item
       to a second active album. Recover an item and an album from trash.
       Remove the member and verify access is revoked.

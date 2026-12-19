@@ -119,6 +119,26 @@ including trash until deletion succeeds. It excludes staging objects,
 exports and failed imports. Use AWS billing data to reconcile charges.
 Keep lifecycle expiration scoped to `incoming/` and `exports/`.
 
+### Storage examples
+
+The README uses the [AWS S3 price list for Tokyo](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-northeast-1/index.json)
+(December 2026). Monthly rates in USD per GB are 0.025 for S3 Standard
+(first tier) and 0.0045 for S3 Glacier Flexible Retrieval. Check
+[S3 pricing](https://aws.amazon.com/s3/pricing/) for your region.
+
+For 1,000 GB of originals held for a full month, assume 50 GB of previews
+and thumbnails stay in Standard. Actual preview sizes vary with the media.
+
+- All active: 1,050 × 0.025 = **USD 26.25**.
+- 90% archived: 150 × 0.025 + 900 × 0.0045 = **USD 7.80**.
+
+These examples assume stable storage and no retrievals. They exclude
+per-object archive metadata, temporary files, requests, transfers, tax,
+other AWS services and credits. Glacier Flexible Retrieval has a 90-day
+minimum storage duration. Restoring or deleting early can incur charges
+for the remaining days. Allow for retrieval fees and the cost of restored
+copies in Standard.
+
 ## Troubleshooting
 
 | Symptom | First checks |

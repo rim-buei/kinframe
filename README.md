@@ -1,50 +1,79 @@
 # kinframe
 
-kinframe is a private photo and video library for families, hosted in your
-own AWS account. Archive an entire album to S3 Glacier Flexible Retrieval
-and keep browsing thumbnails and previews. Restore the originals when you
-need full-resolution downloads or video playback.
+[![CI](https://github.com/rim-buei/kinframe/actions/workflows/ci.yml/badge.svg)](https://github.com/rim-buei/kinframe/actions/workflows/ci.yml)
+[![Latest tag](https://img.shields.io/github/v/tag/rim-buei/kinframe?sort=semver&label=version)](https://github.com/rim-buei/kinframe/tags)
+[日本語](README.ja.md)
 
-- Sign in with Google and invite family members to a space by link.
-- Choose Japanese, English or Browser default in the account menu. The
-  setting follows your account across devices. By default, kinframe uses
-  the browser’s preferred supported language, falling back to English.
-- Upload from a phone, choose album covers and share albums with members.
-- Save originals individually, share a selection or download a ZIP.
+**A family photo and video library in your own AWS account.** Archive
+originals in S3 Glacier and keep browsing the albums from any phone or computer.
 
-[Use kinframe](docs/library.md) · [Deploy with Terraform](docs/terraform.md) · [Operate and recover](docs/operations.md)
+[Deploy with Terraform](docs/terraform.md) · [Storage costs](#storage-costs) · [Architecture](#architecture) · [User guide](docs/library.md)
+
+![The Parkers’ albums on desktop and a week in the Alps on mobile](docs/images/hero.jpg)
+
+## One library for the family
+
+- **Collect photos together.** Invite relatives with Google sign-in. Give each person permission to browse, upload or manage albums.
+- **Share the highlights.** Send members a link to the whole trip or just a few favorites. Selection links expire after 14 days.
+- **Take originals with you.** Save a video through your phone’s share sheet or download a ZIP on desktop.
+- **Choose English or Japanese.** Start with your browser’s language or save a preference across devices.
+
+Everyone in a space can browse all its albums. A shared link can show a
+**public cover thumbnail** before sign-in. [How sharing works](docs/library.md#share-a-link-or-send-files)
+
+## Archive the originals, keep the gallery
+
+You can still flip through last summer’s camping photos after the album
+moves to S3 Glacier Flexible Retrieval. Videos show a still frame. Choose
+**Restore originals** to play them or download full-resolution files.
+Restoring an album can take hours.
+
+![An archived camping album showing photo previews, a video still and the Restore originals button](docs/images/archive.jpg)
+
+## Storage costs
+
+Estimated monthly **S3 storage only** in Tokyo, with 90% of originals
+archived and an extra 5% for thumbnails and previews.
+
+| Originals | All active | 90% archived |
+| ---: | ---: | ---: |
+| 100 GB | $2.63 | $0.78 |
+| 500 GB | $13.13 | $3.90 |
+| 1,000 GB | $26.25 | $7.80 |
+
+Both columns include previews. [Calculation and AWS rates](docs/operations.md#storage-examples)
+cover the assumptions, exclusions and Glacier’s 90-day minimum. Requests,
+transfers, restores and other AWS services add to the bill.
 
 ## Architecture
 
+Terraform deploys two Go functions on ARM64 Lambda. The web function
+checks membership and signs short-lived S3 requests. Media travels directly
+between the browser and S3. A worker generates previews and handles
+archive and restore jobs.
+
 ```mermaid
-flowchart TD
-    Browser --> CloudFront --> API["API Gateway"] --> Web["Web Lambda"]
-    Web <-->|Sign-in| Google["Google OIDC"]
-    Web <-->|Sessions and library| DB[(DynamoDB)]
-    Browser <-->|Signed uploads and downloads| S3[("Private S3 bucket")]
-    Web -->|Album and media jobs| Queue["SQS"]
-    DB -->|Daily metadata snapshots| Vault["AWS Backup"]
-    S3 -->|New uploads| Events["EventBridge"] --> Queue
+flowchart LR
+    Browser --> Edge["CloudFront + API Gateway"] --> Web["Web Lambda"]
+    Browser <-->|Signed transfers| S3[("Private S3")]
+    Web <--> DB[("DynamoDB")]
+    Web --> Queue["SQS"]
+    S3 -->|Upload via EventBridge| Queue
     Queue --> Worker["Worker Lambda"]
-    Schedule["EventBridge schedule"] -->|Every 5 minutes| Worker
-    Worker -->|Retry due jobs| Queue
-    Worker <-->|Media processing and archiving| S3
-    Worker <-->|Metadata and job state| DB
+    Worker <--> S3
+    Worker <--> DB
 ```
 
-The web Lambda checks access and issues short-lived S3 URLs. Browsers
-transfer originals directly to and from S3. A worker Lambda processes
-uploads, creates previews and handles archive and restore jobs.
+[Full architecture and job lifecycle](docs/serverless.md)
 
-[Explore the architecture](docs/serverless.md) · [Run local checks](docs/serverless.md#local-checks)
+## Get started
 
-## First deployment
+1. [Prepare an AWS account](deploy/iam/README.md) and a [Google OAuth client](docs/serverless.md#login-secret).
+2. [Deploy with Terraform](docs/terraform.md) using AWS CLI v2, Bash and Docker Buildx with ARM64 support.
+3. [Test a private space](docs/operations.md#before-opening-the-library) with disposable files before inviting your family. Uploads are limited to 100 MiB per file.
 
-Start with the [AWS account setup](deploy/iam/README.md), then follow the
-[Terraform guide](docs/terraform.md). Test with disposable files before
-[opening the library to your family](docs/operations.md#before-opening-the-library).
+**Keep an independent backup of your originals.** AWS Backup protects
+DynamoDB metadata. Archiving changes the storage class of your existing files.
+The default $5 account-wide budget sends alerts and does not cap spending.
 
-**Keep a separate copy of your originals.** The stack backs up DynamoDB
-metadata. Archiving changes the storage class of your media and creates
-no additional copy. The default USD 5 monthly budget sends account-wide
-alerts. AWS charges can exceed that amount.
+[Operations and recovery](docs/operations.md) · [Contributing](CONTRIBUTING.md) · [Screenshot credits](docs/images/README.md)
