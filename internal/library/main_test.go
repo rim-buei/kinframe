@@ -340,6 +340,14 @@ func TestCloudWorkflow(t *testing.T) {
 	targetURL, err := url.Parse(target)
 	check(err)
 	to := targetURL.Query().Get("album")
+	var many []item
+	for i := range 49 {
+		many = append(many, album{task: task{metadata: metadata{PK: m.Space, SK: fmt.Sprintf("A-zz%03d", i)}, State: stateHot, Space: m.Space}, Name: fmt.Sprintf("Extra %d", i)})
+	}
+	check(a.save(ctx, many...))
+	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), `value="`+to+`"`) {
+		t.Fatal("missing move destination beyond page one")
+	}
 	request(albumURL, "action=move&item="+signed.ID+"&target="+to, "owner", 303)
 	public(shared+"&view=shared-cover", 404)
 	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 404)

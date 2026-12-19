@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -68,15 +69,22 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		}
 		ui.Edit, ui.Manage = false, false
 	} else if !ui.Trash && ui.Edit && ui.Album.State == stateHot {
-		choices, _, e := list[album](ctx, a, sp, "A-", "")
-		if e != nil {
-			return e
-		}
-		for _, choice := range choices {
-			if choice.SK != al && choice.State == stateHot {
-				ui.Targets = append(ui.Targets, choice)
+		for cursor := ""; ; {
+			choices, next, e := list[album](ctx, a, sp, "A-", cursor)
+			if e != nil {
+				return e
 			}
+			for _, choice := range choices {
+				if choice.SK != al && choice.State == stateHot {
+					ui.Targets = append(ui.Targets, choice)
+				}
+			}
+			if next == "" {
+				break
+			}
+			cursor = next
 		}
+		slices.SortFunc(ui.Targets, func(a, b album) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
 	}
 	if ui.Selection == "" {
 		ui.Media, ui.Next, err = a.mediaPage(ctx, al, q.Get("after"), 48, ui.visibleMedia)
