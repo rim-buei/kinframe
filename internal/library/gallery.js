@@ -83,7 +83,11 @@ document.addEventListener("submit", event => {
     const link = links[index];
     const movie = link.hasAttribute("data-video");
     if (save) save.querySelector("span").textContent = movie ? localize("Save video", "動画を保存") : localize("Save image", "画像を保存");
-    count.textContent = `${movie ? localize("Video", "動画") : localize("Photo", "写真")} ${index + 1}${localize(" of ", " / ")}${links.length}`;
+    count.textContent = `${index + 1} / ${links.length}`;
+    const label = localize(
+      `${movie ? "Video" : "Photo"} ${index + 1} of ${links.length}`,
+      `${movie ? "動画" : "写真"}、全${links.length}件中${index + 1}件目`
+    );
     error.hidden = true;
     stage.hidden = zoom.hidden = movie;
     info.hidden = movie || !link.dataset.details;
@@ -94,12 +98,12 @@ document.addEventListener("submit", event => {
     if (movie) {
       video.poster = link.dataset.poster;
       video.src = link.href;
-      video.setAttribute("aria-label", count.textContent);
+      video.setAttribute("aria-label", label);
       if (play) video.play().catch(() => {
         // Native controls remain available if the browser blocks autoplay.
       });
     } else {
-      image.alt = count.textContent;
+      image.alt = label;
       image.src = link.href;
     }
     for (const button of steps) {
