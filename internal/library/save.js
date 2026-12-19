@@ -11,8 +11,17 @@
   const help = dialog.querySelector("[data-save-help]");
   const batchLimit = 50_000_000;
   const videoLimit = 100 * 1024 * 1024;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const mobile = ios || navigator.userAgentData?.mobile || /Android|Mobi/i.test(navigator.userAgent);
   const urls = [];
   let controller;
+
+  function downloadURL(original) {
+    const url = new URL(original, location.href);
+    url.searchParams.set("view", "download");
+    return url.href;
+  }
 
   function release() {
     controller?.abort();
@@ -64,9 +73,7 @@
       link.target = "_blank";
       link.rel = "noopener";
       const download = document.createElement("a");
-      const url = new URL(item.url, location.href);
-      url.searchParams.set("view", "download");
-      download.href = url.href;
+      download.href = downloadURL(item.url);
       download.textContent = "Save to Downloads";
       const name = document.createElement("div");
       name.textContent = item.name;
@@ -145,8 +152,6 @@
         return;
       }
       status.textContent = range + "Ready to share.";
-      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
       if (ios) {
         help.textContent = "Tap Open share sheet, then look for Save Image or Save Video to add to Photos.";
       } else if (/Android/.test(navigator.userAgent)) {
@@ -175,13 +180,17 @@
     prepare();
   }
 
-  function open(inputs) {
+  function open(inputs, directDownload = false) {
     const items = Array.from(inputs, input => {
       const link = input.closest("figure").querySelector("a");
       return {name: input.dataset.name, size: Number(input.dataset.size),
         video: link.hasAttribute("data-video"), url: link.dataset.original || link.href};
     });
     if (!items.length) return;
+    if (directDownload && items.length === 1) {
+      location.assign(downloadURL(items[0].url));
+      return;
+    }
     dialog.showModal();
     batch(items, 0);
   }
@@ -194,7 +203,7 @@
       const menu = button.closest("details");
       menu.open = false;
       menu.querySelector("summary").focus({preventScroll: true});
-      open([button.closest("figure").querySelector(".pick input")]);
+      open([button.closest("figure").querySelector(".pick input")], !mobile);
     };
   }
   const current = document.querySelector("[data-save-current]");
