@@ -32,18 +32,22 @@ Restoring an album can take hours.
 
 ## Storage costs
 
-Estimated monthly **S3 storage only** in Tokyo, with 90% of originals
-archived and an extra 5% for thumbnails and previews.
+Estimated monthly **S3 storage only** in Tokyo, by total size of originals.
+The Standard row keeps all originals active. Each Glacier row archives 90%
+of originals. All rows include an extra 5% in Standard for previews and thumbnails.
 
-| Originals | All active | 90% archived |
-| ---: | ---: | ---: |
-| 100 GB | $2.63 | $0.78 |
-| 500 GB | $13.13 | $3.90 |
-| 1,000 GB | $26.25 | $7.80 |
+| Storage class | 100 GB | 500 GB | 1,000 GB |
+| --- | ---: | ---: | ---: |
+| S3 Standard | $2.63 | $13.13 | $26.25 |
+| Glacier Instant Retrieval | $0.83 | $4.13 | $8.25 |
+| **Glacier Flexible Retrieval** | **$0.78** | **$3.90** | **$7.80** |
+| Glacier Deep Archive | $0.56 | $2.78 | $5.55 |
 
-Both columns include previews. [Calculation and AWS rates](docs/operations.md#storage-examples)
-cover the assumptions, exclusions and Glacier’s 90-day minimum. Requests,
-transfers, restores and other AWS services add to the bill.
+kinframe archives to **Glacier Flexible Retrieval**. The other two Glacier
+classes are shown for comparison only. Minimum storage periods are 90 days
+for Instant and Flexible Retrieval and 180 days for Deep Archive.
+[Calculation and AWS rates](docs/operations.md#storage-examples) exclude
+retrievals, transfers, requests and other services.
 
 ## Architecture
 

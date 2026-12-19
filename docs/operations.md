@@ -121,23 +121,27 @@ Keep lifecycle expiration scoped to `incoming/` and `exports/`.
 
 ### Storage examples
 
-The README uses the [AWS S3 price list for Tokyo](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-northeast-1/index.json)
-(December 2026). Monthly rates in USD per GB are 0.025 for S3 Standard
-(first tier) and 0.0045 for S3 Glacier Flexible Retrieval. Check
-[S3 pricing](https://aws.amazon.com/s3/pricing/) for your region.
+Tokyo rates in USD per GB-month from the AWS price lists for
+[S3](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-northeast-1/index.json)
+and [Glacier Deep Archive](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3GlacierDeepArchive/current/ap-northeast-1/index.json)
+(December 2026). Check [S3 pricing](https://aws.amazon.com/s3/pricing/) for your region.
 
-For 1,000 GB of originals held for a full month, assume 50 GB of previews
-and thumbnails stay in Standard. Actual preview sizes vary with the media.
+For 1,000 GB of originals, assume 50 GB of previews and thumbnails stay
+in Standard. Each archive scenario keeps 100 GB of originals active.
+kinframe uses Flexible Retrieval for archived originals.
 
-- All active: 1,050 × 0.025 = **USD 26.25**.
-- 90% archived: 150 × 0.025 + 900 × 0.0045 = **USD 7.80**.
+| Storage class | Monthly calculation | Minimum duration |
+| --- | ---: | ---: |
+| S3 Standard | 1,050 × 0.025 = 26.25 | None |
+| Glacier Instant Retrieval | 150 × 0.025 + 900 × 0.005 = 8.25 | 90 days |
+| Glacier Flexible Retrieval | 150 × 0.025 + 900 × 0.0045 = 7.80 | 90 days |
+| Glacier Deep Archive | 150 × 0.025 + 900 × 0.002 = 5.55 | 180 days |
 
-These examples assume stable storage and no retrievals. They exclude
-per-object archive metadata, temporary files, requests, transfers, tax,
-other AWS services and credits. Glacier Flexible Retrieval has a 90-day
-minimum storage duration. Restoring or deleting early can incur charges
-for the remaining days. Allow for retrieval fees and the cost of restored
-copies in Standard.
+These estimates assume stable storage for a full month and exclude
+per-object archive metadata, temporary copies, requests, retrievals,
+transfers, tax, other services and credits. Instant Retrieval bills at
+least 128 KB per object. Moving or deleting archived files early can
+incur charges for the remaining minimum storage period.
 
 ## Troubleshooting
 

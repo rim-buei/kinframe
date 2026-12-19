@@ -29,15 +29,18 @@
 
 ## 保存料の目安
 
-東京リージョンでの **S3 の月額保存料のみ**を米ドルで比較しました。どちらも原本の容量の 5% をサムネイルとプレビュー用に加算しています。
+東京リージョンの **S3 月額保存料**を原本の合計容量別に比較しました。S3 Standard は原本をすべて通常保存し、Glacier の各行は原本の 90% をアーカイブします。全行とも原本の 5% 相当のプレビューとサムネイルを S3 Standard に保存します。
 
-| 原本の合計 | 全件を S3 Standard に保存 | 原本の 90% をアーカイブ |
-| ---: | ---: | ---: |
-| 100 GB | $2.63 | $0.78 |
-| 500 GB | $13.13 | $3.90 |
-| 1,000 GB | $26.25 | $7.80 |
+| 保存クラス | 100 GB | 500 GB | 1,000 GB |
+| --- | ---: | ---: | ---: |
+| S3 Standard | $2.63 | $13.13 | $26.25 |
+| Glacier Instant Retrieval | $0.83 | $4.13 | $8.25 |
+| **Glacier Flexible Retrieval** | **$0.78** | **$3.90** | **$7.80** |
+| Glacier Deep Archive | $0.56 | $2.78 | $5.55 |
 
-Glacier の最低保存期間は90日です。リクエスト、データ転送、復元、その他の AWS サービスには別途料金がかかります。[計算方法と AWS の料金表](docs/operations.md#storage-examples)
+kinframe のアーカイブ先は **Glacier Flexible Retrieval** です。ほかの2種類は比較用です。
+最低保存期間は Instant Retrieval と Flexible Retrieval が90日、Deep Archive が180日です。
+取り出し、転送、リクエストなどの費用は含みません。[計算方法と AWS の料金表](docs/operations.md#storage-examples)
 
 ## アーキテクチャ
 
