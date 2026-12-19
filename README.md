@@ -6,6 +6,9 @@ and keep browsing thumbnails and previews. Restore the originals when you
 need full-resolution downloads or video playback.
 
 - Sign in with Google and invite family members to a space by link.
+- Choose Japanese, English or Browser default in the account menu. The
+  setting follows your account across devices. By default, kinframe uses
+  the browser’s preferred supported language, falling back to English.
 - Upload from a phone, choose album covers and share albums with members.
 - Save originals individually, share a selection or download a ZIP.
 

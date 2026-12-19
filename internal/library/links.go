@@ -38,7 +38,7 @@ func (a *app) selectionLinks(w http.ResponseWriter, r *http.Request, ui screen) 
 			ui.Links = append(ui.Links, link)
 		}
 	}
-	return a.renderPage(w, ui)
+	return a.localizedPage(w, r, ui)
 }
 
 func (a *app) revokeSelection(w http.ResponseWriter, r *http.Request, ui screen) error {

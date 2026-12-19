@@ -30,7 +30,7 @@
     let delay = 1500;
     const deadline = Date.now() + 10 * 60 * 1000;
     while (pending.size) {
-      status.textContent = "Preparing previews · " + progress.value + " of " + total;
+      status.textContent = localize("Preparing previews · ", "プレビューを準備中 · ") + progress.value + localize(" of ", " / ") + total;
       if (Date.now() >= deadline) return;
       await new Promise(resolve => setTimeout(resolve, delay));
       if (document.hidden) continue;
@@ -48,7 +48,7 @@
         progress.value = total - pending.size;
         delay = pending.size < before ? 1500 : Math.min(delay * 1.5, 10000);
       } catch {
-        status.textContent = "Checking previews again shortly…";
+        status.textContent = localize("Checking previews again shortly…", "まもなくプレビューを再確認します…");
         delay = 10000;
       }
     }
@@ -56,8 +56,8 @@
 
   input.onchange = () => {
     retry = [];
-    button.textContent = "Upload";
-    status.textContent = input.files.length ? input.files.length + " selected" : "";
+    button.textContent = localize("Upload", "アップロード");
+    status.textContent = input.files.length ? input.files.length + localize(" selected", "件選択中") : "";
   };
 
   form.onsubmit = async event => {
@@ -73,7 +73,7 @@
     const pending = new Map();
     const failed = [];
     for (const [i, file] of files.entries()) {
-      status.textContent = "Uploading " + (i + 1) + " of " + files.length + " · " + file.name;
+      status.textContent = localize("Uploading ", "アップロード中 ") + (i + 1) + localize(" of ", " / ") + files.length + " · " + file.name;
       try {
         pending.set(await upload(file), file);
       } catch {
@@ -90,11 +90,11 @@
     link.hidden = false;
     input.disabled = button.disabled = false;
     const messages = [];
-    if (pending.size) messages.push(pending.size + " still processing. No need to upload again.");
-    if (failed.length) messages.push("Preview failed: " + failed.join(", "));
-    if (retry.length) messages.push("Upload failed: " + retry.map(file => file.name).join(", "));
+    if (pending.size) messages.push(pending.size + localize(" still processing. No need to upload again.", "件を処理中です。再アップロードは不要です。"));
+    if (failed.length) messages.push(localize("Preview failed: ", "プレビュー作成に失敗しました：") + failed.join(", "));
+    if (retry.length) messages.push(localize("Upload failed: ", "アップロードに失敗しました：") + retry.map(file => file.name).join(", "));
     status.textContent = messages.join("\n");
-    button.textContent = retry.length ? "Retry failed (" + retry.length + ")" : "Upload";
+    button.textContent = retry.length ? localize("Retry failed (", "失敗した項目を再試行 (") + retry.length + ")" : localize("Upload", "アップロード");
     if (!retry.length) input.value = "";
   };
 })();

@@ -115,17 +115,17 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https:; media-src 'self' https:; connect-src 'self' https:; style-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+	var ui screen
 	if r.Method != "GET" && (r.Method != "POST" || r.Header.Get("Origin") != a.origin) {
-		http.Error(w, "Forbidden", 403)
+		a.writeError(w, r, ui, 403)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 16384)
-	if err := a.route(w, r); err != nil {
+	if err := a.route(w, r, &ui); err != nil {
 		code := 500
 		switch {
 		case writeConflict(err):
-			http.Error(w, "This item changed. Refresh the page and try again.", http.StatusConflict)
-			return
+			code = http.StatusConflict
 		case errors.Is(err, missing):
 			code = 404
 		case errors.Is(err, denied):
@@ -135,7 +135,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		default:
 			log.Printf("request failed: %T", err)
 		}
-		http.Error(w, http.StatusText(code), code)
+		a.writeError(w, r, ui, code)
 	}
 }
 

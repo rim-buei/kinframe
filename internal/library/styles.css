@@ -295,9 +295,8 @@ html:has(.viewer[open]) { overflow: hidden; }
 .album-grid:not(:has(.album-card)), .media-grid:not(:has(.media-item)) { display: block; }
 .album-grid:not(:has(.album-card))::before, .media-grid:not(:has(.media-item))::before {
   display: block; text-align: center; padding: 64px 0; color: var(--muted);
-  content: "No albums here yet.";
+  content: attr(data-empty);
 }
-.media-grid:not(:has(.media-item))::before { content: "No photos or videos on this page."; }
 
 #upload progress, #upload output { width: 100%; }
 #upload output:empty { display: none; }
@@ -349,3 +348,6 @@ html:has(#save-files[open]) { overflow: hidden; }
 .album .heading:has(.selection-label) .title-block { grid-column: 1 / -1; }
 .album .pager a.outline { padding: 9px 17px; }
 .album:has(.selection-label) .media-grid:not(:has(.media-item)) { display: none; }
+.account .language label { display: grid; gap: 4px; padding: 5px 10px; font-size: 13px; }
+.account .language select { width: 100%; min-width: 0; }
+.account .language { border-bottom: 1px solid var(--line); }

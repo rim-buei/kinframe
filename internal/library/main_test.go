@@ -90,6 +90,27 @@ func TestCloudWorkflow(t *testing.T) {
 	}
 	request("/?spaces=1", "", "guest", 200, seen)
 	request("/", "", "owner", 200, seen)
+	request(albumURL, "action=language&language=fr", "guest", 400)
+	if got := request(albumURL, "action=language&language=ja", "guest", 303).Header().Get("Location"); got != albumURL {
+		t.Fatal(got)
+	}
+	// The second session for the same user inherits the preference.
+	if !strings.Contains(request(albumURL+"&view=trash", "", "guest", 403).Body.String(), "権限がありません") {
+		t.Fatal("error page ignored language")
+	}
+	localized := request(albumURL, "", guest, 200).Body.String()
+	for _, label := range []string{`<html lang="ja">`, `lang="ja" selected`, "アルバムを共有", "写真と動画", "Summer"} {
+		if !strings.Contains(localized, label) {
+			t.Fatalf("missing %q", label)
+		}
+	}
+	if request(albumURL, "", "owner", 200).Header().Get("Content-Language") != "en" {
+		t.Fatal("language leaked between users")
+	}
+	request(albumURL, "action=language&language=auto", guest, 303)
+	if request(albumURL, "", "guest", 200).Header().Get("Content-Language") != "en" {
+		t.Fatal("browser default not restored")
+	}
 	request(albumURL+"&view=trash", "", "guest", 403)
 	request(albumURL+"&view=links", "", "guest", 403)
 	request(albumURL, "action=revoke-selection&token="+id(), "guest", 403)

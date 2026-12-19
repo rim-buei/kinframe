@@ -132,7 +132,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		}
 		ui.Space.Name = profile.Name
 	}
-	return a.renderPage(w, ui)
+	return a.localizedPage(w, r, ui)
 }
 
 func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {

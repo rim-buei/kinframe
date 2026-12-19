@@ -43,7 +43,7 @@ func (a *app) invitePage(w http.ResponseWriter, r *http.Request, ui screen, invi
 		}
 		return a.redirect(w, r, "/?space="+inv.Space)
 	}
-	return a.renderPage(w, ui)
+	return a.localizedPage(w, r, ui)
 }
 
 func (a *app) spacesPage(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
@@ -79,7 +79,7 @@ func (a *app) spacesPage(w http.ResponseWriter, r *http.Request, ui screen, acti
 		}
 		ui.Spaces[i].Name = profile.Name
 	}
-	return a.renderPage(w, ui)
+	return a.localizedPage(w, r, ui)
 }
 
 func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
@@ -169,7 +169,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 		cursor = next
 	}
 	ui.sortAndPageAlbums(q.Get("after"))
-	return a.renderPage(w, ui)
+	return a.localizedPage(w, r, ui)
 }
 
 func (a *app) changeMembership(w http.ResponseWriter, r *http.Request, ui screen) error {

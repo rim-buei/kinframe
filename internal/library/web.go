@@ -4,7 +4,6 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"html/template"
 	"net/http"
 	"strings"
 	"time"
@@ -16,9 +15,8 @@ var markup string
 //go:embed upload.js gallery.js save.js styles.css icon-*.png site.webmanifest
 var assets embed.FS
 
-var page = template.Must(template.New("library").Funcs(template.FuncMap{"hidden": album.hidden, "formatSize": formatSize}).Parse(markup))
-
 type screen struct {
+	Language, Preference      string
 	SelectionExpiry           time.Time
 	PreviewItem, PreviewKey   string
 	LinksView                 bool
@@ -41,7 +39,7 @@ type screen struct {
 	Link, Invite, Next, Path  string
 }
 
-func (a *app) route(w http.ResponseWriter, r *http.Request) error {
+func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {
 	ctx := r.Context()
 	switch r.Method + " " + r.URL.Path {
 	case "GET /favicon.svg":
@@ -82,7 +80,6 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 		return a.sharedCover(w, r)
 	}
 	c, err := r.Cookie(a.cookieName("__Host-session"))
-	var ui screen
 	if err == nil {
 		ui.User, err = get[session](ctx, a, "session", digest(c.Value))
 	}
@@ -106,7 +103,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 				}
 			}
 		}
-		return a.renderPage(w, ui)
+		return a.localizedPage(w, r, *ui)
 	}
 	uid := ui.User.User
 	action := ""
@@ -115,6 +112,9 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 		if action == "" {
 			return invalid
 		}
+	}
+	if action == "language" {
+		return a.changeLanguage(w, r, uid)
 	}
 	if action == "logout" {
 		ui.User.Expires = now() - 1
@@ -125,7 +125,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 		return a.redirect(w, r, "/")
 	}
 	if invite != "" {
-		return a.invitePage(w, r, ui, invite, action)
+		return a.invitePage(w, r, *ui, invite, action)
 	}
 	name := strings.TrimSpace(r.PostFormValue("name"))
 	if len(name) > 240 {
@@ -146,7 +146,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 				a.cookie(w, key, "", -1)
 			}
 		}
-		return a.spacesPage(w, r, ui, action, name)
+		return a.spacesPage(w, r, *ui, action, name)
 	}
 	if !strings.HasPrefix(sp, "S-") {
 		return invalid
@@ -159,9 +159,9 @@ func (a *app) route(w http.ResponseWriter, r *http.Request) error {
 	ui.Edit = ui.Space.canEdit()
 	ui.Path = "/?space=" + sp
 	if al == "" {
-		return a.spacePage(w, r, ui, action, name)
+		return a.spacePage(w, r, *ui, action, name)
 	}
-	return a.albumPage(w, r, ui, al, action, name)
+	return a.albumPage(w, r, *ui, al, action, name)
 }
 
 func (a *app) redirect(w http.ResponseWriter, r *http.Request, to string) error {
@@ -180,6 +180,9 @@ func (a *app) renderPage(w http.ResponseWriter, ui screen) error {
 		a.cookie(w, lastSpaceKey(ui.User.User), ui.Space.SK, 180*86400)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if ui.Language == "ja" {
+		return japanesePage.Execute(w, ui)
+	}
 	return page.Execute(w, ui)
 }
 

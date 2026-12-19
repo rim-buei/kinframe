@@ -1,5 +1,10 @@
+// Loaded before the upload and save scripts on authenticated pages.
+function localize(english, japanese) {
+  return document.documentElement.lang === "ja" ? japanese : english;
+}
+
 for (const element of document.querySelectorAll("time[data-expiry]")) {
-  element.textContent = new Date(element.dateTime).toLocaleString(undefined, {
+  element.textContent = new Date(element.dateTime).toLocaleString(document.documentElement.lang, {
     year: "numeric", month: "short", day: "numeric",
     hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short"
   });
@@ -7,7 +12,7 @@ for (const element of document.querySelectorAll("time[data-expiry]")) {
 
 document.addEventListener("submit", event => {
   const question = event.submitter?.value === "trash"
-    ? "Move the selected items to trash?" : event.target.dataset.confirm;
+    ? localize("Move the selected items to trash?", "選択した項目をゴミ箱に移動しますか？") : event.target.dataset.confirm;
   if (question && !window.confirm(question)) event.preventDefault();
 });
 
@@ -77,8 +82,8 @@ document.addEventListener("submit", event => {
     current = index;
     const link = links[index];
     const movie = link.hasAttribute("data-video");
-    if (save) save.querySelector("span").textContent = movie ? "Save video" : "Save image";
-    count.textContent = `${movie ? "Video" : "Photo"} ${index + 1} of ${links.length}`;
+    if (save) save.querySelector("span").textContent = movie ? localize("Save video", "動画を保存") : localize("Save image", "画像を保存");
+    count.textContent = `${movie ? localize("Video", "動画") : localize("Photo", "写真")} ${index + 1}${localize(" of ", " / ")}${links.length}`;
     error.hidden = true;
     stage.hidden = zoom.hidden = movie;
     info.hidden = movie || !link.dataset.details;
@@ -115,12 +120,12 @@ document.addEventListener("submit", event => {
   video.addEventListener("error", () => {
     if (video.hidden || !video.hasAttribute("src")) return;
     video.hidden = true;
-    error.textContent = "Cannot play the original in this browser.";
+    error.textContent = localize("Cannot play the original in this browser.", "このブラウザではオリジナルを再生できません。");
     error.hidden = false;
   });
   image.addEventListener("error", () => {
     if (image.hidden) return;
-    error.textContent = "Could not load this preview.";
+    error.textContent = localize("Could not load this preview.", "プレビューを読み込めませんでした。");
     stage.hidden = info.hidden = zoom.hidden = true;
     error.hidden = false;
   });
@@ -219,7 +224,7 @@ document.addEventListener("submit", event => {
     const count = items.filter(item => item.checked).length;
     all.checked = count === items.length;
     all.indeterminate = count > 0 && !all.checked;
-    mode.querySelector("output").textContent = count + " selected";
+    mode.querySelector("output").textContent = count + localize(" selected", "件選択中");
     for (const button of mode.querySelectorAll("button")) button.disabled = !count;
   }
   all.onchange = () => {
@@ -244,7 +249,7 @@ document.addEventListener("submit", event => {
   toggle.onclick = () => showShare(panel.hidden);
   showShare(location.hash === "#share");
   const url = new URL(button.dataset.share, location.origin).href;
-  const title = url.includes("&set=") ? "Shared photos · kinframe" : "Shared album · kinframe";
+  const title = url.includes("&set=") ? localize("Shared photos · kinframe", "共有された写真 · kinframe") : localize("Shared album · kinframe", "共有アルバム · kinframe");
   button.hidden = false;
   button.onclick = async () => {
     result.hidden = true;
@@ -259,14 +264,14 @@ document.addEventListener("submit", event => {
     try {
       await navigator.clipboard.writeText(url);
       result.textContent = url.includes("&preview=")
-        ? "Link copied. Anyone with the link can see the thumbnail."
-        : "Link copied. Only space members can open it.";
+        ? localize("Link copied. Anyone with the link can see the thumbnail.", "リンクをコピーしました。リンクを知っている人は誰でもサムネイルを確認できます。")
+        : localize("Link copied. Only space members can open it.", "リンクをコピーしました。開けるのはスペースのメンバーだけです。");
     } catch {
       const input = document.createElement("input");
       input.readOnly = true;
       input.value = url;
-      input.setAttribute("aria-label", "Album link");
-      result.replaceChildren("Copy this link for space members: ", input);
+      input.setAttribute("aria-label", localize("Album link", "アルバムのリンク"));
+      result.replaceChildren(localize("Copy this link for space members: ", "スペースのメンバー用にこのリンクをコピーしてください。"), input);
       result.hidden = false;
       input.select();
     }
