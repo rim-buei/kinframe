@@ -123,6 +123,9 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := a.route(w, r); err != nil {
 		code := 500
 		switch {
+		case writeConflict(err):
+			http.Error(w, "This item changed. Refresh the page and try again.", http.StatusConflict)
+			return
 		case errors.Is(err, missing):
 			code = 404
 		case errors.Is(err, denied):

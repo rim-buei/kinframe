@@ -402,6 +402,27 @@ func TestCloudWorkflow(t *testing.T) {
 	if retired.Work != "" || retired.Due != 0 {
 		t.Fatal("expired export still scheduled")
 	}
+	// Reuse an outdated album snapshot while a different client renames it.
+	who, err := get[session](ctx, &a, "session", digest(owner))
+	check(err)
+	member, err := get[membership](ctx, &a, who.User, m.Space)
+	check(err)
+	stale, err := get[album](ctx, &a, m.Space, al)
+	check(err)
+	request(albumURL, "action=rename&name=Concurrent", "owner", 303)
+	if err := a.save(ctx, checkRevision(stale), checkRevision(member)); !writeConflict(err) {
+		t.Fatalf("expected revision conflict: %v", err)
+	}
+	req := httptest.NewRequest("POST", albumURL, strings.NewReader("size=32&mime=image/jpeg"))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	check(a.upload(httptest.NewRecorder(), req, screen{Album: stale, Space: member, User: who}, "retry.jpg"))
+	latest, err := get[album](ctx, &a, m.Space, al)
+	check(err)
+	unchanged, err := get[membership](ctx, &a, who.User, m.Space)
+	check(err)
+	if latest.Name != "Concurrent" || unchanged.Rev != member.Rev {
+		t.Fatal("upload overwrote a concurrent change")
+	}
 	// Simulate repeated hard timeouts and a final failed side effect.
 	for _, attempts := range []int{maxAttempts, maxAttempts - 1} {
 		stuck := mediaItem{task: task{metadata: metadata{PK: al, SK: "M-" + id()}, Space: u.Query().Get("space"), State: statePurging, Attempts: attempts}, Accounted: true, Size: 10}

@@ -108,8 +108,30 @@ func (a *app) upload(w http.ResponseWriter, r *http.Request, ui screen, name str
 	if err != nil {
 		return err
 	}
-	al.touch()
-	if err = a.save(ctx, ui.Space, al, m); err != nil {
+	// A rejected transaction wrote nothing. Retry only after rechecking access
+	// and album state, keeping the same upload key and signed form.
+	for attempt := 0; ; attempt++ {
+		al.touch()
+		err = a.save(ctx, checkRevision(ui.Space), al, m)
+		if !writeConflict(err) || attempt >= 2 {
+			break
+		}
+		ui.Space, err = get[membership](ctx, a, ui.Space.PK, ui.Space.SK)
+		if err != nil {
+			return err
+		}
+		if !ui.Space.canEdit() {
+			return denied
+		}
+		al, err = get[album](ctx, a, al.PK, al.SK)
+		if err != nil {
+			return err
+		}
+		if al.State != stateHot {
+			return invalid
+		}
+	}
+	if err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -151,7 +173,7 @@ func (a *app) changeMedia(w http.ResponseWriter, r *http.Request, ui screen, act
 		return invalid
 	}
 	al.touch()
-	if err = a.save(ctx, ui.Space, al, m); err != nil {
+	if err = a.save(ctx, checkRevision(ui.Space), al, m); err != nil {
 		return err
 	}
 	if m.State == statePurging {

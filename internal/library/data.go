@@ -22,6 +22,29 @@ func key(pk, sk string) attrs         { return attrs{"PK": str(pk), "SK": str(sk
 func now() int64                      { return time.Now().Unix() }
 func id() string                      { return uuid.NewString() }
 
+// guard validates the observed revision without rewriting a read-only dependency.
+type guard struct{ metadata }
+
+func checkRevision(row item) guard { return guard{row.meta()} }
+
+func writeConflict(err error) bool {
+	var cancelled *d.TransactionCanceledException
+	if !errors.As(err, &cancelled) {
+		return false
+	}
+	conflict := false
+	for _, reason := range cancelled.CancellationReasons {
+		switch aws.ToString(reason.Code) {
+		case "ConditionalCheckFailed", "TransactionConflict":
+			conflict = true
+		case "", "None":
+		default:
+			return false
+		}
+	}
+	return conflict
+}
+
 var missing = errors.New("not found")
 var denied = errors.New("permission denied")
 var invalid = errors.New("invalid request")
@@ -71,6 +94,13 @@ func (a *app) commit(ctx context.Context, space string, originals, previews int6
 	}
 	for _, row := range rows {
 		r := row.meta()
+		if _, ok := row.(guard); ok {
+			writes = append(writes, d.TransactWriteItem{ConditionCheck: &d.ConditionCheck{
+				TableName: &a.table, Key: key(r.PK, r.SK), ConditionExpression: aws.String("Rev = :old"),
+				ExpressionAttributeValues: attrs{":old": number(r.Rev)},
+			}})
+			continue
+		}
 		if r.remove {
 			writes = append(writes, d.TransactWriteItem{Delete: &d.Delete{TableName: &a.table, Key: key(r.PK, r.SK), ConditionExpression: aws.String("Rev = :old"), ExpressionAttributeValues: attrs{":old": number(r.Rev)}}})
 			continue

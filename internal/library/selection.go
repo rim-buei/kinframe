@@ -26,7 +26,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		return denied
 	}
 	al.touch()
-	writes := []item{ui.Space, &al}
+	writes := []item{checkRevision(ui.Space), &al}
 	target := r.PostFormValue("target")
 	if action == "move" {
 		if len(target) < 3 || target[:2] != "A-" || target == al.SK {
@@ -85,7 +85,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 	if action == "share-selection" {
 		token := id()
 		link := sharedSelection{metadata: metadata{PK: al.SK, SK: "L-" + token}, Items: items}
-		if err := a.save(ctx, link); err != nil {
+		if err := a.save(ctx, checkRevision(ui.Space), checkRevision(al), link); err != nil {
 			return err
 		}
 		return a.redirect(w, r, path+"&set="+token+"#share")
@@ -96,7 +96,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		}
 		job := exportJob{task: task{metadata: metadata{PK: al.SK, SK: "Z-" + id(), Expires: now() + 3600}, Space: al.Space, State: stateExport}, User: ui.User.User, Items: items}
 		job.schedule(0)
-		if err := a.save(ctx, job); err != nil {
+		if err := a.save(ctx, checkRevision(ui.Space), checkRevision(al), job); err != nil {
 			return err
 		}
 		a.notify(ctx, job)

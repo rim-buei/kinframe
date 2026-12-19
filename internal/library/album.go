@@ -125,7 +125,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		if action == "publish-cover" {
 			al.CoverToken = id()
 		}
-		if err := a.save(ctx, ui.Space, al); err != nil {
+		if err := a.save(ctx, checkRevision(ui.Space), al); err != nil {
 			return err
 		}
 		if set := r.URL.Query().Get("set"); previewToken.MatchString(set) {
@@ -149,7 +149,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		}
 		al.Cover = sk
 		al.CoverToken = ""
-		if err := a.save(ctx, ui.Space, al, m); err != nil {
+		if err := a.save(ctx, checkRevision(ui.Space), al, checkRevision(m)); err != nil {
 			return err
 		}
 	case "rename":
@@ -157,7 +157,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 			return invalid
 		}
 		al.Name = name
-		if err := a.save(ctx, ui.Space, al); err != nil {
+		if err := a.save(ctx, checkRevision(ui.Space), al); err != nil {
 			return err
 		}
 	case "archive", "restore":
@@ -172,7 +172,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 			return invalid
 		}
 		al.schedule(0)
-		if err := a.save(ctx, ui.Space, al); err != nil {
+		if err := a.save(ctx, checkRevision(ui.Space), al); err != nil {
 			return err
 		}
 		a.notify(ctx, al)

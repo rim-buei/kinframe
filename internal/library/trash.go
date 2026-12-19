@@ -49,7 +49,7 @@ func (a *app) albumTrash(w http.ResponseWriter, r *http.Request, ui screen, acti
 		return invalid
 	}
 	al.touch()
-	if err := a.save(r.Context(), ui.Space, al); err != nil {
+	if err := a.save(r.Context(), checkRevision(ui.Space), al); err != nil {
 		return err
 	}
 	if al.State == stateDeleting {

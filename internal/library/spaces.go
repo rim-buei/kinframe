@@ -38,7 +38,7 @@ func (a *app) invitePage(w http.ResponseWriter, r *http.Request, ui screen, invi
 		inv.State = stateUsed
 		member := membership{metadata: metadata{PK: uid, SK: inv.Space}, Space: inv.Space, Name: inv.Name, Role: inv.Role, User: uid}
 		mirror := membership{metadata: metadata{PK: inv.Space, SK: uid}, Name: ui.User.Name, User: uid, Role: inv.Role}
-		if err = a.save(ctx, issuer, inv, member, mirror); err != nil {
+		if err = a.save(ctx, checkRevision(issuer), inv, member, mirror); err != nil {
 			return err
 		}
 		return a.redirect(w, r, "/?space="+inv.Space)
@@ -113,7 +113,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 		al := "A-" + id()
 		created := album{task: task{metadata: metadata{PK: sp, SK: al}, Space: sp, State: stateHot}, Album: al, Name: name}
 		created.touch()
-		if err = a.save(ctx, ui.Space, created); err != nil {
+		if err = a.save(ctx, checkRevision(ui.Space), created); err != nil {
 			return err
 		}
 		return a.redirect(w, r, ui.Path+"&album="+al)
@@ -123,7 +123,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 			return denied
 		}
 		token := id() + id()
-		if err = a.save(ctx, ui.Space, invitation{metadata: metadata{PK: "invite", SK: digest(token), Expires: now() + 604800}, Issuer: ui.User.User, Name: ui.Space.Name, Space: sp, Role: role, State: stateOpen}); err != nil {
+		if err = a.save(ctx, checkRevision(ui.Space), invitation{metadata: metadata{PK: "invite", SK: digest(token), Expires: now() + 604800}, Issuer: ui.User.User, Name: ui.Space.Name, Space: sp, Role: role, State: stateOpen}); err != nil {
 			return err
 		}
 		ui.Link = a.origin + a.prefix + "/?invite=" + token
