@@ -49,7 +49,7 @@ resource "aws_lambda_function" "service" {
   function_name = "${var.name}-${each.key}"
   package_type  = "Image"
   image_uri     = local.image
-  architectures = ["x86_64"]
+  architectures = [local.architecture]
   role          = aws_iam_role.service[each.key].arn
   timeout       = each.key == "web" ? 28 : 300
   memory_size   = each.key == "web" ? 512 : 2048

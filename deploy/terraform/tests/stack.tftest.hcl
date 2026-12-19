@@ -15,6 +15,10 @@ run "fresh_stack" {
   }
   command = plan
   assert {
+    condition     = alltrue([for fn in aws_lambda_function.service : one(fn.architectures) == "arm64"])
+    error_message = "Web and worker must use the ARM64 release image."
+  }
+  assert {
     condition     = aws_dynamodb_table.library.deletion_protection_enabled && aws_dynamodb_table.library.billing_mode == "PAY_PER_REQUEST"
     error_message = "Keep the library on demand and protected."
   }

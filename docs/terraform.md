@@ -10,8 +10,10 @@ creates its own resources and starts with an empty library.
   administrator profile. Keep the same profile and shell for all steps.
   A [dedicated deployment role](../deploy/iam/dedicated-role.md) is optional.
 - Install Terraform 1.10 or later in the 1.x series, AWS CLI v2, Python 3.9+, Bash and
-  Docker with Buildx. Start the Docker daemon. The build targets Linux
-  amd64, so other hosts need compatible emulation.
+  Docker with Buildx. Start the Docker daemon. The web and worker functions both run on
+  Linux ARM64. Use an ARM64 Docker builder or one with linux/arm64
+  emulation. The architecture is part of the immutable image tag, so
+  the first ARM64 deployment builds a new image even for unchanged Go code.
 - Create a Google OAuth **Web application** client. Follow
   [Login secret](serverless.md#login-secret) to store its credentials in
   AWS Secrets Manager in the deployment region. You will register the

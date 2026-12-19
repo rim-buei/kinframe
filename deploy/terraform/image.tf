@@ -11,7 +11,8 @@ variable "build_revision" {
 }
 
 locals {
-  root = abspath("${path.module}/../..")
+  architecture = "arm64"
+  root         = abspath("${path.module}/../..")
   sources = sort(tolist(setunion(
     fileset(local.root, "cmd/cloud/*.go"),
     fileset(local.root, "internal/**/*.html"),
@@ -22,7 +23,7 @@ locals {
     fileset(local.root, "internal/**/*.go"),
     toset(["go.mod", "go.sum", "Dockerfile.lambda", ".dockerignore"])
   )))
-  tag = sha256(jsonencode([var.build_revision, { for file in local.sources : file => filesha256("${local.root}/${file}") if !endswith(file, "_test.go") }]))
+  tag = sha256(jsonencode([local.architecture, var.build_revision, { for file in local.sources : file => filesha256("${local.root}/${file}") if !endswith(file, "_test.go") }]))
 }
 
 resource "terraform_data" "publish" {
@@ -31,6 +32,7 @@ resource "terraform_data" "publish" {
     working_dir = local.root
     command     = "bash deploy/terraform/publish.sh"
     environment = {
+      PLATFORM      = "linux/${local.architecture}"
       TARGET_REGION = var.region
       REPOSITORY    = aws_ecr_repository.lambda.repository_url
       TAG           = local.tag

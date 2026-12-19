@@ -17,7 +17,7 @@ elif [[ "$result" != *ImageNotFoundException* ]]; then
   exit 1
 fi
 image="$REPOSITORY:$TAG"
-docker build --platform linux/amd64 --provenance=false -f Dockerfile.lambda -t "$image" .
+docker build --platform "${PLATFORM:?}" --provenance=false -f Dockerfile.lambda -t "$image" .
 config=$(mktemp -d)
 trap 'rm -rf -- "$config"' EXIT
 aws_ecr get-login-password | docker --config "$config" login --username AWS --password-stdin "$registry"

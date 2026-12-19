@@ -6,7 +6,7 @@ sandbox=$(mktemp -d)
 trap 'rm -rf -- "$sandbox"' EXIT
 export PATH="$sandbox:$PATH" TRACE="$sandbox/trace"
 export REPOSITORY=123456789012.dkr.ecr.ap-northeast-1.amazonaws.com/kinframe
-export TAG=test TARGET_REGION=ap-northeast-1
+export PLATFORM=linux/arm64 TAG=test TARGET_REGION=ap-northeast-1
 cat > "$sandbox/aws" <<'MOCK'
 #!/usr/bin/env bash
 case "$*" in
@@ -28,6 +28,6 @@ if ACCOUNT=999999999999 bash publish.sh 2>/dev/null; then exit 1; fi
 if STATUS=AccessDenied bash publish.sh 2>/dev/null; then exit 1; fi
 test ! -e "$TRACE"
 STATUS=ImageNotFoundException bash publish.sh
-grep -q '^build --platform linux/amd64' "$TRACE"
+grep -q '^build --platform linux/arm64' "$TRACE"
 grep -q ' login --username AWS --password-stdin' "$TRACE"
 grep -q " push $REPOSITORY:$TAG" "$TRACE"
