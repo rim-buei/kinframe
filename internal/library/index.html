@@ -256,6 +256,7 @@
   {{if .Manage}}<a class="ghost" href="{{.Path}}&amp;view=links">{{t "Manage selection links"}}</a>{{end}}
   <div data-share-result role="status" hidden></div>
 </section>
+<div class="album-header">
 <div class="heading">
   <div class="title-block">
     {{if .Selection}}<span class="selection-label">{{t "Shared selection"}}</span>{{end}}
@@ -328,6 +329,7 @@
     </form>
   </details>
   {{end}}
+</div>
 </div>
 {{if and $hot .Media}}
 <dialog id="save-files" aria-labelledby="save-title">

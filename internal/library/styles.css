@@ -266,12 +266,24 @@ html:has(.viewer[open]) { overflow: hidden; }
   .media-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
   .media-item:nth-child(n) .menu { right: 0; left: auto; transform: none; }
   .media-item:nth-child(3n+1) .menu { right: auto; left: 0; }
-  .album .heading { grid-template-columns: auto auto minmax(0,1fr); gap: 8px; }
-  .album .title-block { grid-column: 1 / -1; margin-bottom: 10px; }
-  .album .heading > details > summary { grid-row: 2; }
-  .album .heading > .upload > summary { grid-column: 1; }
-  .album .heading > .album-edit > summary { grid-column: 2; }
-  .panel, .upload-panel { grid-row: 3; }
+  /* Share one row across both tool groups in editable, active albums. */
+  .album-header:has(.upload) {
+    display: grid; grid-template-columns: auto auto 1fr auto;
+    gap: 12px 6px; align-items: center; margin-bottom: 12px;
+  }
+  .album-header:has(.upload) > :is(.heading, .gallery-tools) { display: contents; }
+  .album-header:has(.upload) :is(.title-block, form, #selection, .flash) {
+    grid-column: 1 / -1; grid-row: auto; margin-block: 0; min-width: 0;
+  }
+  .album-header:has(.upload) .title-block { grid-row: 1; }
+  .album-header:has(.upload) :is(summary, .gallery-trash) {
+    grid-row: 2; min-height: 44px; min-width: 44px;
+    font-size: 13px; gap: 4px; padding-inline: 8px;
+  }
+  .album-header .upload summary { grid-column: 1; }
+  .album-header .album-edit summary { grid-column: 2; }
+  .album-header:has(.upload) .gallery-trash { grid-column: 3; justify-self: end; padding-inline: 4px; }
+  .album-header:has(.upload) .select-start { gap: 4px; }
   .panel, .upload-panel, .create form { padding: 14px; }
   .tabs { font-size: 13px; }
   .upload-panel input[type=file] { flex-basis: 100%; }
@@ -279,6 +291,14 @@ html:has(.viewer[open]) { overflow: hidden; }
   .viewer { padding: 6px; }
   .viewer-bar { gap: 2px; font-size: 13px; }
   .viewer-bar button { padding: 8px; font-size: 13px; }
+}
+@media (max-width: 380px) {
+  .album-header .upload summary::before, .album-header:has(.upload) .select-start svg { display: none; }
+}
+@media (max-width: 350px) {
+  .album-header:has(.upload) { column-gap: 4px; }
+  .album-header:has(.upload) :is(summary, .gallery-trash) { padding-inline: 4px; }
+  .album-header:has(.upload) .gallery-trash svg { display: none; }
 }
 @media (max-width: 40rem) {
   .media-item:nth-child(3n+2) .menu { left: -100%; right: -100%; margin-inline: auto; }
@@ -342,7 +362,7 @@ html:has(#save-files[open]) { overflow: hidden; }
 #share img { border-radius: var(--radius); }
 #share [data-share-result] { margin-top: 12px; }
 #share input { width: 100%; }
-#share:not([hidden]) + .heading .link-expiry { display: none; }
+#share:not([hidden]) + .album-header .link-expiry { display: none; }
 
 .selection-label {
   display: inline-block; padding: 4px 10px; margin-bottom: 10px;
