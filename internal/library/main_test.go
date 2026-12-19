@@ -270,7 +270,7 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("selection lifetime", delta)
 	}
 	linksHTML := request(albumURL+"&view=links", "", "owner", 200).Body.String()
-	expiryMarkup := `Link expires <time data-expiry datetime="` + savedLink.Expiry().Format("2006-01-02T15:04:05Z") + `">`
+	expiryMarkup := `This view expires on <time data-expiry datetime="` + savedLink.Expiry().Format("2006-01-02T15:04:05Z") + `">`
 	if !strings.Contains(selectedHTML, expiryMarkup) || !strings.Contains(linksHTML, expiryMarkup) || strings.Contains(landing, "data-expiry") {
 		t.Fatal("incorrect selection expiry display")
 	}
