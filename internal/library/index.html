@@ -78,7 +78,21 @@
 <body>
 {{template "header" .}}
 <main class="wrap {{if .Album.SK}}album{{else if .Space.SK}}space{{else}}spaces{{end}}">
-  {{if .Trash}}{{template "trash" .}}{{else if .Album.SK}}{{template "album" .}}
+  {{if .LinksView}}
+    <a class="back" href="{{.Prefix}}/?space={{.Space.SK}}&amp;album={{.Album.SK}}">{{.Album.Name}}</a>
+    <h1>Selection links</h1>
+    <p class="meta">New links expire after 14 days. Revoking a selection leaves album access and the album cover setting unchanged.</p>
+    {{range .Links}}
+    <article class="removed">
+      <a href="{{$.Prefix}}/?space={{$.Space.SK}}&amp;album={{$.Album.SK}}&amp;set={{.Token}}">View selection · {{len .Items}} selected · {{printf "%.8s" .Token}}</a>
+      <small>{{.Expiry}}</small>
+      <form method="post" data-confirm="Revoke this selection link?">
+        <input type="hidden" name="token" value="{{.Token}}">
+        <button class="danger" name="action" value="revoke-selection">Revoke link</button>
+      </form>
+    </article>
+    {{else}}<p class="empty">No active links on this page.</p>{{end}}
+  {{else if .Trash}}{{template "trash" .}}{{else if .Album.SK}}{{template "album" .}}
   {{else if .Space.SK}}{{template "space" .}}
   {{else}}
     <div class="heading">
@@ -224,6 +238,7 @@
   {{if and .CanPublishCover (not .Album.Cover)}}<p class="meta">Choose Set as cover in the full album’s thumbnail menu, then enable its preview here.</p>{{end}}
   {{end}}
   <button type="button" data-share="{{.Path}}{{if .Selection}}&amp;set={{.Selection}}{{end}}{{if .Album.CoverToken}}&amp;preview={{.Album.CoverToken}}{{end}}">Share link</button>
+  {{if .Manage}}<a class="ghost" href="{{.Path}}&amp;view=links">Manage selection links</a>{{end}}
   <div data-share-result role="status" hidden></div>
   {{if and .CanPublishCover .Album.Cover}}
   <details class="settings">
@@ -284,7 +299,7 @@
       <label hidden><input type="checkbox" data-all> Select page</label>
       <output></output>
       <div id="selection-actions">
-        {{if not .Selection}}<button name="action" value="share-selection">Create link</button>{{end}}
+        {{if not .Selection}}<button name="action" value="share-selection">Create 14-day link</button>{{end}}
         <button type="button" data-save hidden>Save / Share</button>
         <button class="ghost" name="action" value="zip">Download ZIP<span> (up to 300 MiB)</span></button>
         {{if .Edit}}

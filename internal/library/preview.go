@@ -25,6 +25,11 @@ func (a *app) previewAlbum(r *http.Request) (album, error) {
 	if al.hidden() || al.Cover == "" || al.CoverToken != token {
 		return album{}, missing
 	}
+	if q.Has("set") {
+		if _, err := get[sharedSelection](r.Context(), a, al.SK, "L-"+q.Get("set")); err != nil {
+			return album{}, err
+		}
+	}
 	return al, nil
 }
 

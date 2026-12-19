@@ -27,6 +27,9 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if ui.Album.hidden() {
 		return missing
 	}
+	if q.Get("view") == "links" {
+		return a.selectionLinks(w, r, ui)
+	}
 	ui.CanPublishCover = ui.Manage
 	ui.Trash = q.Get("view") == "trash"
 	if ui.Trash && !ui.Edit {
@@ -117,6 +120,9 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 	}
 	if al.hidden() {
 		return missing
+	}
+	if action == "revoke-selection" {
+		return a.revokeSelection(w, r, ui)
 	}
 	if action == "share-selection" || action == "zip" || action == "move" || action == "trash" {
 		return a.selection(w, r, ui, action)

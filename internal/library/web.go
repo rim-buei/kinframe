@@ -18,6 +18,8 @@ var assets embed.FS
 var page = template.Must(template.New("library").Funcs(template.FuncMap{"hidden": album.hidden, "formatSize": formatSize}).Parse(markup))
 
 type screen struct {
+	LinksView                 bool
+	Links                     []sharedSelection
 	Prefix                    string
 	Sort                      string
 	PreviewURL                string

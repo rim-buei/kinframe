@@ -46,7 +46,7 @@ date order until edited.
 ## Share a link or send files
 
 For the full album, choose **Share → Share link**. For a selection, choose
-**Select**, mark up to 48 items on the current page and choose **Create link**.
+**Select**, mark up to 48 items on the current page and choose **Create 14-day link**.
 Review the selection, then tap **Share link**. This shares a URL, unlike
 **Save / Share**, which sends the actual files.
 
@@ -54,6 +54,13 @@ After Google sign-in, members see only the selected items on that page.
 Moved or deleted items disappear. The link does not change permissions.
 Members can still browse the full space separately. Invite new members
 separately.
+
+Selection links expire 14 days after creation. Older selections created
+without an expiry expire on 2 January 2027 at 08:42:19 UTC. Owners and
+admins can open **Share → Manage selection links** on the full album to
+review active links and revoke individual selections. Revoking a selection
+also stops its preview URL. To turn off the public cover for the entire
+album, disable the shared link preview separately.
 
 To show an album cover in LINE, choose **Set as cover** in the gallery,
 then open **Share → Shared link preview → Enable preview** as an owner or

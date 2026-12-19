@@ -48,6 +48,7 @@ an automatically selected cover for a public preview.
 | Single-use invitation | Seven days |
 | Session | 30 days |
 | Signed media read | Ten minutes |
+| Selection link | 14 days |
 | ZIP export record | One hour |
 | Signed ZIP download | Five minutes |
 | Staging and export objects | Eligible for lifecycle expiry after one day |

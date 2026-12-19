@@ -96,6 +96,26 @@ func (a *app) deleteAlbumPage(ctx context.Context, album *album) error {
 		album.Waiting = false
 		album.schedule(60)
 	default:
+		// No new links can commit against a locked album revision. Drain
+		// one batch per invocation, including legacy links without a TTL.
+		links, more, err := list[sharedSelection](ctx, a, album.SK, "L-", "")
+		if err != nil {
+			return err
+		}
+		if len(links) > 0 {
+			deletes := make([]item, 0, len(links))
+			for _, link := range links {
+				link.remove = true
+				deletes = append(deletes, link)
+			}
+			if err := a.save(ctx, deletes...); err != nil {
+				return err
+			}
+		}
+		if more != "" {
+			album.schedule(0)
+			return nil
+		}
 		album.finish(stateDeleted)
 		album.Expires = now() + 3600
 	}

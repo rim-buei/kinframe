@@ -84,7 +84,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 	path := ui.Path
 	if action == "share-selection" {
 		token := id()
-		link := sharedSelection{metadata: metadata{PK: al.SK, SK: "L-" + token}, Items: items}
+		link := sharedSelection{metadata: metadata{PK: al.SK, SK: "L-" + token, Expires: now() + selectionLifetime}, Items: items}
 		if err := a.save(ctx, checkRevision(ui.Space), checkRevision(al), link); err != nil {
 			return err
 		}

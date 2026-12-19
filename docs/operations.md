@@ -75,6 +75,20 @@ original and derivatives. The failed entry remains visible to editors after
 cleanup. If deletion exhausts its own retry budget, use **Trash → Retry
 deletion**. Older failed entries still require **Remove failed item**.
 
+## Selection link migration
+
+Deploy the updated Terraform roles along with the application. Web writes
+use DynamoDB condition checks. The worker also needs permission to remove
+failed staging objects and delete selection records.
+
+Starting 2 January 2027 at 08:42:19 UTC, reads reject legacy links without
+an expiry. The scheduled worker scans up to 99 table rows per sweep and
+deletes only legacy selection records, including those of deleted albums.
+The transaction checkpoints progress at PK `migration`, SK
+`legacy-selections-20270102`. Once `Done` is true the scan stops. The
+migration code and worker Scan permission can be retired after checking
+completion in all environments. New selections use DynamoDB TTL.
+
 ## Costs
 
 The default USD 5 monthly budget covers the **whole AWS account**, including

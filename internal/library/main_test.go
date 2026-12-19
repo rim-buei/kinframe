@@ -91,6 +91,8 @@ func TestCloudWorkflow(t *testing.T) {
 	request("/?spaces=1", "", "guest", 200, seen)
 	request("/", "", "owner", 200, seen)
 	request(albumURL+"&view=trash", "", "guest", 403)
+	request(albumURL+"&view=links", "", "guest", 403)
+	request(albumURL, "action=revoke-selection&token="+id(), "guest", 403)
 	request(albumURL, "action=set-cover&item=M-test", "guest", 403)
 	request(albumURL, "action=archive", "guest", 403)
 	request(space, "action=membership&user=U-guest&role=admin", "owner", 303)
@@ -160,6 +162,28 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal(resp.Status)
 	}
 
+	// One migration spans multiple pages; new TTL links must survive it.
+	oldLinks := make([]item, 0, 100)
+	for range 100 {
+		oldLinks = append(oldLinks, sharedSelection{metadata: metadata{PK: "A-old", SK: "L-" + id()}})
+	}
+	check(a.save(ctx, oldLinks...))
+	fresh := sharedSelection{metadata: metadata{PK: "A-old", SK: "L-" + id(), Expires: now() + selectionLifetime}}
+	check(a.save(ctx, fresh))
+	check(a.collectLegacyLinks(ctx, legacySelectionDeadline-1))
+	old, err := loadItem[sharedSelection](ctx, &a, "A-old", oldLinks[0].meta().SK)
+	check(err)
+	if old.meta().Expires != legacySelectionDeadline {
+		t.Fatal("wrong legacy deadline")
+	}
+	for range 4 {
+		check(a.collectLegacyLinks(ctx, legacySelectionDeadline))
+	}
+	kept, _, err := list[sharedSelection](ctx, &a, "A-old", "L-", "")
+	check(err)
+	if len(kept) != 1 || kept[0].SK != fresh.SK {
+		t.Fatal("legacy migration", len(kept))
+	}
 	check(a.sweep(ctx))
 	u, err := url.Parse(albumURL)
 	check(err)
@@ -239,6 +263,19 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("invalid shared landing page")
 	}
 	public(selectionURL+"&view=shared-cover", 200)
+	_, selectionToken, _ := strings.Cut(subset, "&set=")
+	savedLink, err := get[sharedSelection](ctx, &a, al, "L-"+selectionToken)
+	check(err)
+	if delta := savedLink.Expires - now(); delta < 14*86400-30 || delta > 14*86400 {
+		t.Fatal("selection lifetime", delta)
+	}
+	if !strings.Contains(request(albumURL+"&view=links", "", "owner", 200).Body.String(), selectionToken) {
+		t.Fatal("missing link")
+	}
+	expiredLink := sharedSelection{metadata: metadata{PK: al, SK: "L-" + id(), Expires: now() - 1}}
+	check(a.save(ctx, expiredLink))
+	request(albumURL+"&set="+expiredLink.Token(), "", "owner", 404)
+	public(shared+"&set="+expiredLink.Token()+"&view=shared-cover", 404)
 	first, err = get[mediaItem](ctx, &a, al, first.SK)
 	check(err)
 	second, err = get[mediaItem](ctx, &a, al, second.SK)
@@ -253,6 +290,9 @@ func TestCloudWorkflow(t *testing.T) {
 	check(err)
 	first.remove = true
 	check(a.save(ctx, first))
+	request(albumURL, "action=revoke-selection&token="+selectionToken, "owner", 303)
+	request(subset, "", "owner", 404)
+	public(selectionURL+"&view=shared-cover", 404)
 	html := public(shared, 200).Body.String()
 	if !strings.Contains(html, "og:image") || strings.Contains(html, "trip.jpg") || strings.Contains(html, "Summer") {
 		t.Fatal("invalid public metadata")
@@ -385,6 +425,11 @@ func TestCloudWorkflow(t *testing.T) {
 	if usage.Size != 0 || usage.PreviewBytes != 0 {
 		t.Fatal("usage after purge", usage)
 	}
+	var legacy []item
+	for range 49 {
+		legacy = append(legacy, sharedSelection{metadata: metadata{PK: to, SK: "L-" + id()}})
+	}
+	check(a.save(ctx, legacy...))
 	request(target, "action=album-trash", "owner", 303)
 	request(target, "", "owner", 404)
 	request(target, "action=album-undo", "owner", 303)
@@ -395,6 +440,11 @@ func TestCloudWorkflow(t *testing.T) {
 	run(u.Query().Get("space"), to)
 	gone, err := get[album](ctx, &a, u.Query().Get("space"), to)
 	check(err)
+	links, _, err := list[sharedSelection](ctx, &a, to, "L-", "")
+	check(err)
+	if len(links) != 0 {
+		t.Fatal("orphaned selection links")
+	}
 	if gone.State != "deleted" {
 		t.Fatal(gone)
 	}
