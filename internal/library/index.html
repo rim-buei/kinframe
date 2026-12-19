@@ -345,7 +345,7 @@
     <figcaption>
       {{if eq .SK $.Album.Cover}}<strong>Cover</strong>{{end}}
       {{if .Captured}}<time>{{.Captured}}</time>{{end}}
-      <details class="photo-actions">
+      <details class="photo-actions" name="photo-actions">
         <summary aria-label="Options for {{.Name}}">•••</summary>
         <div class="menu">
           <strong>{{.Name}}</strong>{{if .Captured}}<time>{{.Captured}}</time>{{end}}

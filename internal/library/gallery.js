@@ -181,6 +181,19 @@ document.addEventListener("submit", event => {
 })();
 (() => {
   const openMenus = () => document.querySelectorAll(".account[open], .photo-actions[open]");
+  // Let save.js bind the buttons first. Detach closed panels so WebKit
+  // doesn't leave parts of the previous menu painted over the grid.
+  document.addEventListener("DOMContentLoaded", () => {
+    for (const menu of document.querySelectorAll(".photo-actions")) {
+      const panel = menu.querySelector(".menu");
+      const sync = () => {
+        if (!menu.open) panel.remove();
+        else if (!panel.isConnected) menu.append(panel);
+      };
+      menu.addEventListener("toggle", sync);
+      sync();
+    }
+  });
   document.addEventListener("click", event => {
     for (const menu of openMenus()) {
       if (!menu.contains(event.target)) menu.open = false;

@@ -275,7 +275,7 @@ html:has(.viewer[open]) { overflow: hidden; }
   .gallery-tools { grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
   .gallery-tools summary.outline { padding-inline: 8px; font-size: 13px; gap: 5px; }
   .media-sort { gap: 12px; }
-  .media-item:nth-child(3n+2) .menu { left: 50%; right: auto; transform: translateX(-50%); }
+  .media-item:nth-child(3n+2) .menu { left: -100%; right: -100%; margin-inline: auto; }
   .photo-actions { inset: 4px 4px auto; }
   .photo-actions summary { width: 30px; height: 30px; }
   .media-item:nth-child(3n+1) .menu { left: 0; }
