@@ -12,7 +12,7 @@ import (
 //go:embed index.html
 var markup string
 
-//go:embed upload.js gallery.js save.js styles.css icon-*.png site.webmanifest
+//go:embed zip.js upload.js gallery.js save.js styles.css icon-*.png site.webmanifest
 var assets embed.FS
 
 type screen struct {
@@ -53,7 +53,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {
 	case "GET /healthz":
 		w.WriteHeader(204)
 		return nil
-	case "GET /upload.js", "GET /gallery.js", "GET /save.js", "GET /styles.css",
+	case "GET /zip.js", "GET /upload.js", "GET /gallery.js", "GET /save.js", "GET /styles.css",
 		"GET /icon-180.png", "GET /icon-192.png", "GET /icon-512.png", "GET /site.webmanifest":
 		data, err := assets.ReadFile(r.URL.Path[1:])
 		if err != nil {

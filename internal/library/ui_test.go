@@ -45,7 +45,7 @@ func TestGalleryPermissions(t *testing.T) {
 				"Share album": true, "Share link": true, "Save files": hot, "Save or send files": hot, "Save / Share": false, "Create 14-day link": false,
 				">Original</a>": false, `data-original="/?space=S-family&amp;album=A-trip&amp;file=M-photo&amp;view=original"`: hot, `href="/?space=S-family&amp;album=A-trip&amp;file=M-video&amp;view=original"`: hot,
 				"data-photo": true, "data-video": hot, "view=original": hot, "view=preview": true,
-				"Removed.jpg": false, "M-trash&amp;view": false, "/upload.js": hot && tc.edit,
+				"Removed.jpg": false, "M-trash&amp;view": false, "/zip.js": hot && tc.edit, "/upload.js": hot && tc.edit,
 				`value="archive"`: hot && tc.manage, `value="restore"`: !hot && tc.manage,
 				`id="selection"`: hot || tc.edit, "#ZgotmplZ": false, "data-save-current": hot, "data-save": hot, "data-download": false, "Save image": hot, "view=download": false, "data-save-item": hot, "Save video": hot, "value=\"zip\"": hot,
 			} {
@@ -58,7 +58,7 @@ func TestGalleryPermissions(t *testing.T) {
 }
 
 func TestPublicAssets(t *testing.T) {
-	for path, mime := range map[string]string{"/site.webmanifest": "application/manifest+json", "/favicon.svg": "image/svg+xml", "/styles.css": "text/css", "/gallery.js": "text/javascript", "/save.js": "text/javascript", "/upload.js": "text/javascript"} {
+	for path, mime := range map[string]string{"/site.webmanifest": "application/manifest+json", "/favicon.svg": "image/svg+xml", "/styles.css": "text/css", "/gallery.js": "text/javascript", "/save.js": "text/javascript", "/zip.js": "text/javascript", "/upload.js": "text/javascript"} {
 		w := httptest.NewRecorder()
 		new(app).ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		if w.Code != 200 || w.Body.Len() == 0 || w.Header().Get("Content-Type") != mime {

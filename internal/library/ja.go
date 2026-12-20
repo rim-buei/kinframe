@@ -125,7 +125,7 @@ var japanese = map[string]string{
 	"Original files may include location data.":                "オリジナルには位置情報が含まれる場合があります。",
 	"Permanent deletion cannot be undone.":                     "完全に削除すると元に戻せません。",
 	"Photos and videos are permanently deleted after 30 days.": "写真と動画は30日後に完全に削除されます。",
-	"Photos and videos":                                        "写真と動画",
+	"Photos, videos and ZIP files":                             "写真・動画・ZIPファイル",
 	"Preparing ZIP":                                            "ZIP を準備中",
 	"Previews and thumbnails":                                  "プレビューとサムネイル",
 	"Processing":                                               "処理中",

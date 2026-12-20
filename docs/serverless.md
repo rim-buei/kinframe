@@ -175,6 +175,7 @@ No live AWS account or Google client is required for these checks.
 ```sh
 go test -race ./...
 for file in internal/library/*.js; do node --check "$file" || exit 1; done
+node --test scripts/test_zip.mjs
 bash scripts/test_cloud.sh
 docker build -f Dockerfile.lambda -t kinframe:lambda-local .
 ```

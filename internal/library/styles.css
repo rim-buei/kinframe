@@ -164,6 +164,9 @@ a.album-card:hover img, .media-item > a:hover img { filter: brightness(.93); }
 
 /* Gallery */
 #upload-help { flex-basis: 100%; }
+#upload [data-skipped] { width: 100%; font-size: 14px; }
+#upload [data-skipped] summary { padding-block: 4px; }
+#upload [data-skipped] ul { max-height: 10rem; overflow: auto; list-style: none; color: var(--muted); }
 .upload-panel { border: 1px dashed #c9cbce; }
 .upload-panel input[type=file] { background: transparent; padding: 0; border: 0; }
 input::file-selector-button { background: white; border: 1px solid #ccc; margin-right: 12px; padding: 10px 14px; border-radius: 7px; font: inherit; cursor: pointer; }

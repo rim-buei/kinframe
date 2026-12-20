@@ -16,6 +16,7 @@ Run the checks that cover your change from the repository root.
 ```sh
 go test -race ./...
 for file in internal/library/*.js; do node --check "$file" || exit 1; done
+node --test scripts/test_zip.mjs
 ```
 
 Install FFmpeg for video tests. The [local integration tests](docs/serverless.md#local-checks)

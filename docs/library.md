@@ -59,6 +59,29 @@ determines the position. Shared selections keep their original order.
 - Open the **•••** menu on a thumbnail and choose **Set as cover**.
   Moving or deleting that item returns the album to automatic selection.
 
+### Import a ZIP
+
+Open an album and choose **Upload**. Select one or more ZIP files, optionally
+alongside individual photos and videos. Review the counts and combined size
+before starting. Expand the skipped list to see exclusions.
+
+The browser extracts and checks one file at a time. Only individual media
+files go to S3. Keep the page open. **Retry failed** resends failed transfers
+only. For damaged entries, repair the archive or upload those files separately.
+
+- Each ZIP may contain up to 2,000 entries, including folders, with a maximum
+  archive size of 2 GiB and a total expanded size of 5 GiB. The configured
+  per-file limit applies to each extracted photo or video. Large entries may
+  exceed browser memory, especially on phones.
+- Use a single-volume ZIP32 archive with stored or Deflate entries. Deflate
+  requires browser support for raw DEFLATE streams. Encrypted archives and
+  ZIP64 are unsupported. Names are decoded as UTF-8 with a Shift_JIS fallback.
+- JPEG, PNG, GIF, WebP, HEIC, HEIF, MP4, MOV, M4V, WebM, MKV, AVI and OGV
+  files from every folder go into the current album. Folder structure is
+  discarded. Nested ZIPs, metadata sidecars and macOS resource forks are skipped.
+- Files with the same name are imported separately. Selecting the same ZIP
+  again can create duplicates.
+
 ### Correct capture dates
 
 Owners, admins and editors can choose **Select**, mark up to 48 photos or

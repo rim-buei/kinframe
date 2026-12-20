@@ -31,6 +31,7 @@ You choose what to upload. There’s no automatic sync with Google Photos or iCl
 
 - **Collect photos together.** Invite relatives with Google sign-in. Give each person permission to browse, upload or manage albums.
 - **Share the highlights.** Send members a link to the whole trip or just a few favorites. Selection links expire after 14 days.
+- **[Import a ZIP](docs/library.md#import-a-zip).** Add photos and videos from nested folders to one album. Your browser unpacks them locally.
 - **Take originals with you.** Save a video through your phone’s share sheet or download a ZIP on desktop.
 - **Choose English or Japanese.** Start with your browser’s language or save a preference across devices.
 

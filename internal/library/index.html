@@ -442,13 +442,15 @@
   <details class="upload" name="album-tools">
     <summary class="primary">{{t "Upload"}}</summary>
     <form id="upload" class="upload-panel stack" data-limit-mib="{{.MaxUploadMiB}}" data-album="{{.Path}}">
-      <input type="file" aria-describedby="upload-help" aria-label="{{t "Photos and videos"}}" multiple required accept="image/*,video/*">
+      <input type="file" aria-describedby="upload-help" aria-label="{{t "Photos, videos and ZIP files"}}" multiple required accept="image/*,video/*,.zip,application/zip,application/x-zip-compressed">
       <button>{{t "Upload"}}</button>
-      <p id="upload-help">{{if eq lang "ja"}}1ファイルあたり最大 {{.MaxUploadMiB}} MiB{{else}}Up to {{.MaxUploadMiB}} MiB per file{{end}}</p>
+      <p id="upload-help">{{if eq lang "ja"}}写真・動画は1件最大 {{.MaxUploadMiB}} MiB。ZIP は最大 2 GiB。{{else}}Up to {{.MaxUploadMiB}} MiB per photo or video, 2 GiB per ZIP.{{end}}</p>
+      <details data-skipped hidden><summary></summary><ul></ul></details>
       <progress hidden aria-label="{{t "Batch progress"}}"></progress>
       <output aria-live="polite"></output>
       <a class="outline" href="{{.Path}}" hidden>{{t "View album"}}</a>
     </form>
+    <script defer src="{{$.Prefix}}/zip.js"></script>
     <script defer src="{{$.Prefix}}/upload.js"></script>
   </details>
   {{end}}
