@@ -71,6 +71,7 @@ type mediaItem struct {
 	Size, PreviewBytes                              int64
 	Accounted                                       bool
 	FailedImport                                    bool `dynamodbav:",omitempty"`
+	VideoDateChecked                                bool `dynamodbav:",omitempty"`
 }
 
 type sharedSelection struct {

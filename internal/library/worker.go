@@ -38,7 +38,10 @@ func (a *app) sweep(ctx context.Context) error {
 			return err
 		}
 	}
-	return a.collectLegacyLinks(ctx, now())
+	if err := a.collectLegacyLinks(ctx, now()); err != nil {
+		return err
+	}
+	return a.queueVideoDates(ctx)
 }
 
 func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
@@ -54,6 +57,8 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 		}
 		var err error
 		switch {
+		case pk == videoDates && !upload:
+			err = runTask(ctx, a, pk, sk, false, a.videoDateStep)
 		case sk == autoArchiveKey && !upload:
 			err = a.autoArchive(ctx, pk)
 		case strings.HasPrefix(sk, "M-"):
@@ -283,6 +288,7 @@ func (a *app) ingest(ctx context.Context, r *mediaItem) error {
 	r.PreviewBytes = int64(len(th.JPEG) + len(pr.JPEG))
 	r.MIME = mime
 	r.Captured = date
+	r.VideoDateChecked = r.Kind == "video"
 	r.SHA256 = fmt.Sprintf("%x", sum.Sum(nil))
 	r.finish(stateReady)
 	return nil

@@ -13,7 +13,7 @@ import (
 // Redeploying the service must never extend an old link.
 const legacySelectionDeadline int64 = 1798879339
 
-type linkMigration struct {
+type migrationProgress struct {
 	metadata
 	LastPK, LastSK string
 	Done           bool
@@ -26,9 +26,9 @@ func (a *app) collectLegacyLinks(ctx context.Context, at int64) error {
 		return nil
 	}
 	const name = "legacy-selections-20270102"
-	progress, err := get[linkMigration](ctx, a, "migration", name)
+	progress, err := get[migrationProgress](ctx, a, "migration", name)
 	if errors.Is(err, missing) {
-		progress = linkMigration{metadata: metadata{PK: "migration", SK: name}}
+		progress = migrationProgress{metadata: metadata{PK: "migration", SK: name}}
 	} else if err != nil {
 		return err
 	}
