@@ -209,7 +209,6 @@ func TestCloudWorkflow(t *testing.T) {
 	if len(kept) != 1 || kept[0].SK != fresh.SK {
 		t.Fatal("legacy migration", len(kept))
 	}
-	testVideoMigration(t, &a)
 	check(a.sweep(ctx))
 	u, err := url.Parse(albumURL)
 	check(err)

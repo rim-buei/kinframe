@@ -180,29 +180,3 @@ targets on the replacement resources. Review the Terraform plan against
 the replacement identifiers. Keep the old resources and state available
 until the new environment passes the acceptance checks and rollback is
 no longer needed. Cutover is manual.
-
-## One-time video date migration
-
-After deployment, the scheduled worker scans one DynamoDB page per sweep
-and queues existing videos for metadata extraction. Only ready videos in
-active albums are read from S3. The migration never requests a Glacier restore.
-The originals are unchanged. A video with no usable date keeps its upload
-time fallback. Avoid moving videos during the scan.
-
-From the repository root, use the deployment's AWS profile and region.
-
-```sh
-table=$(terraform -chdir=deploy/terraform output -raw table)
-aws dynamodb get-item --consistent-read --table-name "$table" \
-  --key '{"PK":{"S":"migration"},"SK":{"S":"video-dates-v1"}}' \
-  --query 'Item.Done.BOOL'
-aws dynamodb query --consistent-read --table-name "$table" \
-  --key-condition-expression 'PK = :pk' \
-  --expression-attribute-values '{":pk":{"S":"video-dates-v1"}}' \
-  --select COUNT --query Count
-```
-
-Wait for `true` (scan complete) and `0` (no remaining jobs) before removing
-the migration code. If jobs remain, omit `--select COUNT --query Count` to
-inspect them. Failed jobs remain after retries. Resolve them before retiring
-the worker handler. Keep the completion marker to prevent another scan.
