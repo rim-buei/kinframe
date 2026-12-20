@@ -163,6 +163,7 @@ a.album-card:hover img, .media-item > a:hover img { filter: brightness(.93); }
 .state { position: absolute; left: 10px; top: 10px; font-size: 12px; background: white; border-radius: 5px; padding: 4px 9px; }
 
 /* Gallery */
+#upload-help { flex-basis: 100%; }
 .upload-panel { border: 1px dashed #c9cbce; }
 .upload-panel input[type=file] { background: transparent; padding: 0; border: 0; }
 input::file-selector-button { background: white; border: 1px solid #ccc; margin-right: 12px; padding: 10px 14px; border-radius: 7px; font: inherit; cursor: pointer; }

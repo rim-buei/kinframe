@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/aws/aws-lambda-go/lambda"
@@ -24,6 +25,7 @@ import (
 )
 
 type app struct {
+	maxUploadMiB                                   int64
 	db                                             *dynamodb.Client
 	queue                                          *sqs.Client
 	objects                                        *storage.S3Store
@@ -62,6 +64,30 @@ func loadLogin(ctx context.Context, client secretReader) (loginSettings, error) 
 	return settings, nil
 }
 
+const defaultUploadMiB = 100
+
+func parseUploadLimit(raw string) (int64, error) {
+	if raw == "" {
+		return defaultUploadMiB, nil
+	}
+	n, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || n < 1 || n > 4096 {
+		return 0, errors.New("MAX_UPLOAD_MIB must be an integer from 1 to 4096")
+	}
+	return n, nil
+}
+
+func (a *app) uploadLimitMiB() int64 {
+	if a.maxUploadMiB == 0 {
+		return defaultUploadMiB
+	}
+	return a.maxUploadMiB
+}
+
+func (a *app) validUploadSize(n int64) bool {
+	return n > 0 && n <= a.uploadLimitMiB()<<20
+}
+
 // Start runs the configured Lambda handler.
 func Start() {
 	ctx := context.Background()
@@ -74,8 +100,13 @@ func Start() {
 	if bucket == "" || os.Getenv("TABLE_NAME") == "" || os.Getenv("QUEUE_URL") == "" {
 		log.Fatal("missing AWS resource configuration")
 	}
+	limit, err := parseUploadLimit(os.Getenv("MAX_UPLOAD_MIB"))
+	if err != nil {
+		log.Fatal(err)
+	}
 	a := &app{
-		db: dynamodb.NewFromConfig(c), queue: sqs.NewFromConfig(c),
+		maxUploadMiB: limit,
+		db:           dynamodb.NewFromConfig(c), queue: sqs.NewFromConfig(c),
 		signer: s3.NewPresignClient(client), objects: storage.NewS3Store(client, bucket),
 		bucket: bucket, table: os.Getenv("TABLE_NAME"), queueURL: os.Getenv("QUEUE_URL"),
 		origin: os.Getenv("PUBLIC_BASE_URL"), admin: os.Getenv("ADMIN_EMAIL"),

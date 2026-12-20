@@ -244,6 +244,9 @@ func (a *app) mediaStep(ctx context.Context, r *mediaItem) error {
 }
 
 func (a *app) ingest(ctx context.Context, r *mediaItem) error {
+	if !a.validUploadSize(r.Size) {
+		return invalid
+	}
 	src, err := a.objects.Get(ctx, "incoming/"+r.PK+"/"+r.SK)
 	if err != nil {
 		return err
@@ -253,14 +256,17 @@ func (a *app) ingest(ctx context.Context, r *mediaItem) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
 	defer f.Close()
+	// Release disk space even if a large import hits the Lambda timeout.
+	if err := os.Remove(f.Name()); err != nil {
+		return err
+	}
 	sum := sha256.New()
 	n, err := io.Copy(io.MultiWriter(f, sum), io.LimitReader(src, r.Size+1))
 	if err != nil {
 		return err
 	}
-	if n != r.Size || n < 1 || n > 100<<20 {
+	if n != r.Size {
 		return invalid
 	}
 	th, pr, mime, date, err := media.ProcessFile(ctx, f, n, media.Kind(r.Kind), r.MIME)

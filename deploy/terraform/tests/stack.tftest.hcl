@@ -1,6 +1,10 @@
 mock_provider "aws" {}
 variables { admin_email = "owner@example.com" }
 run "fresh_stack" {
+  assert {
+    condition     = alltrue([for fn in aws_lambda_function.service : fn.environment[0].variables["MAX_UPLOAD_MIB"] == "100" && fn.ephemeral_storage[0].size == 512])
+    error_message = "Keep the default limit and storage allocation."
+  }
   override_data {
     target = data.aws_caller_identity.current
     values = { account_id = "123456789012" }
@@ -122,4 +126,29 @@ run "browser_originals" {
     ])
     error_message = "Allow signed browser transfers only from the configured origin."
   }
+}
+
+run "large_uploads" {
+  command = plan
+  variables { max_upload_mib = 4096 }
+  assert {
+    condition     = alltrue([for fn in aws_lambda_function.service : fn.environment[0].variables["MAX_UPLOAD_MIB"] == "4096"]) && aws_lambda_function.service["worker"].ephemeral_storage[0].size == 4352 && aws_lambda_function.service["web"].ephemeral_storage[0].size == 512
+    error_message = "Both functions must enforce 4 GiB and only worker storage should grow."
+  }
+  assert {
+    condition     = aws_lambda_function.service["worker"].memory_size == 2048 && aws_lambda_function.service["web"].memory_size == 512
+    error_message = "Upload limits must not change Lambda memory."
+  }
+}
+
+run "reject_large_upload_limit" {
+  command = plan
+  variables { max_upload_mib = 4097 }
+  expect_failures = [var.max_upload_mib]
+}
+
+run "reject_fractional_upload_limit" {
+  command = plan
+  variables { max_upload_mib = 1.5 }
+  expect_failures = [var.max_upload_mib]
 }

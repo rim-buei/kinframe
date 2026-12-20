@@ -1,3 +1,14 @@
+variable "max_upload_mib" {
+  type        = number
+  description = "Maximum size of one photo or video in MiB, shared by all spaces."
+  default     = 100
+  nullable    = false
+  validation {
+    condition     = var.max_upload_mib >= 1 && var.max_upload_mib <= 4096 && floor(var.max_upload_mib) == var.max_upload_mib
+    error_message = "max_upload_mib must be a whole number from 1 to 4096."
+  }
+}
+
 locals {
   functions = toset(["web", "worker"])
   bucket    = aws_s3_bucket.media.arn
@@ -53,12 +64,17 @@ resource "aws_lambda_function" "service" {
   role          = aws_iam_role.service[each.key].arn
   timeout       = each.key == "web" ? 28 : 300
   memory_size   = each.key == "web" ? 512 : 2048
+  # The worker stages one original on disk before creating derivatives.
+  ephemeral_storage {
+    size = each.key == "worker" ? max(512, var.max_upload_mib + 256) : 512
+  }
   environment {
     variables = merge({
-      TABLE_NAME  = aws_dynamodb_table.library.name
-      QUEUE_URL   = aws_sqs_queue.tasks.url
-      BUCKET_NAME = aws_s3_bucket.media.id
-      MODE        = each.key
+      MAX_UPLOAD_MIB = tostring(var.max_upload_mib)
+      TABLE_NAME     = aws_dynamodb_table.library.name
+      QUEUE_URL      = aws_sqs_queue.tasks.url
+      BUCKET_NAME    = aws_s3_bucket.media.id
+      MODE           = each.key
       }, each.key == "web" ? {
       ADMIN_EMAIL      = var.admin_email
       LOGIN_SECRET_ARN = data.aws_secretsmanager_secret.login.arn

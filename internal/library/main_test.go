@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -631,4 +632,41 @@ func TestCloudWorkflow(t *testing.T) {
 		}
 	}
 
+	// Exercise 64-bit POST policy bounds without sending a multi-GiB fixture.
+	const startVideo = "action=upload&name=large.mp4&mime=video/mp4&size="
+	request(albumURL, startVideo+"104857601", "owner", 400)
+	a.maxUploadMiB = 4096
+	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), `data-limit-mib="4096"`) {
+		t.Fatal("missing configured upload limit")
+	}
+	request(albumURL, startVideo+"4294967297", "owner", 400)
+	out = request(albumURL, startVideo+"4294967296", "owner", 200)
+	check(json.Unmarshal(out.Body.Bytes(), &signed))
+	policy, err := base64.StdEncoding.DecodeString(signed.Fields["policy"])
+	check(err)
+	if !bytes.Contains(policy, []byte(`"content-length-range",4294967296,4294967296`)) {
+		t.Fatal("missing 4 GiB POST bounds")
+	}
+}
+
+func TestUploadLimit(t *testing.T) {
+	for _, raw := range []string{"-1", "0", "1.5", "4097", "invalid"} {
+		if _, err := parseUploadLimit(raw); err == nil {
+			t.Fatal(raw)
+		}
+	}
+	for raw, want := range map[string]int64{"": 100, "1": 1, "4096": 4096} {
+		n, err := parseUploadLimit(raw)
+		if err != nil || n != want {
+			t.Fatal(raw, n, err)
+		}
+		a := app{maxUploadMiB: n}
+		size := want << 20
+		if !a.validUploadSize(size) || a.validUploadSize(size+1) || a.validUploadSize(0) {
+			t.Fatal(raw)
+		}
+		if err := a.ingest(t.Context(), &mediaItem{Size: size + 1}); err != invalid {
+			t.Fatal(err)
+		}
+	}
 }

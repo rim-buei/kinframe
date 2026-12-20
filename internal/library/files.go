@@ -89,7 +89,7 @@ func (a *app) upload(w http.ResponseWriter, r *http.Request, ui screen, name str
 		return invalid
 	}
 	n, err := strconv.ParseInt(r.PostFormValue("size"), 10, 64)
-	if err != nil || n < 1 || n > 100<<20 {
+	if err != nil || !a.validUploadSize(n) {
 		return invalid
 	}
 	mime := r.PostFormValue("mime")

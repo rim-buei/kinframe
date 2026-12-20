@@ -92,7 +92,7 @@ flowchart LR
 
 1. [Prepare an AWS account](deploy/iam/README.md) and a [Google OAuth client](docs/serverless.md#login-secret).
 2. [Deploy with Terraform](docs/terraform.md) using AWS CLI v2, Bash and Docker Buildx with ARM64 support.
-3. [Test a private space](docs/operations.md#before-opening-the-library) with disposable files before inviting your family. Uploads are limited to 100 MiB per file.
+3. [Test a private space](docs/operations.md#before-opening-the-library) with disposable files before inviting your family. The [per-file upload limit](docs/terraform.md#upload-limit) defaults to 100 MiB and can be raised to 4 GiB.
 
 **Keep an independent backup of your originals.** AWS Backup protects
 DynamoDB metadata. Archiving changes the storage class of your existing files.

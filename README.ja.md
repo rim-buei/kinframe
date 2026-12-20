@@ -79,7 +79,7 @@ flowchart LR
 
 1. [AWS アカウント](deploy/iam/README.md)と [Google OAuth クライアント](docs/serverless.md#login-secret)を準備します。
 2. AWS CLI v2、Bash、ARM64 対応の Docker Buildx を用意し、[Terraform でデプロイ](docs/terraform.md)します。
-3. 家族を招待する前に、テスト用の写真や動画で[動作を確認](docs/operations.md#before-opening-the-library)します。アップロード上限は1ファイル 100 MiB です。
+3. 家族を招待する前に、テスト用の写真や動画で[動作を確認](docs/operations.md#before-opening-the-library)します。[1ファイルのアップロード上限](docs/terraform.md#upload-limit)は初期値が 100 MiB で、最大 4 GiB まで設定できます。
 
 **原本のバックアップは別途保管してください。** AWS Backup の対象は DynamoDB のメタデータです。アーカイブは原本の保存クラスを変更するため、コピーは増えません。
 初期設定の月額 5 米ドルの予算は AWS アカウント全体の通知用で、支出を制限する機能はありません。

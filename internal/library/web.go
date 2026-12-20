@@ -16,6 +16,7 @@ var markup string
 var assets embed.FS
 
 type screen struct {
+	MaxUploadMiB              int64
 	SpacePolicy, Policy       archivePolicy
 	ArchiveDate               time.Time
 	Language, Preference      string
@@ -176,6 +177,7 @@ func (a *app) redirect(w http.ResponseWriter, r *http.Request, to string) error 
 func lastSpaceKey(uid string) string { return "__Host-space-" + digest(uid)[:16] }
 
 func (a *app) renderPage(w http.ResponseWriter, ui screen) error {
+	ui.MaxUploadMiB = a.uploadLimitMiB()
 	ui.Prefix = a.prefix
 	if ui.Path != "" {
 		ui.Path = a.prefix + ui.Path

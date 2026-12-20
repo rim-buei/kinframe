@@ -48,7 +48,7 @@ the camera’s local date and time when available. UTC video timestamps
 stay in UTC. If capture metadata is missing, the upload time in UTC
 determines the position. Shared selections keep their original order.
 
-- **Upload** accepts multiple photos and videos, up to 100 MiB each.
+- **Upload** accepts multiple photos and videos, up to the limit shown in the upload panel (100 MiB by default). Oversized files are skipped and listed by name.
   Keep the page open while files transfer and previews are prepared.
   The album reopens automatically on success. Use **Retry failed** for
   failed transfers. If processing takes over ten minutes, choose **View

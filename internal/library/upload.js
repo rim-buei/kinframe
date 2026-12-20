@@ -7,7 +7,13 @@
   const progress = form.querySelector("progress");
   const album = form.dataset.album;
   const link = form.querySelector("a");
+  const limit = Number(form.dataset.limitMib) * 1024 * 1024;
   let retry = [];
+  let skipped = [];
+
+  function sizeWarning() {
+    return localize("Over the size limit, skipped: ", "上限を超えたためスキップ：") + skipped.map(file => file.name).join(", ");
+  }
 
   async function upload(file) {
     const response = await fetch(album, {
@@ -56,14 +62,18 @@
 
   input.onchange = () => {
     retry = [];
+    skipped = [...input.files].filter(file => file.size > limit);
+    const count = input.files.length - skipped.length;
+    button.disabled = input.files.length > 0 && !count;
     button.textContent = localize("Upload", "アップロード");
-    status.textContent = input.files.length ? input.files.length + localize(" selected", "件選択中") : "";
+    status.textContent = count ? count + localize(" selected", "件選択中") : "";
+    if (skipped.length) status.textContent += " " + sizeWarning();
   };
 
   form.onsubmit = async event => {
     event.preventDefault();
     if (button.disabled) return;
-    const files = retry.length ? retry : [...input.files];
+    const files = retry.length ? retry : [...input.files].filter(file => file.size <= limit);
     retry = [];
     input.disabled = button.disabled = true;
     progress.hidden = false;
@@ -82,7 +92,7 @@
       progress.value = i + 1;
     }
     if (pending.size) await waitForPreviews(pending, failed);
-    if (!retry.length && !failed.length && !pending.size) {
+    if (!retry.length && !failed.length && !pending.size && !skipped.length) {
       location.replace(album);
       return;
     }
@@ -90,6 +100,7 @@
     link.hidden = false;
     input.disabled = button.disabled = false;
     const messages = [];
+    if (skipped.length) messages.push(sizeWarning());
     if (pending.size) messages.push(pending.size + localize(" still processing. No need to upload again.", "件を処理中です。再アップロードは不要です。"));
     if (failed.length) messages.push(localize("Preview failed: ", "プレビュー作成に失敗しました：") + failed.join(", "));
     if (retry.length) messages.push(localize("Upload failed: ", "アップロードに失敗しました：") + retry.map(file => file.name).join(", "));

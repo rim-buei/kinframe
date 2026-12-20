@@ -45,6 +45,23 @@ account and region. Keep credentials and secret values out of this file.
 | `monthly_budget_usd` | Account-wide alert threshold. Defaults to USD 5. See [Costs](operations.md#costs). |
 | `public_base_url` | Leave unset for CloudFront. See [Custom URL](#custom-url) for an existing reverse proxy. |
 
+### Upload limit
+
+Set `max_upload_mib` in `deploy/terraform/terraform.tfvars` to a whole number
+from 1 to 4096. The default is 100 MiB per photo or video across all spaces.
+To allow 4 GiB files, add the following line and run `terraform apply`.
+
+```hcl
+max_upload_mib = 4096
+```
+
+Worker temporary storage is the larger of 512 MiB and the upload limit plus
+256 MiB. At 4 GiB this reserves 4352 MiB. Lambda memory, timeouts, image
+resolution limits, ZIP exports and mobile sharing limits stay unchanged.
+Test a representative large video before relying on the higher limit. A slow
+transfer or processing timeout can still interrupt the import. Wait for
+pending uploads to finish before lowering the limit.
+
 ### Bootstrap state
 
 **Already have a state bucket?** Use its existing `library.tfbackend` file

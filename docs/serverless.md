@@ -37,7 +37,7 @@ flowchart TD
 
 1. The web function checks album access and issues a signed S3 POST
    for one staging key and an exact file size. The form expires after
-   15 minutes. The maximum file size is 100 MiB.
+   15 minutes. The web and worker functions enforce the same [per-file limit](terraform.md#upload-limit).
 2. The browser uploads directly to S3. A creation event under `incoming/`
    travels through EventBridge and SQS to the worker.
 3. The worker processes the file in temporary storage, computes SHA-256
