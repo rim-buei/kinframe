@@ -4,12 +4,27 @@
 [![Latest tag](https://img.shields.io/github/v/tag/rim-buei/kinframe?sort=semver&label=version)](https://github.com/rim-buei/kinframe/tags)
 [日本語](README.ja.md)
 
-**A family photo and video library in your own AWS account.** Archive
-originals in S3 Glacier and keep browsing the albums from any phone or computer.
+**Keep your favorite photo app. Give your family a shared archive.**
+Keep using Google Photos or iCloud Photos for your personal library.
+With kinframe, the photos and videos your family chooses to keep together
+live in your own AWS account.
 
 [Deploy with Terraform](docs/terraform.md) · [Storage costs](#storage-costs) · [Architecture](#architecture) · [User guide](docs/library.md)
 
 ![The Parkers’ albums on desktop and a week in the Alps on mobile](docs/images/hero.jpg)
+
+## Why keep a separate family library?
+
+After a trip, everyone can add their favorite shots to one album from a
+browser. Once the uploads finish, changing phones, switching photo services
+or deleting a shot from a personal library leaves the family’s copy intact.
+
+You decide where the originals live. Choose an AWS region, keep recent
+videos ready to play and move older albums to lower-cost S3 Glacier storage.
+The whole family can still browse the previews.
+
+kinframe uses Google for sign-in and stores originals in your own S3 bucket.
+You choose what to upload. There’s no automatic sync with Google Photos or iCloud.
 
 ## One library for the family
 
