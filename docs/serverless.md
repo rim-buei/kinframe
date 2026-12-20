@@ -75,6 +75,21 @@ The application checks expiry on reads because DynamoDB TTL cleanup is
 asynchronous. Revoking membership blocks new requests. A previously
 issued signed URL can still work until it expires.
 
+### Auto-archive
+
+One `auto-archive` row per configured space stores the default rule and
+worker cursor. Album rows hold overrides and the last media change time.
+The existing DueWork sweep queues a pass at least daily while rules are
+enabled, or sooner for an upcoming deadline. Saving a changed rule restarts
+the pass. With no enabled rules left, the row leaves the index.
+
+Each invocation queries one page of albums in that space and at most eight
+media pages to check for ready items and outstanding uploads. A continuation
+resumes the media check only if the album revision still matches. A transaction
+advances the cursor and schedules eligible albums using the same state as
+manual archiving. A concurrent policy or album edit invalidates the transaction,
+leaving the last checkpoint due for retry.
+
 ### Archive and restore
 
 An owner or admin chooses a Glacier class for each album. The archive

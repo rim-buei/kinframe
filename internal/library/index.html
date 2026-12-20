@@ -164,6 +164,44 @@
 </details>
 {{end}}
 
+{{define "auto-archive"}}
+{{$album := .Album.SK}}
+{{$inherit := and $album (eq .Policy.Mode "")}}
+{{$effective := .Policy}}{{if $inherit}}{{$effective = .SpacePolicy}}{{end}}
+<section class="auto-archive">
+  <details>
+    <summary>{{t "Auto-archive"}}</summary>
+    <form method="post">
+      <p class="meta">{{t "The countdown starts when you enable or change the rule. Adding, moving, removing or restoring media restarts it."}}</p>
+      <label>{{t "Rule"}}
+        <select name="mode">
+          {{if $album}}<option value="inherit" {{if $inherit}}selected{{end}}>{{t "Use space settings"}}</option>{{end}}
+          <option value="custom" {{if .Policy.Enabled}}selected{{end}}>{{if $album}}{{t "Customize"}}{{else}}{{t "On"}}{{end}}</option>
+          <option value="off" {{if or (eq .Policy.Mode "off") (and (not $album) (not .Policy.Enabled))}}selected{{end}}>{{t "Off"}}</option>
+        </select>
+      </label>
+      {{if $album}}
+      <p class="meta inherited">{{t "Space default"}} · {{if .SpacePolicy.Enabled}}{{.SpacePolicy.Days}} {{t "days"}} · {{.SpacePolicy.Option.Name}}{{else}}{{t "Off"}}{{end}}</p>
+      {{end}}
+      <div class="custom-rule">
+        <label>{{t "After the last media change"}}
+          <select name="days">{{range .ArchivePeriods}}<option value="{{.}}" {{if eq . $.Policy.DaysValue}}selected{{end}}>{{.}} {{t "days"}}</option>{{end}}</select>
+        </label>
+        <label>{{t "Storage class"}}
+          <select name="class">{{range .ArchiveOptions}}<option value="{{.Class}}" {{if eq .Class $.Policy.ClassValue}}selected{{end}}>{{.Name}}</option>{{end}}</select>
+        </label>
+        {{range .ArchiveOptions}}<p class="meta" data-class="{{.Class}}">{{t .Access}} {{t .Minimum}}</p>{{end}}
+      </div>
+      <button name="action" value="auto-archive">{{t "Save rule"}}</button>
+    </form>
+  </details>
+  <div class="meta rule-status">
+    {{if $inherit}}{{t "Use space settings"}} · {{end}}{{if $effective.Enabled}}{{$effective.Days}} {{t "days"}} · {{$effective.Option.Name}}{{else}}{{t "Off"}}{{end}}
+  </div>
+  {{if not .ArchiveDate.IsZero}}<div class="meta">{{t "Scheduled for"}} <time data-archive-date datetime="{{.ArchiveDate.Format "2006-01-02T15:04:05Z07:00"}}">{{.ArchiveDate.Format "2006-01-02 15:04 UTC"}}</time></div>{{end}}
+</section>
+{{end}}
+
 {{define "space-settings"}}
 <form class="rename" method="post">
   <label for="space-name">{{t "Space name"}}</label>
@@ -181,6 +219,7 @@
   </dl>
   <p class="meta">{{t "Includes items in trash."}}</p>
 </section>
+{{template "auto-archive" .}}
 {{end}}
 
 {{define "album-settings"}}
@@ -201,7 +240,7 @@
   {{if $hot}}
   <p class="meta">S3 Standard</p>
   <details class="archive-picker">
-    <summary>{{t "Archive"}}</summary>
+    <summary>{{t "Archive now"}}</summary>
     <form class="archive-options" method="post" data-confirm="{{t "Archive originals? Restore the album before adding more photos."}}">
       <fieldset>
         <legend>{{t "Archive originals in Glacier"}}</legend>
@@ -229,6 +268,7 @@
   {{end}}
   {{end}}
 </section>
+{{if or $hot (eq .Album.State "glacier")}}{{template "auto-archive" .}}{{end}}
 {{end}}
 {{if or $hot (eq .Album.State "glacier")}}
 <form class="album-removal" method="post" data-confirm="{{t "Move this album and its contents to trash?"}}">

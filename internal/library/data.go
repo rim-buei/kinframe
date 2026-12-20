@@ -94,6 +94,17 @@ func (a *app) commit(ctx context.Context, space string, originals, previews int6
 	}
 	for _, row := range rows {
 		r := row.meta()
+		// Count a new upload only when its original and previews are ready.
+		// Bump the album revision so a concurrent archive check cannot use
+		// a media listing taken before this import completed.
+		if m, ok := row.(mediaItem); ok && originals > 0 && m.State == stateReady {
+			writes = append(writes, d.TransactWriteItem{Update: &d.Update{
+				TableName: &a.table, Key: key(m.Space, m.PK),
+				ConditionExpression:       aws.String("attribute_exists(PK)"),
+				UpdateExpression:          aws.String("SET LastMediaChangeAt = :at ADD Rev :one"),
+				ExpressionAttributeValues: attrs{":at": number(now()), ":one": number(1)},
+			}})
+		}
 		if _, ok := row.(guard); ok {
 			writes = append(writes, d.TransactWriteItem{ConditionCheck: &d.ConditionCheck{
 				TableName: &a.table, Key: key(r.PK, r.SK), ConditionExpression: aws.String("Rev = :old"),

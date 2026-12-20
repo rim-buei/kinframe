@@ -38,7 +38,8 @@ Everyone in a space can browse all its albums. A shared link can show a
 
 ## Archive the originals, keep the gallery
 
-Choose a Glacier storage class per album. Thumbnails and photo previews
+[Auto-archive](docs/library.md#auto-archive) albums after 180 days without
+media changes, or choose your own interval and Glacier class. Thumbnails and photo previews
 stay online in every class. **Instant Retrieval** keeps videos playable
 and originals downloadable for a retrieval fee. **Flexible Retrieval**
 and **Deep Archive** show video stills until you restore the album.
@@ -59,7 +60,8 @@ of originals. All rows include an extra 5% in Standard for previews and thumbnai
 | Glacier Deep Archive | $0.56 | $2.78 | $5.55 |
 
 [Choose a class](docs/library.md#archive-restore-and-delete) when archiving.
-**Glacier Flexible Retrieval** is the default. Minimum storage periods are 90 days
+Manual archiving defaults to **Flexible Retrieval**. Auto-archive is opt-in
+and defaults to **Instant Retrieval**. Minimum storage periods are 90 days
 for Instant and Flexible Retrieval and 180 days for Deep Archive.
 [Calculation and AWS rates](docs/operations.md#storage-examples) exclude
 retrievals, transfers, requests and other services.

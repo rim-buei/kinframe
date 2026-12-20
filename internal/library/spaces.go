@@ -91,6 +91,8 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 	}
 	ui.Space.Name = profile.Name
 	switch action {
+	case "auto-archive":
+		return a.saveArchivePolicy(w, r, ui)
 	case "rename-space":
 		if ui.Space.Role != roleOwner {
 			return denied
@@ -143,6 +145,9 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 				break
 			}
 			cursor = next
+		}
+		if err = a.loadArchivePolicy(r, &ui); err != nil {
+			return err
 		}
 		ui.Usage, err = get[spaceUsage](ctx, a, sp, "usage")
 		if err != nil && !errors.Is(err, missing) {

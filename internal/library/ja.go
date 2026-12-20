@@ -1,6 +1,21 @@
 package library
 
 var japanese = map[string]string{
+	"Archive now":  "今すぐアーカイブ",
+	"Auto-archive": "自動アーカイブ",
+	"The countdown starts when you enable or change the rule. Adding, moving, removing or restoring media restarts it.": "設定を有効化・変更した日から数えます。写真や動画の追加・移動・削除・復元で期間がリセットされます。",
+	"Rule":                        "適用方法",
+	"Use space settings":          "スペースの設定を使用",
+	"Customize":                   "カスタマイズ",
+	"On":                          "有効",
+	"Off":                         "無効",
+	"Space default":               "スペースの設定",
+	"days":                        "日",
+	"After the last media change": "写真・動画の最終変更から",
+	"Storage class":               "保存クラス",
+	"Save rule":                   "自動アーカイブ設定を保存",
+	"Scheduled for":               "アーカイブ予定日",
+
 	"Album settings":           "アルバム設定",
 	"Space settings":           "スペース設定",
 	"Storage":                  "ストレージ",
@@ -9,7 +24,6 @@ var japanese = map[string]string{
 	"Move album to trash":      "アルバムをゴミ箱に移動",
 	"The album and its contents will be permanently deleted after 30 days.": "アルバムとその中の写真・動画は30日後に完全に削除されます。",
 
-	"Archive":           "アーカイブ",
 	"Archive originals": "原本をアーカイブ",
 	"90 days minimum":   "最低保存期間 90日",
 	"180 days minimum":  "最低保存期間 180日",

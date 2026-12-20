@@ -116,8 +116,12 @@ func TestCloudWorkflow(t *testing.T) {
 	request(albumURL, "action=revoke-selection&token="+id(), "guest", 403)
 	request(albumURL, "action=set-cover&item=M-test", "guest", 403)
 	request(albumURL, "action=archive", "guest", 403)
+	request(albumURL, "action=auto-archive&mode=off", "guest", 403)
 	request(space, "action=membership&user=U-guest&role=admin", "owner", 303)
 	request(space, "action=rename-space&name=Denied", guest, 403)
+	request(space, "action=auto-archive&mode=off", guest, 403)
+	request(albumURL, "action=auto-archive&mode=off", guest, 303)
+	request(albumURL, "action=auto-archive&mode=inherit", guest, 303)
 	request(space, "action=rename-space&name=Family2027", "owner", 303)
 	for _, p := range []string{"/?spaces=1", space, albumURL} {
 		for _, who := range []string{"owner", guest} {
@@ -368,6 +372,7 @@ func TestCloudWorkflow(t *testing.T) {
 	if len(z.File) != 1 || z.File[0].Name != "001-trip.jpg" {
 		t.Fatal("unexpected ZIP contents")
 	}
+	testAutoArchive(t, &a, request, run, space, albumURL, m.Space, al)
 	request(albumURL, "action=archive&archive-class=STANDARD", "owner", 400)
 	for _, tc := range []struct{ param, class string }{
 		{"&archive-class=GLACIER_IR", storage.ClassInstant},

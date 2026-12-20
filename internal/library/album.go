@@ -125,6 +125,11 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 			}
 		}
 	}
+	if ui.Manage && !ui.Trash {
+		if err = a.loadArchivePolicy(r, &ui); err != nil {
+			return err
+		}
+	}
 	if ui.Space.Role != roleOwner {
 		profile, e := a.spaceProfile(ctx, sp, ui.Space.Name)
 		if e != nil {
@@ -144,6 +149,9 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 	}
 	if al.hidden() {
 		return missing
+	}
+	if action == "auto-archive" {
+		return a.saveArchivePolicy(w, r, ui)
 	}
 	if action == "revoke-selection" {
 		return a.revokeSelection(w, r, ui)

@@ -16,6 +16,8 @@ var markup string
 var assets embed.FS
 
 type screen struct {
+	SpacePolicy, Policy       archivePolicy
+	ArchiveDate               time.Time
 	Language, Preference      string
 	SelectionExpiry           time.Time
 	PreviewItem, PreviewKey   string

@@ -157,6 +157,7 @@ func (a *app) changeMedia(w http.ResponseWriter, r *http.Request, ui screen, act
 		m.State = statePurging
 		m.schedule(0)
 	case "undo", "purge":
+		al.LastMediaChangeAt = now()
 		if al.State != stateHot || m.State != stateTrash || m.Due <= now() {
 			return denied
 		}

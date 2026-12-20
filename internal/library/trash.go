@@ -35,6 +35,7 @@ func (a *app) albumTrash(w http.ResponseWriter, r *http.Request, ui screen, acti
 			return invalid
 		}
 		al.finish(al.Previous)
+		al.LastMediaChangeAt = now()
 	case "album-purge":
 		if !ui.Manage || r.PostFormValue("confirm") != al.Name {
 			return denied

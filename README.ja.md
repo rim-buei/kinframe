@@ -33,7 +33,7 @@ Google フォトや iCloud 写真との自動同期はなく、家族で共有�
 
 ## アーカイブしたあとも、写真を見返せる
 
-アルバムごとに Glacier の保存クラスを選べます。どのクラスでも写真のプレビューとサムネイルはすぐに見られます。
+写真や動画に変更がないアルバムを、たとえば180日後に[自動でアーカイブ](docs/library.md#auto-archive)できます。期間と保存クラスはアルバムごとに変更でき、どのクラスでも写真のプレビューとサムネイルはすぐに見られます。
 **Instant Retrieval** なら、取り出し料金はかかりますが、動画の再生や原本のダウンロードもすぐにできます。
 **Flexible Retrieval** と **Deep Archive** では、アルバムを復元するまで動画は静止画で表示されます。
 
@@ -50,7 +50,7 @@ Google フォトや iCloud 写真との自動同期はなく、家族で共有�
 | **Glacier Flexible Retrieval** | **$0.78** | **$3.90** | **$7.80** |
 | Glacier Deep Archive | $0.56 | $2.78 | $5.55 |
 
-[アーカイブ時に保存クラスを選択](docs/library.md#archive-restore-and-delete)できます。初期値は **Glacier Flexible Retrieval** です。
+[手動アーカイブ](docs/library.md#archive-restore-and-delete)の初期値は **Flexible Retrieval** です。自動アーカイブは初期状態ではオフで、有効にすると **Instant Retrieval** が初期選択されます。
 最低保存期間は Instant Retrieval と Flexible Retrieval が90日、Deep Archive が180日です。
 取り出し、転送、リクエストなどの費用は含みません。[計算方法と AWS の料金表](docs/operations.md#storage-examples)
 

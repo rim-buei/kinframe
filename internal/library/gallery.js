@@ -3,7 +3,7 @@ function localize(english, japanese) {
   return document.documentElement.lang === "ja" ? japanese : english;
 }
 
-for (const element of document.querySelectorAll("time[data-expiry]")) {
+for (const element of document.querySelectorAll("time[data-expiry], time[data-archive-date]")) {
   element.textContent = new Date(element.dateTime).toLocaleString(document.documentElement.lang, {
     year: "numeric", month: "short", day: "numeric",
     hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short"
@@ -318,7 +318,7 @@ document.querySelector("#album-sort")?.addEventListener("change", event => {
   close.onclick = () => dialog.close();
   trigger.onclick = () => {
     for (const form of dialog.querySelectorAll("form")) form.reset();
-    dialog.querySelector("details")?.removeAttribute("open");
+    for (const section of dialog.querySelectorAll("details")) section.open = false;
     dialog.showModal();
     dialog.scrollTop = 0;
   };

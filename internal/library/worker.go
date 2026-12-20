@@ -54,6 +54,8 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 		}
 		var err error
 		switch {
+		case sk == autoArchiveKey && !upload:
+			err = a.autoArchive(ctx, pk)
 		case strings.HasPrefix(sk, "M-"):
 			err = runTask(ctx, a, pk, sk, upload, a.mediaStep)
 		case strings.HasPrefix(sk, "A-") && !upload:
@@ -332,6 +334,7 @@ func (a *app) transition(ctx context.Context, r *album) error {
 	}
 	if state == stateHot {
 		r.ArchiveClass = ""
+		r.LastMediaChangeAt = now()
 	}
 	r.finish(state)
 	return nil

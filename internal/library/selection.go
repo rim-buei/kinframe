@@ -26,6 +26,9 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		return denied
 	}
 	al.touch()
+	if action == "move" || action == "trash" {
+		al.LastMediaChangeAt = now()
+	}
 	writes := []item{checkRevision(ui.Space), &al}
 	target := r.PostFormValue("target")
 	if action == "move" {
@@ -40,6 +43,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 			return denied
 		}
 		dest.touch()
+		dest.LastMediaChangeAt = now()
 		writes = append(writes, dest)
 	}
 	seen := map[string]bool{}

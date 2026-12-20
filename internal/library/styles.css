@@ -420,3 +420,30 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
 .archive-options input { width: 17px; height: 17px; flex: none; margin: 2px 0 0; cursor: pointer; }
 .archive-options small { display: block; color: var(--muted); margin-top: 3px; }
 .state { max-width: calc(100% - 20px); }
+
+.auto-archive summary {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  font-weight: 600; padding: 0; min-height: 36px; list-style: none;
+}
+.auto-archive summary::after {
+  content: ""; width: 7px; height: 7px; margin-right: 5px;
+  border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.auto-archive [open] summary::after { transform: rotate(225deg); }
+.auto-archive label { position: relative; display: block; font-size: 14px; margin-top: 12px; font-weight: 500; }
+.auto-archive select {
+  appearance: none; display: block; width: 100%; margin-top: 4px;
+  font-size: 16px; font-weight: 400; padding-right: 30px;
+}
+.auto-archive label::after {
+  content: ""; position: absolute; right: 14px; bottom: 19px;
+  width: 6px; height: 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg); pointer-events: none;
+}
+.auto-archive .rule-status { margin-top: 2px; }
+.auto-archive [open] + .rule-status,
+.auto-archive form:not(:has([value=custom]:checked)) .custom-rule,
+.auto-archive form:not(:has([value=inherit]:checked)) .inherited,
+.custom-rule:not(:has([value=GLACIER_IR]:checked)) [data-class=GLACIER_IR],
+.custom-rule:not(:has([value=GLACIER]:checked)) [data-class=GLACIER],
+.custom-rule:not(:has([value=DEEP_ARCHIVE]:checked)) [data-class=DEEP_ARCHIVE] { display: none; }

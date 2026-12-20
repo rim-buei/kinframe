@@ -96,10 +96,32 @@ The browser cannot guarantee that a shared file was added to your photo library.
 files individually. Originals can include location data. Anyone who
 receives a copy can keep it after you revoke access to the space.
 
+## Auto-archive
+
+Auto-archive starts off. Space owners can turn it on in **Settings → Auto-archive**.
+Albums inherit the space rule. Owners and admins can open the same section
+in an album to customize its rule or opt out. A custom rule also works when
+the space default is off.
+
+Choose 30, 60, 90, 180, 365 or 730 days and one of the classes below.
+The suggested rule uses 180 days and Instant Retrieval to keep videos playable.
+Retrieval charges apply. With the other classes, shared viewers also lose
+immediate access to originals and video playback until restoration.
+
+The countdown starts when you enable or change the rule, even for old albums.
+Returning to inheritance starts a fresh countdown. A completed upload, a move
+(both albums), trashing or restoring media, or restoring the album restarts it.
+Viewing, downloading, sharing, renaming and changing the cover have no effect.
+
+Album settings show the planned date. Processing runs in the background
+and may start later. Empty albums and albums with pending uploads are skipped.
+Turning off a rule prevents future starts. It won't cancel a job already
+in progress or restore archived originals.
+
 ## Archive, restore and delete
 
 Open **Settings** at the top of the album to change its title. Owners
-and admins can expand **Archive** under **Storage** for active albums.
+and admins can expand **Archive now** under **Storage** for active albums.
 Choose a class, select **Archive originals** and confirm the class name.
 Previews remain available in every class. Restore before adding, moving
 or editing media.
@@ -107,7 +129,7 @@ or editing media.
 | Glacier class | Original access | Minimum storage |
 | --- | --- | --- |
 | Instant Retrieval | Immediate playback, download and ZIP export with retrieval charges | 90 days |
-| Flexible Retrieval (default) | Restore first, typically 3–5 hours | 90 days |
+| Flexible Retrieval (manual default) | Restore first, typically 3–5 hours | 90 days |
 | Deep Archive | Restore first, typically within 12 hours | 180 days |
 
 To return the whole album to S3 Standard, choose **Settings → Restore
