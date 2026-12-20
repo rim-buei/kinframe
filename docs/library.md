@@ -27,8 +27,11 @@ to see your other spaces. A direct album link takes you to that album.
 | Admin | Everything an editor can do, plus invite viewers and editors, manage selection links, archive, restore and permanently delete items. |
 | Owner | Everything an admin can do, plus invite admins, change roles, remove members, rename the space and see storage usage. |
 
-To invite someone, open **Members**, choose a role and select **Create
-single-use invite**. Send the link privately. To rename the space or check
+To invite someone, open **Members**, choose a role and select **Create invite link**.
+Select **Copy link** and send it privately. Owners can expand a member’s row
+to change their role or remove them from the space.
+
+To rename the space or check
 usage, open **Settings** beside **New album**. The total combines originals,
 previews and thumbnails, including items in trash until deletion completes.
 

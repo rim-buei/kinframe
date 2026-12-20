@@ -188,3 +188,34 @@ func TestSpaceSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestMemberControls(t *testing.T) {
+	ui := screen{
+		User:    session{User: "U-owner", Name: "Alex"},
+		Space:   membership{metadata: metadata{SK: "S-family"}, Name: "Family"},
+		Members: []membership{{User: "U-guest", Name: "Kim", Role: roleEditor}},
+		Link:    "https://example.org/?invite=token", InviteRole: roleEditor,
+		Manage: true, Edit: true,
+	}
+	for _, role := range []string{roleOwner, roleAdmin} {
+		ui.Space.Role = role
+		var buf bytes.Buffer
+		if err := page.Execute(&buf, ui); err != nil {
+			t.Fatal(err)
+		}
+		html := buf.String()
+		for _, want := range []string{`action="#members"`, `id="invite-url"`, `value="editor" selected`} {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s missing %s", role, want)
+			}
+		}
+		for _, control := range []string{`value="admin"`, `value="membership"`, `value="remove"`, `U-guest`} {
+			if strings.Contains(html, control) != (role == roleOwner) {
+				t.Errorf("%s unexpected visibility of %s", role, control)
+			}
+		}
+		if strings.Contains(html, `<option value="remove"`) {
+			t.Fatal("removal must be separate from role changes")
+		}
+	}
+}

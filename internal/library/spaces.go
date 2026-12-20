@@ -128,6 +128,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 		if err = a.save(ctx, checkRevision(ui.Space), invitation{metadata: metadata{PK: "invite", SK: digest(token), Expires: now() + 604800}, Issuer: ui.User.User, Name: ui.Space.Name, Space: sp, Role: role, State: stateOpen}); err != nil {
 			return err
 		}
+		ui.InviteRole = role
 		ui.Link = a.origin + a.prefix + "/?invite=" + token
 	case "":
 	default:
@@ -209,7 +210,7 @@ func (a *app) changeMembership(w http.ResponseWriter, r *http.Request, ui screen
 	if err = a.save(ctx, member, mirror); err != nil {
 		return err
 	}
-	return a.redirect(w, r, ui.Path)
+	return a.redirect(w, r, ui.Path+"#members")
 }
 
 // A shared name overrides membership and invite snapshots after the first rename.

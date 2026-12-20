@@ -298,22 +298,61 @@
   <a href="#albums">{{t "Albums"}}</a>
   {{if .Manage}}<a href="#members">{{t "Members"}}</a>{{end}}
 </nav>
-{{if .Link}}<p class="flash">{{t "Copy this single-use link within seven days"}}<br>{{.Link}}</p>{{end}}
 {{if .Manage}}
 <section id="members">
-  <form method="post" class="stack">
-    <select name="role" aria-label="{{t "Invitation role"}}"><option value="viewer">{{t "viewer"}}</option><option value="editor">{{t "editor"}}</option>{{if eq .Space.Role "owner"}}<option value="admin">{{t "admin"}}</option>{{end}}</select>
-    <button name="action" value="invite">{{t "Create single-use invite"}}</button>
-  </form>
-  {{range .Members}}
-  <div class="removed">
-    <strong>{{.Name}}</strong> · {{t .Role}}
-    {{if ne .User $.User.User}}
-    <form method="post" class="stack">
-      <input type="hidden" name="user" value="{{.User}}">
-      <select name="role" aria-label="{{t "Role for"}} {{.Name}}" required><option value="">{{t "Choose role"}}</option><option value="viewer">{{t "viewer"}}</option><option value="editor">{{t "editor"}}</option><option value="admin">{{t "admin"}}</option><option value="remove">{{t "remove"}}</option></select>
-      <button class="ghost" name="action" value="membership">{{t "Apply"}}</button>
+  <div class="invite-panel">
+    <h2>{{t "Invite someone"}}</h2>
+    <p class="meta">{{t "Each link works once and expires in 7 days. Send it privately."}}</p>
+    <form method="post" action="#members" class="invite-form">
+      <select name="role" aria-label="{{t "Invitation role"}}">
+        <option value="viewer">{{t "viewer"}}</option>
+        <option value="editor" {{if eq .InviteRole "editor"}}selected{{end}}>{{t "editor"}}</option>
+        {{if eq .Space.Role "owner"}}<option value="admin" {{if eq .InviteRole "admin"}}selected{{end}}>{{t "admin"}}</option>{{end}}
+      </select>
+      <button name="action" value="invite">{{t "Create invite link"}}</button>
+      <p class="meta" aria-live="polite">
+        <span data-role="viewer">{{t "View all albums and download available originals."}}</span>
+        <span data-role="editor">{{t "Also create albums, upload and organize photos and videos."}}</span>
+        {{if eq .Space.Role "owner"}}<span data-role="admin">{{t "Also invite viewers and editors, archive albums and permanently delete items."}}</span>{{end}}
+      </p>
     </form>
+    {{if .Link}}
+    <div class="invite-result">
+      <label for="invite-url">{{t "Invite link"}} · {{t .InviteRole}}</label>
+      <div class="stack">
+        <input id="invite-url" readonly value="{{.Link}}">
+        <button type="button" class="ghost" hidden>{{t "Copy link"}}</button>
+      </div>
+      <p class="meta" role="status"></p>
+    </div>
+    {{end}}
+  </div>
+  {{if eq .Space.Role "owner"}}
+  <div class="roster">
+    <h2>{{t "People with access"}}</h2>
+    <div class="member-line"><strong>{{.User.Name}} <small>({{t "You"}})</small></strong><span class="role-tag">{{t "owner"}}</span></div>
+    {{range .Members}}
+    {{if ne .User $.User.User}}
+    <details name="member">
+      <summary class="member-line"><strong>{{.Name}}</strong><span class="role-tag">{{t .Role}}</span></summary>
+      <div class="member-actions">
+        <form method="post" class="stack">
+          <input type="hidden" name="user" value="{{.User}}">
+          <select name="role" aria-label="{{t "Role for"}} {{.Name}}">
+            <option value="viewer" {{if eq .Role "viewer"}}selected{{end}}>{{t "viewer"}}</option>
+            <option value="editor" {{if eq .Role "editor"}}selected{{end}}>{{t "editor"}}</option>
+            <option value="admin" {{if eq .Role "admin"}}selected{{end}}>{{t "admin"}}</option>
+          </select>
+          <button class="ghost" name="action" value="membership">{{t "Save role"}}</button>
+        </form>
+        <form method="post" data-confirm="{{.Name}} — {{t "Remove this member from the space? They will lose access to all albums."}}">
+          <input type="hidden" name="user" value="{{.User}}">
+          <input type="hidden" name="role" value="remove">
+          <button class="danger" name="action" value="membership">{{t "Remove member"}}</button>
+        </form>
+      </div>
+    </details>
+    {{end}}
     {{end}}
   </div>
   {{end}}

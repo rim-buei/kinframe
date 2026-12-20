@@ -447,3 +447,43 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
 .custom-rule:not(:has([value=GLACIER_IR]:checked)) [data-class=GLACIER_IR],
 .custom-rule:not(:has([value=GLACIER]:checked)) [data-class=GLACIER],
 .custom-rule:not(:has([value=DEEP_ARCHIVE]:checked)) [data-class=DEEP_ARCHIVE] { display: none; }
+
+/* Space membership */
+.space:has(#members:target) .heading > .create { display: none; }
+#members { max-width: 760px; margin-inline: auto; }
+#members h2 { font-size: 17px; margin: 0 0 5px; }
+.invite-panel { background: var(--soft); padding: clamp(16px, 3vw, 26px); border-radius: 12px; }
+.invite-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 18px; }
+.invite-form p { grid-column: 1 / -1; }
+.invite-form:not(:has([value=viewer]:checked)) [data-role=viewer],
+.invite-form:not(:has([value=editor]:checked)) [data-role=editor],
+.invite-form:not(:has([value=admin]:checked)) [data-role=admin] { display: none; }
+.invite-result { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.invite-result .stack { margin: 6px 0; }
+.invite-result label, .member-line strong { font-weight: 550; }
+.roster { margin-top: 32px; }
+.roster > :is(div,details) { border-bottom: 1px solid var(--line); }
+.member-line, .member-actions { display: flex; align-items: center; gap: 14px; }
+.member-line { width: 100%; padding: 17px 0; list-style: none; }
+.member-line .role-tag { margin-left: auto; font-size: 13px; font-weight: 500; }
+.member-line::after { content: ""; width: 7px; height: 7px; flex: none; margin-right: 5px; }
+summary.member-line::after { border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+[open] > .member-line::after { transform: rotate(225deg); }
+summary.member-line:hover strong { text-decoration: underline; }
+.member-actions { flex-wrap: wrap; justify-content: space-between; padding-bottom: 18px; }
+#members select { text-transform: capitalize; height: 42px; }
+.member-actions select { min-width: 110px; }
+@media (max-width: 600px) {
+  .space:has(#members:target) .heading { grid-template-columns: minmax(0, 1fr) auto; }
+  .space:has(#members:target) .heading h1 { grid-column: 1; margin: 0; }
+  .space:has(#members:target) .settings-trigger { grid-row: 1; grid-column: 2; }
+}
+@media (max-width: 540px) {
+  #members :is(select,input) { font-size: 16px; }
+  .member-actions form, .invite-result button, .member-actions .danger { width: 100%; }
+  .member-actions select { flex: 1; }
+  .member-line .role-tag { flex: none; }
+}
+@media (max-width: 370px) {
+  .invite-form { grid-template-columns: 1fr; }
+}

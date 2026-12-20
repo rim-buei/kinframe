@@ -323,3 +323,21 @@ document.querySelector("#album-sort")?.addEventListener("change", event => {
     dialog.scrollTop = 0;
   };
 })();
+
+const inviteResult = document.querySelector(".invite-result");
+if (inviteResult) {
+  const input = inviteResult.querySelector("input");
+  const button = inviteResult.querySelector("button");
+  const status = inviteResult.querySelector("[role=status]");
+  button.hidden = false;
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(input.value);
+      status.textContent = localize("Link copied.", "リンクをコピーしました。");
+    } catch {
+      input.focus();
+      input.select();
+      status.textContent = localize("Copy the selected link.", "選択したリンクをコピーしてください。");
+    }
+  };
+}
