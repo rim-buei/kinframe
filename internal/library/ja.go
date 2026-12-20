@@ -1,6 +1,16 @@
 package library
 
 var japanese = map[string]string{
+	"Items without a capture date use the upload time (UTC).": "撮影日時が不明な項目にはアップロード日時（UTC）を使用します。",
+	"Edit date & time":         "撮影日時を編集",
+	"Shift dates & times":      "撮影間隔を保ってずらす",
+	"Set the same date & time": "すべて同じ日時にする",
+	"Restore original dates":   "元の撮影日時に戻す",
+	"Date":                     "日付",
+	"Time":                     "時刻",
+	"Seconds":                  "秒",
+	"Changes apply to everyone in this space. Original files stay unchanged.": "変更はスペース全員に反映されます。原本は変更されません。",
+
 	"Archive now":  "今すぐアーカイブ",
 	"Auto-archive": "自動アーカイブ",
 	"The countdown starts when you enable or change the rule. Adding, moving, removing or restoring media restarts it.": "設定を有効化・変更した日から数えます。写真や動画の追加・移動・削除・復元で期間がリセットされます。",

@@ -115,6 +115,7 @@ func TestCloudWorkflow(t *testing.T) {
 	request(albumURL+"&view=links", "", "guest", 403)
 	request(albumURL, "action=revoke-selection&token="+id(), "guest", 403)
 	request(albumURL, "action=set-cover&item=M-test", "guest", 403)
+	request(albumURL, "action=edit-date&mode=reset&item=M-test&rev=1", "guest", 403)
 	request(albumURL, "action=archive", "guest", 403)
 	request(albumURL, "action=auto-archive&mode=off", "guest", 403)
 	request(space, "action=membership&user=U-guest&role=admin", "owner", 303)
@@ -260,6 +261,16 @@ func TestCloudWorkflow(t *testing.T) {
 	second.SK = "M-second"
 	second.Name = "second.jpg"
 	check(a.save(ctx, first, second))
+	const setDate = "action=edit-date&mode=set&dateTime=2020-01-02+13:00:05"
+	request(albumURL, setDate+"&item=M-first&rev=1&item=M-first&rev=1", "owner", 400)
+	request(albumURL, setDate+"&item=M-first&rev=1&item=M-second&rev=1", "owner", 303)
+	request(albumURL, "action=edit-date&mode=reset&item=M-first&rev=2&item=M-second&rev=1", "owner", 409)
+	gotDate, err := get[mediaItem](ctx, &a, al, first.SK)
+	check(err)
+	if gotDate.Captured != "" || gotDate.DisplayCapture() != "2020-01-02T13:00:05Z" {
+		t.Fatal("partial date update", gotDate)
+	}
+
 	request(albumURL, "action=share-selection&item=M-first&item=M-first", "owner", 400)
 	request(albumURL, "action=share-selection&item=M-first", "guest", 404)
 	location := request(albumURL, "action=share-selection&item=M-second&item=M-first", "owner", 303).Header().Get("Location")
@@ -385,6 +396,20 @@ func TestCloudWorkflow(t *testing.T) {
 		run(u.Query().Get("space"), al)
 		albumRow, err := get[album](ctx, &a, u.Query().Get("space"), al)
 		check(err)
+		archived, err := get[mediaItem](ctx, &a, al, signed.ID)
+		check(err)
+		request(albumURL, fmt.Sprintf("%s&item=%s&rev=%d", setDate, signed.ID, archived.Rev), "owner", 303)
+		changed, err := get[mediaItem](ctx, &a, al, signed.ID)
+		check(err)
+		if changed.Captured != archived.Captured || changed.DateInput() != "2020-01-02 13:00:05" {
+			t.Fatal(changed)
+		}
+		request(albumURL, fmt.Sprintf("action=edit-date&mode=reset&item=%s&rev=%d", signed.ID, changed.Rev), "owner", 303)
+		unchangedAlbum, err := get[album](ctx, &a, m.Space, al)
+		check(err)
+		if unchangedAlbum.Rev != albumRow.Rev || unchangedAlbum.LastMediaChangeAt != albumRow.LastMediaChangeAt {
+			t.Fatal("changed album activity")
+		}
 		if albumRow.State != stateGlacier || albumRow.ArchiveClass != tc.class {
 			t.Fatal(albumRow)
 		}

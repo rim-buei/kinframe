@@ -312,18 +312,18 @@ html:has(.viewer[open]) { overflow: hidden; }
 #upload output:empty { display: none; }
 #upload output { font-size: 14px; white-space: pre-line; }
 
-#save-files {
+:is(#save-files, #date-editor) {
   width: min(420px, 100% - 32px); max-height: 85dvh; color: var(--ink);
   border: 0; border-radius: 14px; padding: 22px;
 }
-#save-files::backdrop { background: #1117; }
-#save-files h2 { margin: 0; }
+:is(#save-files, #date-editor)::backdrop { background: #1117; }
+:is(#save-files, #date-editor) h2 { margin: 0; }
 #save-files progress { width: 100%; }
 #save-files .stack { margin: 18px 0 10px; }
 #save-files .stack button { flex: 1 1 auto; }
 #save-files li { list-style: none; border-top: 1px solid var(--line); }
 #save-files a { display: block; padding: 12px 0; text-decoration: underline; }
-html:has(#save-files[open]) { overflow: hidden; }
+html:has(#save-files[open], #date-editor[open]) { overflow: hidden; }
 
 
 .album-order { justify-content: flex-end; margin-bottom: 20px; font-size: 14px; }
@@ -491,3 +491,18 @@ summary.member-line:hover strong { text-decoration: underline; }
 .media-day { grid-column: 1 / -1; margin: 20px 0 6px; font-size: 16px; }
 .media-day:first-child { margin-top: 0; }
 .media-day time { color: inherit; font: inherit; }
+
+#date-editor form { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+#date-editor label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+#date-editor input[type=radio] { margin: 0; width: 18px; height: 18px; }
+#date-editor fieldset { border: 0; min-width: 0; }
+#date-editor legend:not(:empty) { padding-bottom: 8px; }
+#date-editor fieldset label { display: block; font-size: 14px; font-weight: 550; }
+#date-editor fieldset input { display: block; width: 100%; margin-top: 4px; font-size: 16px; font-weight: 400; }
+.clock-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; margin-top: 8px; }
+#date-editor output:not(:empty) { display: block; margin-top: 10px; font-variant-numeric: tabular-nums; }
+#date-editor .stack button { flex: 1; }
+@media (max-width: 760px) {
+  #selection-actions [data-edit-date]:last-child { grid-column: 1 / -1; }
+  #selection-actions:has([data-edit-date]) [value=trash] { grid-column: auto; }
+}

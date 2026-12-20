@@ -68,6 +68,7 @@ type album struct {
 type mediaItem struct {
 	task
 	Album, User, Name, Kind, MIME, Captured, SHA256 string
+	CapturedOverride                                string `dynamodbav:",omitempty"`
 	Size, PreviewBytes                              int64
 	Accounted                                       bool
 	FailedImport                                    bool `dynamodbav:",omitempty"`

@@ -59,6 +59,22 @@ determines the position. Shared selections keep their original order.
 - Open the **•••** menu on a thumbnail and choose **Set as cover**.
   Moving or deleting that item returns the album to automatic selection.
 
+### Correct capture dates
+
+Owners, admins and editors can choose **Select**, mark up to 48 photos or
+videos, then choose **Edit date & time**. Enter a date, time and seconds.
+With multiple items, choose **Shift dates & times** to move the earliest
+item to the new time and keep the intervals between items, or **Set the
+same date & time** to assign one clock reading to all of them. Each item
+keeps its original time zone when known.
+
+Saving updates the album timeline for everyone. **Restore original dates**
+clears corrections and falls back to the original capture date or UTC upload
+time. Neither operation changes downloaded originals or restarts the
+auto-archive countdown. Archived albums can be edited without restoring them.
+If another edit conflicts, reload and select the items again. No partial
+changes are saved.
+
 ## Share a link or send files
 
 For the full album, choose **Share album → Share link**. For a selection, choose

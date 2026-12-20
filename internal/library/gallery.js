@@ -341,3 +341,77 @@ if (inviteResult) {
     }
   };
 }
+
+(() => {
+  const button = document.querySelector("[data-edit-date]");
+  const dialog = document.querySelector("#date-editor");
+  if (!button || !dialog?.showModal) return;
+  const form = dialog.querySelector("form");
+  const fields = form.elements;
+  const group = form.querySelector("fieldset");
+  const output = group.querySelector("output");
+  const legend = group.querySelector("legend");
+  const items = form.querySelector("[data-items]");
+  let first;
+  let multiple;
+  button.hidden = false;
+  form.querySelector("[data-cancel]").onclick = () => dialog.close();
+
+  function updateDate() {
+    const shift = fields.mode.value === "shift";
+    group.hidden = group.disabled = fields.mode.value === "reset";
+    legend.textContent = shift
+      ? localize("Earliest item: ", "最も早い撮影日時：") + first
+      : multiple ? localize("Apply to all selected items", "選択した全件に適用") : "";
+    const seconds = String(fields.seconds.valueAsNumber).padStart(2, "0");
+    const value = fields.day.value + " " + fields.clock.value.slice(0, 5) + ":" + seconds;
+    fields.dateTime.value = value;
+    output.textContent = "";
+    if (!shift || ![fields.day, fields.clock, fields.seconds].every(field => field.validity.valid)) return;
+    // Interpret both wall clocks in the same fixed zone, including across DST.
+    const stamp = text => Date.parse(text.replace(" ", "T") + "Z");
+    const delta = (stamp(value) - stamp(first)) / 1000;
+    if (!Number.isFinite(delta)) return;
+    const absolute = Math.abs(delta);
+    const days = Math.floor(absolute / 86400);
+    const time = new Date(absolute * 1000).toISOString().slice(11, 19);
+    output.textContent = localize("Shift: ", "変更量：") + (delta < 0 ? "−" : "+") +
+      (days ? days + localize(" days ", "日 ") : "") + time;
+  }
+
+  button.onclick = () => {
+    const selected = [...document.querySelectorAll(".pick input:checked")];
+    if (!selected.length) return;
+    form.reset();
+    items.replaceChildren();
+    for (const item of selected) {
+      for (const [name, value] of [["item", item.value], ["rev", item.dataset.rev]]) {
+        const field = document.createElement("input");
+        field.type = "hidden";
+        field.name = name;
+        field.value = value;
+        items.append(field);
+      }
+    }
+    first = selected.map(item => item.dataset.clock).sort()[0];
+    multiple = selected.length > 1;
+    form.querySelector("[data-date-summary]").textContent = multiple
+      ? selected.length + localize(" selected", "件選択中") : selected[0].dataset.name;
+    form.querySelector("[data-fallback]").hidden = !selected.some(item => item.hasAttribute("data-upload-time"));
+    const edited = selected.some(item => item.hasAttribute("data-edited"));
+    form.querySelector("[data-shift]").hidden = !multiple;
+    form.querySelector("[data-set]").hidden = !multiple && !edited;
+    form.querySelector("[data-set] span").textContent = multiple
+      ? localize("Set the same date & time", "すべて同じ日時にする") : localize("Set date & time", "日時を指定");
+    form.querySelector("[data-reset]").hidden = !edited;
+    fields.mode.value = multiple ? "shift" : "set";
+    fields.day.value = first.slice(0, 10);
+    fields.clock.value = first.slice(11, 16);
+    fields.seconds.value = first.slice(17, 19);
+    updateDate();
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  };
+  form.oninput = updateDate;
+  form.onsubmit = updateDate;
+})();

@@ -14,10 +14,10 @@ import (
 
 // Compare local camera clock values so a trip stays grouped by the day
 // recorded on the device. Upload IDs encode UTC Unix milliseconds.
-func (m mediaItem) timelineKey() string {
+func (m mediaItem) captureClock() time.Time {
 	var t time.Time
 	for _, layout := range []string{time.RFC3339, time.DateTime} {
-		if parsed, err := time.Parse(layout, m.Captured); err == nil {
+		if parsed, err := time.Parse(layout, m.DisplayCapture()); err == nil {
 			t = parsed
 			break
 		}
@@ -28,7 +28,11 @@ func (m mediaItem) timelineKey() string {
 			t = time.UnixMilli(ms).UTC()
 		}
 	}
-	return t.Format("20060102150405") + "-" + m.SK
+	return t
+}
+
+func (m mediaItem) timelineKey() string {
+	return m.captureClock().Format("20060102150405") + "-" + m.SK
 }
 
 type timelineEntry struct {

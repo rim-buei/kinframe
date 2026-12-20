@@ -41,13 +41,13 @@ func TestGalleryPermissions(t *testing.T) {
 			settings := (hot && tc.edit) || tc.manage
 			for token, want := range map[string]bool{
 				`data-settings>`: settings, `value="rename"`: hot && tc.edit, `value="album-trash"`: settings,
-				`class="gallery-trash"`: tc.edit, `class="select-start"`: hot, `class="select-end"`: hot, ">Photos and videos": false,
+				`class="gallery-trash"`: tc.edit, `class="select-start"`: hot || tc.edit, `class="select-end"`: hot || tc.edit, `data-edit-date`: tc.edit, ">Photos and videos": false,
 				"Share album": true, "Share link": true, "Save files": hot, "Save or send files": hot, "Save / Share": false, "Create 14-day link": false,
 				">Original</a>": false, `data-original="/?space=S-family&amp;album=A-trip&amp;file=M-photo&amp;view=original"`: hot, `href="/?space=S-family&amp;album=A-trip&amp;file=M-video&amp;view=original"`: hot,
 				"data-photo": true, "data-video": hot, "view=original": hot, "view=preview": true,
 				"Removed.jpg": false, "M-trash&amp;view": false, "/upload.js": hot && tc.edit,
 				`value="archive"`: hot && tc.manage, `value="restore"`: !hot && tc.manage,
-				`id="selection"`: hot, "#ZgotmplZ": false, "data-save-current": hot, "data-save": hot, "data-download": false, "Save image": hot, "view=download": false, "data-save-item": hot, "Save video": hot, "value=\"zip\"": hot,
+				`id="selection"`: hot || tc.edit, "#ZgotmplZ": false, "data-save-current": hot, "data-save": hot, "data-download": false, "Save image": hot, "view=download": false, "data-save-item": hot, "Save video": hot, "value=\"zip\"": hot,
 			} {
 				if strings.Contains(out.String(), token) != want {
 					t.Errorf("expected %q present: %t", token, want)

@@ -146,6 +146,9 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 	if al.hidden() {
 		return missing
 	}
+	if action == "edit-date" {
+		return a.editDate(w, r, ui)
+	}
 	if action == "auto-archive" {
 		return a.saveArchivePolicy(w, r, ui)
 	}

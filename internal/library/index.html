@@ -404,6 +404,7 @@
 {{define "album"}}
 {{$hot := eq .Album.State "hot"}}
 {{$readable := .Album.OriginalsAvailable}}
+{{$dates := .CanEditDates}}
 <div class="trail">
   {{if .Selection}}
   <a class="back" href="{{.Path}}">{{t "View full album"}}</a>
@@ -459,7 +460,7 @@
 {{else if .ExportState}}<p class="zip-export flash flash-err">{{t "Export failed"}}</p>{{end}}
 {{if .Busy}}<p class="flash">{{t "Processing"}} · <a href="{{.Path}}">{{t "Refresh status"}}</a></p>{{end}}
 <div class="gallery-tools" id="photos">
-  {{if and $readable .Media}}
+  {{if and (or $readable $dates) .Media}}
   <details class="select-mode">
     <summary class="outline">
       <span class="select-start">
@@ -472,9 +473,15 @@
       <label hidden><input type="checkbox" data-all> {{t "Select page"}}</label>
       <output></output>
       <div id="selection-actions">
+        {{if $readable}}
         {{if not .Selection}}<button name="action" value="share-selection">{{template "link-icon"}}{{t "Share link"}}</button>{{end}}
         <button type="button" data-save hidden>{{template "save-icon"}}{{t "Save files"}}</button>
         <button class="ghost zip-export" name="action" value="zip">{{t "Download ZIP"}}<span> {{t "(up to 300 MiB)"}}</span></button>
+        {{end}}
+        {{if $dates}}<button type="button" class="ghost" data-edit-date hidden>
+          <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3"/></svg>
+          {{t "Edit date & time"}}
+        </button>{{end}}
         {{if and .Edit $hot}}
           <button class="danger" name="action" value="trash">{{t "Move to trash"}}</button>
           {{if .Targets}}
@@ -506,12 +513,40 @@
 </dialog>
 <script defer src="{{$.Prefix}}/save.js"></script>
 {{end}}
+{{if and $dates .Media}}
+<dialog id="date-editor" aria-labelledby="date-title">
+  <form method="post">
+    <h2 id="date-title">{{t "Edit date & time"}}</h2>
+    <p class="meta" data-date-summary></p>
+    <p class="meta" data-fallback hidden>{{t "Items without a capture date use the upload time (UTC)." }}</p>
+    <div data-items hidden></div>
+    <label data-shift><input type="radio" name="mode" value="shift"> {{t "Shift dates & times"}}</label>
+    <label data-set><input type="radio" name="mode" value="set"> <span>{{t "Set the same date & time"}}</span></label>
+    <label data-reset><input type="radio" name="mode" value="reset"> {{t "Restore original dates"}}</label>
+    <fieldset>
+      <legend class="meta"></legend>
+      <label>{{t "Date"}}<input type="date" name="day" min="0001-01-01" max="9999-12-31" required></label>
+      <div class="clock-fields">
+        <label>{{t "Time"}}<input type="time" name="clock" required></label>
+        <label>{{t "Seconds"}}<input type="number" name="seconds" required min="0" max="59" inputmode="numeric"></label>
+      </div>
+      <input type="hidden" name="dateTime">
+      <output></output>
+    </fieldset>
+    <p class="meta">{{t "Changes apply to everyone in this space. Original files stay unchanged."}}</p>
+    <div class="stack">
+      <button type="button" class="ghost" data-cancel>{{t "Cancel"}}</button>
+      <button name="action" value="edit-date">{{t "Save"}}</button>
+    </div>
+  </form>
+</dialog>
+{{end}}
 <section class="media-grid" data-empty="{{t "No photos or videos on this page."}}">
   {{range .Media}}{{if eq .State "ready"}}
   {{with index $.MediaDays .SK}}{{if not .IsZero}}<h2 class="media-day"><time datetime="{{.Format "2006-01-02"}}">{{if eq lang "ja"}}{{.Format "2006年1月2日"}}{{else}}{{.Format "Mon, Jan 2, 2006"}}{{end}}</time></h2>{{end}}{{end}}
   <figure class="media-item">
-    {{if $readable}}<label class="pick"><input data-size="{{.Size}}" data-name="{{.Name}}" aria-label="{{t "Select"}} {{.Name}}" type="checkbox" name="item" value="{{.SK}}" form="selection"></label>{{end}}
-    <a data-details="{{.Name}}{{if .Captured}} · {{.Captured}}{{end}}"
+    {{if or $readable $dates}}<label class="pick"><input {{if $dates}}data-clock="{{.DateInput}}" data-rev="{{.Rev}}" {{if .CapturedOverride}}data-edited{{end}} {{if not .DisplayCapture}}data-upload-time{{end}}{{end}} data-size="{{.Size}}" data-name="{{.Name}}" aria-label="{{t "Select"}} {{.Name}}" type="checkbox" name="item" value="{{.SK}}" form="selection"></label>{{end}}
+    <a data-details="{{.Name}}{{if .DisplayCapture}} · {{.DisplayCapture}}{{end}}"
       {{if eq .Kind "video"}}class="video-tile"{{end}}
       {{if and $readable (eq .Kind "video")}}
       data-video data-poster="{{$.Path}}&amp;file={{.SK}}&amp;view=preview"
@@ -525,11 +560,11 @@
     </a>
     <figcaption>
       {{if eq .SK $.Album.Cover}}<strong>{{t "Cover"}}</strong>{{end}}
-      {{if .Captured}}<time>{{.Captured}}</time>{{end}}
+      {{if .DisplayCapture}}<time>{{.DisplayCapture}}</time>{{end}}
       <details class="photo-actions" name="photo-actions">
         <summary aria-label="{{t "Options for"}} {{.Name}}">•••</summary>
         <div class="menu">
-          <strong>{{.Name}}</strong>{{if .Captured}}<time>{{.Captured}}</time>{{end}}
+          <strong>{{.Name}}</strong>{{if .DisplayCapture}}<time>{{.DisplayCapture}}</time>{{end}}
           {{if $readable}}
           <button type="button" data-save-item hidden>{{template "save-icon"}}{{if eq .Kind "video"}}{{t "Save video"}}{{else}}{{t "Save image"}}{{end}}</button>
           {{end}}
