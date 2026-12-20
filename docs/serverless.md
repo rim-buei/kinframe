@@ -165,21 +165,17 @@ checks at the public URL that family members will use.
 
 ## Local checks
 
-From the repository root, use Go, FFmpeg, Node.js, Docker and Python
-with venv support. Python runs the isolated AWS integration test only.
+From the repository root, use Go, FFmpeg, Node.js, Docker, Bash, curl 7.75+ and jq.
 No live AWS account or Google client is required for these checks.
 
 ```sh
 go test -race ./...
 for file in internal/library/*.js; do node --check "$file" || exit 1; done
-venv="$(mktemp -d)/cloud"
-python3 -m venv "$venv"
-"$venv/bin/python" -m pip install -r scripts/cloud-requirements.txt
-"$venv/bin/python" scripts/test_cloud.py
+bash scripts/test_cloud.sh
 docker build -f Dockerfile.lambda -t kinframe:lambda-local .
 ```
 
-The integration test uses a loopback Moto server, a fake Google exchange
+The integration test uses a temporary Moto container on loopback, a fake Google exchange
 and simulated events. Validate IAM, browser CORS, event delivery, device
 sharing, Glacier timing and disaster recovery on a deployed test stack.
 See also [Terraform checks](terraform.md#local-checks).

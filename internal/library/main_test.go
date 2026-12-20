@@ -30,7 +30,7 @@ import (
 func TestCloudWorkflow(t *testing.T) {
 	endpoint := os.Getenv("MOTO_URL")
 	if !strings.HasPrefix(endpoint, "http://127.0.0.1:") {
-		t.Skip("run scripts/test_cloud.py")
+		t.Skip("run scripts/test_cloud.sh")
 	}
 	check := func(err error) {
 		t.Helper()
