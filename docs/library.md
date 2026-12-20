@@ -42,6 +42,12 @@ appear in **Recently updated** order. Use **Sort by** to reverse the order
 or sort by name. Albums without a recorded update appear last in either
 date order until edited.
 
+Inside an album, photos and videos appear together, newest first. Day
+headings appear only when the album spans multiple dates. kinframe uses
+the camera’s local date and time when available. UTC video timestamps
+stay in UTC. If capture metadata is missing, the upload time in UTC
+determines the position. Shared selections keep their original order.
+
 - **Upload** accepts multiple photos and videos, up to 100 MiB each.
   Keep the page open while files transfer and previews are prepared.
   The album reopens automatically on success. Use **Retry failed** for

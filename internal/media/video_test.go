@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image/jpeg"
 	"os"
+	"os/exec"
 	"testing"
 
 	"github.com/rim-buei/kinframe/internal/testutil"
@@ -43,4 +44,33 @@ func processFixture(t *testing.T, raw []byte, kind Kind, ct string) (Derivative,
 		t.Fatal("original changed")
 	}
 	return th, pr, mime
+}
+
+func TestVideoTimestamp(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("requires FFmpeg")
+	}
+	path := t.TempDir() + "/camera.mov"
+	cmd := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:size=64x64:duration=1", "-c:v", "mpeg4", "-metadata", "creation_time=2025-05-01T16:30:00Z", "-metadata", "com.apple.quicktime.creationdate=2025-05-02T01:30:00+0900", "-movflags", "use_metadata_tags", path)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	got, err := VideoTimestamp(t.Context(), f)
+	if err != nil || got != "2025-05-02T01:30:00+09:00" {
+		t.Fatal(got, err)
+	}
+}
+
+func TestVideoDateFallback(t *testing.T) {
+	if got := videoDate(map[string]string{"creation_time": "2025-05-01T16:30:00.000Z"}, ""); got != "2025-05-01T16:30:00Z" {
+		t.Fatal(got)
+	}
+	if got := videoDate(nil, "bad"); got != "" {
+		t.Fatal(got)
+	}
 }

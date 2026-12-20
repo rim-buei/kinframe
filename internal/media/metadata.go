@@ -61,6 +61,10 @@ func ProcessFile(ctx context.Context, input *os.File, size int64, kind Kind, con
 		if err != nil {
 			return thumb, preview, "", "", err
 		}
+		captured, err = VideoTimestamp(ctx, input)
+		if err != nil {
+			return thumb, preview, "", "", err
+		}
 		thumb, preview = th, pr
 	default:
 		return thumb, preview, "", "", fmt.Errorf("invalid media kind %q", kind)

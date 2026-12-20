@@ -487,3 +487,7 @@ summary.member-line:hover strong { text-decoration: underline; }
 @media (max-width: 370px) {
   .invite-form { grid-template-columns: 1fr; }
 }
+
+.media-day { grid-column: 1 / -1; margin: 20px 0 6px; font-size: 16px; }
+.media-day:first-child { margin-top: 0; }
+.media-day time { color: inherit; font: inherit; }

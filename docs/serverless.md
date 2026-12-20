@@ -44,7 +44,11 @@ flowchart TD
    and writes the original and JPEG derivatives. The final transaction
    records the media state and adjusts the space's byte counts.
 4. The browser checks the uploader’s pending items and reopens the
-   album when previews are ready. Media pages use upload order.
+   album when previews are ready. The timeline queries the album’s media
+   metadata in upload key order and retains the 48 newest matches by capture
+   time plus one lookahead. Each page reads the entire album partition’s media
+   records, so DynamoDB reads grow with album size. A timestamp and media ID
+   form the pagination cursor.
    Album pages sort the space's album records before pagination.
 
 ### Reads and sharing

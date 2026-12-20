@@ -89,8 +89,10 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		}
 		slices.SortFunc(ui.Targets, func(a, b album) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
 	}
-	if ui.Selection == "" {
+	if ui.Trash {
 		ui.Media, ui.Next, err = a.mediaPage(ctx, al, q.Get("after"), 48, ui.visibleMedia)
+	} else if ui.Selection == "" {
+		err = a.timelinePage(ctx, &ui, q.Get("after"))
 	}
 	ui.Busy = ui.Album.Work != ""
 	for _, m := range ui.Media {
@@ -102,16 +104,10 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		return err
 	}
 	if !ui.Trash {
-		ui.PreviewItem = ui.Album.Cover
-		if ui.PreviewItem == "" {
-			rows := ui.Media
-			if ui.Selection == "" && q.Get("after") != "" {
-				rows, _, err = a.mediaPage(ctx, al, "", 1, screen{}.visibleMedia)
-				if err != nil {
-					return err
-				}
-			}
-			for _, m := range rows {
+		if ui.Album.Cover != "" {
+			ui.PreviewItem = ui.Album.Cover
+		} else if ui.Selection != "" {
+			for _, m := range ui.Media {
 				if m.State == stateReady {
 					ui.PreviewItem = m.SK
 					break
