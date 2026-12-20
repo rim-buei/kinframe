@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/rim-buei/kinframe/actions/workflows/ci.yml/badge.svg)](https://github.com/rim-buei/kinframe/actions/workflows/ci.yml)
 [![Latest tag](https://img.shields.io/github/v/tag/rim-buei/kinframe?sort=semver&label=version)](https://github.com/rim-buei/kinframe/tags)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [日本語](README.ja.md)
 
 **Keep your favorite photo app. Give your family a shared archive.**
@@ -98,3 +99,9 @@ DynamoDB metadata. Archiving changes the storage class of your existing files.
 The default $5 account-wide budget sends alerts and does not cap spending.
 
 [Operations and recovery](docs/operations.md) · [Contributing](CONTRIBUTING.md) · [Screenshot credits](docs/images/README.md)
+
+## License
+
+kinframe’s code and documentation are available under the [MIT License](LICENSE).
+Third-party dependencies and the [photos in the screenshots](docs/images/README.md)
+remain subject to their own licenses.

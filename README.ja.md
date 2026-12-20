@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/rim-buei/kinframe/actions/workflows/ci.yml/badge.svg)](https://github.com/rim-buei/kinframe/actions/workflows/ci.yml)
 [![最新タグ](https://img.shields.io/github/v/tag/rim-buei/kinframe?sort=semver&label=version)](https://github.com/rim-buei/kinframe/tags)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [English](README.md)
 
 **写真アプリはそれぞれ。家族のアルバムはひとつ。**
@@ -86,3 +87,8 @@ flowchart LR
 [運用と復旧](docs/operations.md) · [開発への参加](CONTRIBUTING.md) · [写真の出典](docs/images/README.md)
 
 リンク先のガイドは英語です。
+
+## ライセンス
+
+kinframe のコードとドキュメントは [MIT License](LICENSE) で公開しています。
+外部ライブラリや[スクリーンショット内の写真](docs/images/README.md)には、それぞれのライセンスが適用されます。
