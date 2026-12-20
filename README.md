@@ -28,7 +28,7 @@ stay online in every class. **Instant Retrieval** keeps videos playable
 and originals downloadable for a retrieval fee. **Flexible Retrieval**
 and **Deep Archive** show video stills until you restore the album.
 
-![An archived camping album showing photo previews, a video still and the Restore control](docs/images/archive.jpg)
+![An archived camping album showing photo previews, a video still and the Settings button](docs/images/archive.jpg)
 
 ## Storage costs
 

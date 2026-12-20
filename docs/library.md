@@ -29,8 +29,8 @@ to see your other spaces. A direct album link takes you to that album.
 
 To invite someone, open **Members**, choose a role and select **Create
 single-use invite**. Send the link privately. To rename the space or check
-usage, open **Settings** beside **New album**. Usage includes items in
-trash until deletion completes.
+usage, open **Settings** beside **New album**. The total combines originals,
+previews and thumbnails, including items in trash until deletion completes.
 
 ## Organize an album
 
@@ -98,7 +98,8 @@ receives a copy can keep it after you revoke access to the space.
 
 ## Archive, restore and delete
 
-Owners and admins can open **Archive** at the bottom of an active album.
+Open **Settings** at the top of the album to change its title. Owners
+and admins can expand **Archive** under **Storage** for active albums.
 Choose a class, select **Archive originals** and confirm the class name.
 Previews remain available in every class. Restore before adding, moving
 or editing media.
@@ -109,15 +110,15 @@ or editing media.
 | Flexible Retrieval (default) | Restore first, typically 3–5 hours | 90 days |
 | Deep Archive | Restore first, typically within 12 hours | 180 days |
 
-To return the whole album to S3 Standard, choose **Restore → Restore
-originals** at the bottom of the page. The job runs in the background.
+To return the whole album to S3 Standard, choose **Settings → Restore
+originals**. The job runs in the background.
 The times above are [S3 Standard retrieval estimates](https://docs.aws.amazon.com/AmazonS3/latest/userguide/restoring-objects-retrieval-options.html).
 Allow extra time for processing and copying. Instant Retrieval skips the
 retrieval wait but still needs to copy each file. To change classes,
 restore first, then archive again. [Early deletion charges](operations.md#storage-examples)
 can apply even when restoring.
 
-- **Settings → Move album to trash for 30 days** moves the entire album,
+- **Settings → Move album to trash** moves the entire album,
   including its contents, to trash.
 - **Move to trash** removes items from the gallery. Open
   **Trash** at the bottom of the album page to recover them. Restore archived originals
