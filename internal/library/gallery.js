@@ -294,3 +294,32 @@ document.addEventListener("submit", event => {
 document.querySelector("#album-sort")?.addEventListener("change", event => {
   event.target.form.requestSubmit();
 });
+
+// Keep the inline disclosure usable when modal dialogs are unavailable.
+(() => {
+  const settings = document.querySelector("[data-settings]");
+  if (!settings || !window.HTMLDialogElement?.prototype.showModal) return;
+  const summary = settings.querySelector("summary");
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = summary.className;
+  trigger.setAttribute("aria-haspopup", "dialog");
+  trigger.append(...summary.childNodes);
+
+  const dialog = document.createElement("dialog");
+  dialog.className = "settings-dialog";
+  dialog.setAttribute("aria-labelledby", "settings-title");
+  dialog.append(settings.querySelector(".settings-panel"));
+  document.body.append(dialog);
+  settings.replaceWith(trigger);
+
+  const close = dialog.querySelector("[data-settings-close]");
+  close.hidden = false;
+  close.onclick = () => dialog.close();
+  trigger.onclick = () => {
+    for (const form of dialog.querySelectorAll("form")) form.reset();
+    dialog.querySelector("details")?.removeAttribute("open");
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  };
+})();

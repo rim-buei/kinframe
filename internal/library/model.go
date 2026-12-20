@@ -99,3 +99,5 @@ func (r *task) finish(state string) {
 	r.Due = 0
 	r.Attempts = 0
 }
+
+func (u spaceUsage) Total() int64 { return u.Size + u.PreviewBytes }

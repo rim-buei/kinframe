@@ -133,12 +133,110 @@
   {{end}}
   {{if .Next}}<nav class="pager"><a rel="next" href="{{.Path}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}">{{t "Next page →"}}</a></nav>{{end}}
   {{if and .Album.SK .Edit (not .Trash) (not .LinksView)}}
-  {{template "album-footer" .}}
+  <footer class="album-footer">
+    <a class="gallery-trash" href="{{.Path}}&amp;view=trash">
+      <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>
+      {{t "Trash"}}
+    </a>
+  </footer>
   {{end}}
 </main>
 {{end}}
 </body>
 </html>
+
+{{define "settings"}}
+<details data-settings>
+  <summary class="outline settings-trigger">
+    <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M10 2h4l.6 2.4 2.4 1.4 2.4-.7 2 3.5-1.8 1.8v3.2l1.8 1.8-2 3.5-2.4-.7-2.4 1.4L14 22h-4l-.6-2.4L7 18.2l-2.4.7-2-3.5 1.8-1.8v-3.2L2.6 8.6l2-3.5 2.4.7 2.4-1.4Z"/>
+      <circle cx="12" cy="12" r="3.4"/>
+    </svg>
+    {{t "Settings"}}
+  </summary>
+  <div class="settings-panel">
+    <header>
+      <h2 id="settings-title">{{if .Album.SK}}{{t "Album settings"}}{{else}}{{t "Space settings"}}{{end}}</h2>
+      <button type="button" hidden autofocus aria-label="{{t "Close"}}" data-settings-close>×</button>
+    </header>
+    {{if .Album.SK}}{{template "album-settings" .}}{{else}}{{template "space-settings" .}}{{end}}
+  </div>
+</details>
+{{end}}
+
+{{define "space-settings"}}
+<form class="rename" method="post">
+  <label for="space-name">{{t "Space name"}}</label>
+  <div class="stack">
+    <input id="space-name" name="name" required value="{{.Space.Name}}">
+    <button name="action" value="rename-space">{{t "Save"}}</button>
+  </div>
+</form>
+<section class="space-settings">
+  <h3>{{t "Storage usage"}}</h3>
+  <dl>
+    <dt>{{t "Stored originals"}}</dt><dd>{{formatSize .Usage.Size}}</dd>
+    <dt>{{t "Previews and thumbnails"}}</dt><dd>{{formatSize .Usage.PreviewBytes}}</dd>
+    <dt>{{t "Total"}}</dt><dd>{{formatSize .Usage.Total}}</dd>
+  </dl>
+  <p class="meta">{{t "Includes items in trash."}}</p>
+</section>
+{{end}}
+
+{{define "album-settings"}}
+{{$hot := eq .Album.State "hot"}}
+{{if $hot}}
+<form class="rename" method="post">
+  <label for="album-title">{{t "Album title"}}</label>
+  <div class="stack">
+    <input id="album-title" name="name" required value="{{.Album.Name}}">
+    <button name="action" value="rename">{{t "Save"}}</button>
+  </div>
+</form>
+{{end}}
+{{if .Manage}}
+<section>
+  {{if not $hot}}<p class="meta">{{.Album.Name}}</p>{{end}}
+  <h3>{{t "Storage"}}</h3>
+  {{if $hot}}
+  <p class="meta">S3 Standard</p>
+  <details class="archive-picker">
+    <summary>{{t "Archive"}}</summary>
+    <form class="archive-options" method="post" data-confirm="{{t "Archive originals? Restore the album before adding more photos."}}">
+      <fieldset>
+        <legend>{{t "Archive originals in Glacier"}}</legend>
+        {{range .ArchiveOptions}}
+        <label>
+          <input type="radio" name="archive-class" data-class-name="{{.Name}}" value="{{.Class}}" {{if eq .Class "GLACIER"}}checked{{end}} required>
+          <span><strong>{{.Name}}</strong><small>{{t .Access}}</small><small>{{t .Minimum}}</small></span>
+        </label>
+        {{end}}
+      </fieldset>
+      <p class="meta">{{t "Previews stay available. Restoring or deleting early may incur extra charges."}}</p>
+      <button name="action" value="archive">{{t "Archive originals"}}</button>
+    </form>
+  </details>
+  {{else}}
+  {{if eq .Album.State "glacier"}}
+  <p>{{.Album.ArchiveOption.Name}}</p>
+  <p class="meta">{{t .Album.ArchiveOption.Access}}</p>
+  {{else}}<p>{{t .Album.State}}</p>{{end}}
+  {{if not .Busy}}
+  <form method="post">
+    <p class="meta">{{t "Return all originals to S3 Standard. Retrieval and early deletion charges may apply."}}</p>
+    <button name="action" value="restore">{{t "Restore originals"}}</button>
+  </form>
+  {{end}}
+  {{end}}
+</section>
+{{end}}
+{{if or $hot (eq .Album.State "glacier")}}
+<form class="album-removal" method="post" data-confirm="{{t "Move this album and its contents to trash?"}}">
+  <button class="danger" name="action" value="album-trash">{{t "Move album to trash"}}</button>
+  <p class="meta">{{t "The album and its contents will be permanently deleted after 30 days."}}</p>
+</form>
+{{end}}
+{{end}}
 
 {{define "space"}}
 <div class="heading">
@@ -153,20 +251,7 @@
   </details>
   {{end}}
   {{if eq .Space.Role "owner"}}
-  <details class="space-settings" name="space-tools">
-    <summary class="outline">{{t "Settings"}}</summary>
-    <div class="panel">
-      <strong>{{t "Storage usage"}}</strong>
-      <p class="meta">{{t "Stored originals"}} · {{formatSize .Usage.Size}} · {{t "Previews and thumbnails"}} · {{formatSize .Usage.PreviewBytes}} {{t "(including trash)"}}</p>
-      <form method="post">
-        <label for="space-name"><strong>{{t "Rename space"}}</strong></label>
-        <div class="stack">
-          <input id="space-name" name="name" required value="{{.Space.Name}}">
-          <button name="action" value="rename-space">{{t "Save"}}</button>
-        </div>
-      </form>
-    </div>
-  </details>
+  {{template "settings" .}}
   {{end}}
 </div>
 <nav class="tabs">
@@ -285,13 +370,9 @@
     </form>
     <script defer src="{{$.Prefix}}/upload.js"></script>
   </details>
-  <details class="album-edit" name="album-tools">
-    <summary class="outline">{{t "Edit"}}</summary>
-    <form class="panel stack" method="post">
-      <label>{{t "Album title"}}<input name="name" required value="{{.Album.Name}}"></label>
-      <button name="action" value="rename">{{t "Save"}}</button>
-    </form>
-  </details>
+  {{end}}
+  {{if or (and .Edit $hot) (and .Manage (or (eq .Album.State "glacier") (and (eq .Album.State "failed") (not .Busy))))}}
+  {{template "settings" .}}
   {{end}}
 </div>
 {{if .ExportURL}}<a class="zip-export btn" href="{{.ExportURL}}">{{t "Download ZIP"}}</a>
@@ -417,56 +498,6 @@
   {{end}}
 {{end}}
 {{end}}
-{{end}}
-
-{{define "album-footer"}}
-{{$hot := eq .Album.State "hot"}}
-<footer class="album-footer">
-  {{$restore := and (not .Busy) (or (eq .Album.State "glacier") (eq .Album.State "failed"))}}
-  {{if and .Manage (or $hot $restore)}}
-  <details name="album-footer">
-    <summary>
-      <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></svg>
-      {{if $hot}}{{t "Archive"}}{{else}}{{t "Restore"}}{{end}}
-    </summary>
-    {{if $hot}}
-    <form class="archive-options" method="post" data-confirm="{{t "Archive originals? Restore the album before adding more photos."}}">
-      <fieldset>
-        <legend>{{t "Archive originals in Glacier"}}</legend>
-        {{range .ArchiveOptions}}
-        <label>
-          <input type="radio" name="archive-class" data-class-name="{{.Name}}" value="{{.Class}}" {{if eq .Class "GLACIER"}}checked{{end}} required>
-          <span><strong>{{.Name}}</strong><small>{{t .Access}}</small><small>{{t .Minimum}}</small></span>
-        </label>
-        {{end}}
-      </fieldset>
-      <p class="meta">{{t "Previews stay available. Restoring or deleting early may incur extra charges."}}</p>
-      <button name="action" value="archive">{{t "Archive originals"}}</button>
-    </form>
-    {{else}}
-    <form method="post">
-      <p>{{t "Return all originals to S3 Standard. Retrieval and early deletion charges may apply."}}</p>
-      <button name="action" value="restore">{{t "Restore originals"}}</button>
-    </form>
-    {{end}}
-  </details>
-  {{end}}
-  <a class="gallery-trash" href="{{.Path}}&amp;view=trash">
-    <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>
-    {{t "Trash"}}
-  </a>
-  {{if or $hot (and .Manage (eq .Album.State "glacier"))}}
-  <details name="album-footer">
-    <summary>
-      <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4m4 0h8M4 17h8m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></svg>
-      {{t "Settings"}}
-    </summary>
-    <form method="post" data-confirm="{{t "Move this album and its contents to trash?"}}">
-      <button class="danger" name="action" value="album-trash">{{t "Move album to trash for 30 days"}}</button>
-    </form>
-  </details>
-  {{end}}
-</footer>
 {{end}}
 
 {{define "trash"}}

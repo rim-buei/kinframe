@@ -38,7 +38,9 @@ func TestGalleryPermissions(t *testing.T) {
 				t.Error("trash link should follow pagination")
 			}
 			hot := tc.state == stateHot
+			settings := (hot && tc.edit) || tc.manage
 			for token, want := range map[string]bool{
+				`data-settings>`: settings, `value="rename"`: hot && tc.edit, `value="album-trash"`: settings,
 				`class="gallery-trash"`: tc.edit, `class="select-start"`: hot, `class="select-end"`: hot, ">Photos and videos": false,
 				"Share album": true, "Share link": true, "Save files": hot, "Save or send files": hot, "Save / Share": false, "Create 14-day link": false,
 				">Original</a>": false, `data-original="/?space=S-family&amp;album=A-trip&amp;file=M-photo&amp;view=original"`: hot, `href="/?space=S-family&amp;album=A-trip&amp;file=M-video&amp;view=original"`: hot,
@@ -171,5 +173,18 @@ func TestArchiveControls(t *testing.T) {
 	ui.Album.State = stateRestoring
 	if ui.Album.OriginalsAvailable() {
 		t.Error("originals unlocked during restore")
+	}
+}
+
+func TestSpaceSettings(t *testing.T) {
+	ui := screen{User: session{User: "U-test"}, Space: membership{metadata: metadata{SK: "S-test"}, Role: roleOwner}, Usage: spaceUsage{Size: 1200000, PreviewBytes: 300000}}
+	var out bytes.Buffer
+	if err := page.Execute(&out, ui); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"Space settings", "1.2 MB", "300 kB", "1.5 MB", "Includes items in trash."} {
+		if !strings.Contains(out.String(), s) {
+			t.Errorf("missing %s", s)
+		}
 	}
 }

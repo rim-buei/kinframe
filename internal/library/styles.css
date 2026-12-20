@@ -111,14 +111,12 @@ main.wrap { padding-block: clamp(30px, 4vw, 60px) 80px; }
 .heading > h1 { align-self: center; }
 .heading > :is(h1,.title-block) { grid-row: 1; grid-column: 1; }
 .heading > details, .select-mode, .heading > details::details-content, .select-mode::details-content { display: contents; }
-.heading > details > summary, .select-mode > summary { grid-row: 1; }
+.heading > details > summary, .heading > .settings-trigger, .select-mode > summary { grid-row: 1; }
 .heading > .create > summary, .select-mode > summary { grid-column: -2; }
-.panel, .upload-panel, .create form, #selection {
+.upload-panel, .create form, #selection {
   grid-column: 1 / -1; grid-row: 2; margin-top: 10px;
   border-radius: 10px; padding: 20px; background: var(--soft);
 }
-.album-edit .stack { display: grid; justify-items: start; }
-.album-edit label { width: min(100%, 620px); }
 .flash, [data-invite] { background: var(--soft); padding: 14px 18px; border-radius: var(--radius); margin-bottom: 20px; }
 .flash-err, [data-state=failed], [data-state=blocked] { color: var(--danger); }
 .token a, .flash a, [data-results] a { text-decoration: underline; }
@@ -264,19 +262,19 @@ html:has(.viewer[open]) { overflow: hidden; }
     gap: 12px 6px; align-items: center; margin-bottom: 12px;
   }
   .album-header:has(.upload) > :is(.heading, .gallery-tools) { display: contents; }
-  .album-header:has(.upload) :is(.title-block, form, #selection, .flash) {
+  .album-header:has(.upload) :is(.title-block, .upload-panel, .settings-panel, #selection, .flash) {
     grid-column: 1 / -1; grid-row: auto; margin-block: 0; min-width: 0;
   }
   .album-header:has(.upload) .title-block { grid-row: 1; }
-  .album-header:has(.upload) summary {
+  .album-header:has(.upload) :is(.heading > details > summary, .settings-trigger, .select-mode > summary) {
     grid-row: 2; min-height: 44px; min-width: 44px;
     font-size: 13px; gap: 4px; padding-inline: 8px;
   }
   .album-header .upload summary { grid-column: 1; }
-  .album-header .album-edit summary { grid-column: 2; }
+  .album-header .settings-trigger { grid-column: 2; }
   .album-header .select-mode summary { justify-self: end; }
   .album-header:has(.upload) .select-start { gap: 4px; }
-  .panel, .upload-panel, .create form { padding: 14px; }
+  .upload-panel, .create form { padding: 14px; }
   .tabs { font-size: 13px; }
   .upload-panel input[type=file] { flex-basis: 100%; }
   .outline, .primary { padding-inline: 12px; }
@@ -286,7 +284,7 @@ html:has(.viewer[open]) { overflow: hidden; }
 }
 @media (max-width: 350px) {
   .album-header:has(.upload) { column-gap: 4px; }
-  .album-header:has(.upload) summary { padding-inline: 4px; }
+  .album-header:has(.upload) :is(.heading > details > summary, .settings-trigger, .select-mode > summary) { padding-inline: 4px; }
 }
 @media (max-width: 40rem) {
   .media-item:nth-child(3n+2) .menu { left: -100%; right: -100%; margin-inline: auto; }
@@ -332,13 +330,11 @@ html:has(#save-files[open]) { overflow: hidden; }
 .album-order label { color: var(--muted); }
 .album-order select { min-width: 0; max-width: 100%; }
 
-.space-settings form { max-width: 540px; margin-top: 20px; }
-.space-settings .stack { margin-top: 8px; }
 @media (max-width: 600px) {
   .space .heading { grid-template-columns: auto auto minmax(0, 1fr); }
   .space .heading > h1 { grid-column: 1 / -1; margin-bottom: 8px; }
-  .space .heading > details > summary { grid-row: 2; grid-column: auto; }
-  .space .heading .create form, .space-settings .panel { grid-row: 3; }
+  .space .heading > details > summary, .space .settings-trigger { grid-row: 2; grid-column: auto; }
+  .space .heading .create form, .space .heading .settings-panel { grid-row: 3; }
 }
 
 .viewer-bar [data-save-current] { background: var(--ink); color: white; }
@@ -364,22 +360,56 @@ html:has(#save-files[open]) { overflow: hidden; }
 .account .language select { width: 100%; min-width: 0; }
 .account .language { border-bottom: 1px solid var(--line); }
 
-.album-footer {
-  display: flex; flex-wrap: wrap; align-items: center;
-  column-gap: clamp(12px, 4vw, 32px);
-}
-.album-footer details, .album-footer details::details-content { display: contents; }
-.album-footer :is(summary, a) {
+.gallery-trash {
   display: inline-flex; gap: 6px; align-items: center; min-height: 44px;
-  font-size: 14px; font-weight: 500; color: var(--muted); list-style: none;
+  font-size: 14px; font-weight: 500; color: var(--muted);
 }
-.album-footer :is(summary, a):hover, .album-footer [open] summary {
-  color: var(--ink); text-decoration: none;
+.gallery-trash:hover { color: var(--ink); text-decoration: none; }
+
+.settings-trigger { gap: 6px; }
+[data-settings] > .settings-panel { grid-column: 1 / -1; grid-row: 2; }
+.settings-dialog {
+  width: min(480px, 100% - 32px); max-height: 88dvh; padding: 0;
+  border: 0; border-radius: 16px; color: var(--ink); background: white;
+  overscroll-behavior: contain; box-shadow: 0 16px 60px #0002;
 }
-.album-footer [open] summary { box-shadow: inset 0 -2px currentColor; }
-.album-footer form { order: 1; flex: 0 0 100%; padding-top: 16px; min-width: 0; }
-/* Keep the form on its own flex line even on wide screens. */
-.archive-options > :is(fieldset, .meta) { max-width: 640px; }
+.settings-dialog::backdrop { background: #1117; }
+html:has(.settings-dialog[open]) { overflow: hidden; }
+.settings-panel { padding: 0 24px 24px; }
+.settings-panel > header {
+  display: flex; justify-content: space-between; align-items: center;
+  background: white; padding: 14px 0; position: sticky; top: 0; z-index: 1;
+}
+.settings-panel h2 { margin: 0; }
+.settings-panel [data-settings-close] {
+  font-size: 24px; font-weight: 400; padding: 0; width: 44px; min-height: 44px;
+  color: var(--muted); background: transparent; border: none; margin-right: -10px;
+}
+.settings-panel [data-settings-close]:hover { background: var(--soft); }
+.settings-panel h3, .rename label { font-size: 15px; font-weight: 600; margin: 0; }
+.rename .stack { margin-top: 8px; }
+.rename .stack input { flex: 1; font-size: 16px; }
+.settings-panel > :is(section, form) + :is(section, form) {
+  margin-top: 22px; border-top: 1px solid var(--line); padding-top: 20px;
+}
+.settings-panel section form > button { margin-top: 14px; }
+.space-settings dl { display: grid; grid-template-columns: 1fr auto; margin: 10px 0; font-size: 14px; }
+.space-settings :is(dt, dd) { margin: 0; padding-block: 4px; }
+.space-settings dd { text-align: right; font-variant-numeric: tabular-nums; }
+.space-settings :is(dt, dd):nth-last-child(-n+2) {
+  font-weight: 600; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line);
+}
+.archive-picker summary { list-style: none; font-size: 14px; margin-top: 4px; }
+.archive-picker summary::before { content: "›"; display: inline-block; margin-right: 8px; }
+.archive-picker[open] summary::before { transform: rotate(90deg); }
+@media (max-width: 760px) {
+  .settings-dialog {
+    width: 100%; max-width: 100%; max-height: 90dvh;
+    margin: auto 0 0; border-radius: 18px 18px 0 0;
+  }
+  .settings-panel { padding: 0 18px calc(22px + env(safe-area-inset-bottom)); }
+  .settings-panel > header { padding-block: 10px; }
+}
 .archive-options fieldset { border: none; min-width: 0; }
 .archive-options legend { font-weight: 600; padding: 0; }
 .archive-options label {
@@ -389,9 +419,4 @@ html:has(#save-files[open]) { overflow: hidden; }
 .archive-options label:has(:checked) { border-color: var(--ink); background: var(--soft); }
 .archive-options input { width: 17px; height: 17px; flex: none; margin: 2px 0 0; cursor: pointer; }
 .archive-options small { display: block; color: var(--muted); margin-top: 3px; }
-.archive-options button { margin-top: 16px; }
 .state { max-width: calc(100% - 20px); }
-@media (max-width: 370px) {
-  .album-footer { column-gap: 10px; }
-  .album-footer :is(summary, a) { gap: 4px; font-size: 13px; }
-}
