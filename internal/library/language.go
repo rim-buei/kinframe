@@ -26,8 +26,16 @@ func localizedTemplate(lang string) *template.Template {
 		return s
 	}
 	return template.Must(template.New("library").Funcs(template.FuncMap{
-		"hidden": album.hidden, "formatSize": formatSize, "t": translate, "lang": func() string { return lang },
+		"hidden": album.hidden, "formatSize": formatSize, "formatCount": formatCount, "t": translate, "lang": func() string { return lang },
 	}).Parse(markup))
+}
+
+func formatCount(n int64) string {
+	s := strconv.FormatInt(n, 10)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
 }
 
 // Preserve the browser's ordering when quality weights are equal.

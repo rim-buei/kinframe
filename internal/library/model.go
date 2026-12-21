@@ -41,6 +41,8 @@ type invitation struct {
 type spaceUsage struct {
 	metadata
 	Size, PreviewBytes int64
+	Photos, Videos     int64
+	CountsReady        bool
 }
 
 type task struct {

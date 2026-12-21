@@ -63,6 +63,7 @@ func TestGalleryPermissions(t *testing.T) {
 				`data-exit`: hot || tc.edit, `data-actions`: hot || tc.edit, `data-all`: hot || tc.edit,
 				`data-viewer-trash`: hot && tc.edit, `data-zoom`: false, `data-info`: true,
 				`data-settings>`: settings, `value="rename"`: hot && tc.edit, `value="album-trash"`: settings,
+				`class="usage"`:         settings,
 				`class="gallery-trash"`: tc.edit, `class="select-mode"`: false, `class="select-start"`: false, `data-edit-date`: tc.edit, ">Photos and videos": false,
 				`aria-label="Select Beach.jpg"`: hot || tc.edit, `aria-label="Select Trip.mp4"`: hot || tc.edit,
 				"Share album": true, "Share link": true, "Save files": hot, "Save or send files": hot, "Save / Share": false, "Create 14-day link": false,
@@ -199,13 +200,29 @@ func TestArchiveControls(t *testing.T) {
 	}
 }
 
+func TestAccountedUsage(t *testing.T) {
+	var u spaceUsage
+	for _, m := range []mediaItem{
+		{task: task{State: stateReady}, Accounted: true, Size: 100, PreviewBytes: 10},
+		{task: task{State: stateTrash}, Accounted: true, Size: 200, PreviewBytes: 20, Kind: "video"},
+		{task: task{State: statePurging}, Accounted: true, Size: 300, PreviewBytes: 30, Kind: "video"},
+		{task: task{State: stateFailed}, Size: 400, Kind: "photo"},
+		{task: task{State: stateDeleted}, Size: 500, Kind: "video"},
+	} {
+		u.add(m)
+	}
+	if u.Photos != 1 || u.Videos != 2 || u.Total() != 660 {
+		t.Fatal(u)
+	}
+}
+
 func TestSpaceSettings(t *testing.T) {
-	ui := screen{User: session{User: "U-test"}, Space: membership{metadata: metadata{SK: "S-test"}, Role: roleOwner}, Usage: spaceUsage{Size: 1200000, PreviewBytes: 300000}}
+	ui := screen{User: session{User: "U-test"}, Space: membership{metadata: metadata{SK: "S-test"}, Role: roleOwner}, Usage: spaceUsage{Size: 1200000, PreviewBytes: 300000, Photos: 1234567, Videos: 42}}
 	var out bytes.Buffer
 	if err := page.Execute(&out, ui); err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{"Space settings", "1.2 MB", "300 kB", "1.5 MB", "Includes items in trash."} {
+	for _, s := range []string{"Space settings", "Photos</dt><dd>1,234,567", "Videos</dt><dd>42", "1.2 MB", "300 kB", "1.5 MB", "Counts and storage include items in trash."} {
 		if !strings.Contains(out.String(), s) {
 			t.Errorf("missing %s", s)
 		}

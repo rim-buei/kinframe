@@ -432,10 +432,17 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
   margin-top: 22px; border-top: 1px solid var(--line); padding-top: 20px;
 }
 .settings-panel section form > button { margin-top: 14px; }
-.space-settings dl { display: grid; grid-template-columns: 1fr auto; margin: 10px 0; font-size: 14px; }
-.space-settings :is(dt, dd) { margin: 0; padding-block: 4px; }
-.space-settings dd { text-align: right; font-variant-numeric: tabular-nums; }
-.space-settings :is(dt, dd):nth-last-child(-n+2) {
+.usage dl { display: grid; margin: 10px 0; font-size: 14px; }
+.usage dd { margin: 0; font-variant-numeric: tabular-nums; }
+.media-counts { grid-template-columns: 1fr 1fr; background: var(--soft); border-radius: var(--radius); padding: 10px 0; }
+.media-counts div { padding-inline: 14px; }
+.media-counts div + div { border-left: 1px solid var(--line); }
+.media-counts dt { color: var(--muted); font-size: 13px; }
+.media-counts dd { font-size: 20px; font-weight: 600; }
+.storage-sizes { grid-template-columns: 1fr auto; column-gap: 8px; }
+.storage-sizes :is(dt, dd) { padding-block: 4px; }
+.storage-sizes dd { text-align: right; }
+.storage-sizes :is(dt, dd):nth-last-child(-n+2) {
   font-weight: 600; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line);
 }
 .archive-picker summary { list-style: none; font-size: 14px; margin-top: 4px; }

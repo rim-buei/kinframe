@@ -203,16 +203,24 @@
     <button name="action" value="rename-space">{{t "Save"}}</button>
   </div>
 </form>
-<section class="space-settings">
+{{template "usage" .}}
+{{template "auto-archive" .}}
+{{end}}
+
+{{define "usage"}}
+<section class="usage">
   <h3>{{t "Storage usage"}}</h3>
-  <dl>
+  <dl class="media-counts">
+    <div><dt>{{t "Photos"}}</dt><dd>{{formatCount .Usage.Photos}}</dd></div>
+    <div><dt>{{t "Videos"}}</dt><dd>{{formatCount .Usage.Videos}}</dd></div>
+  </dl>
+  <dl class="storage-sizes">
     <dt>{{t "Stored originals"}}</dt><dd>{{formatSize .Usage.Size}}</dd>
     <dt>{{t "Previews and thumbnails"}}</dt><dd>{{formatSize .Usage.PreviewBytes}}</dd>
     <dt>{{t "Total"}}</dt><dd>{{formatSize .Usage.Total}}</dd>
   </dl>
-  <p class="meta">{{t "Includes items in trash."}}</p>
+  <p class="meta">{{t "Counts and storage include items in trash."}}</p>
 </section>
-{{template "auto-archive" .}}
 {{end}}
 
 {{define "unset-cover"}}
@@ -240,10 +248,11 @@
 </section>
 {{end}}
 {{end}}
+{{template "usage" .}}
 {{if .Manage}}
 <section>
   {{if not $hot}}<p class="meta">{{.Album.Name}}</p>{{end}}
-  <h3>{{t "Storage"}}</h3>
+  <h3>{{t "Storage class"}}</h3>
   {{if $hot}}
   <p class="meta">S3 Standard</p>
   <details class="archive-picker">

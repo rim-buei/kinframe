@@ -108,6 +108,11 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		}
 		a.notify(ctx, job)
 		path += "&export=" + job.SK
+	} else if action == "move" {
+		// Invalidate any concurrent initial count spanning both albums.
+		if err := a.commit(ctx, al.Space, spaceUsage{}, writes...); err != nil {
+			return err
+		}
 	} else if err := a.save(ctx, writes...); err != nil {
 		return err
 	}

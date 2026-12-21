@@ -187,7 +187,13 @@ func runTask[T item, P interface {
 		r.Attempts = 0
 	}
 	before, after := usageOf(original), usageOf(row)
-	if err = a.commit(ctx, r.Space, after.Size-before.Size, after.PreviewBytes-before.PreviewBytes, row); err != nil {
+	if before == after {
+		err = a.save(ctx, row)
+	} else {
+		delta := spaceUsage{Size: after.Size - before.Size, PreviewBytes: after.PreviewBytes - before.PreviewBytes, Photos: after.Photos - before.Photos, Videos: after.Videos - before.Videos}
+		err = a.commit(ctx, r.Space, delta, row)
+	}
+	if err != nil {
 		return err
 	}
 	if exhausted {
@@ -200,10 +206,11 @@ func runTask[T item, P interface {
 }
 
 func usageOf(row item) spaceUsage {
-	if m, ok := row.(mediaItem); ok && m.Accounted {
-		return spaceUsage{Size: m.Size, PreviewBytes: m.PreviewBytes}
+	var usage spaceUsage
+	if m, ok := row.(mediaItem); ok {
+		usage.add(m)
 	}
-	return spaceUsage{}
+	return usage
 }
 
 func (a *app) albumStep(ctx context.Context, r *album) error {

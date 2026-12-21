@@ -115,6 +115,8 @@ func (a *app) timelinePage(ctx context.Context, ui *screen, after string) error 
 			return err
 		}
 		for _, m := range rows {
+			// Count the entire album before filtering or slicing the timeline.
+			ui.Usage.add(m)
 			// Keep the automatic link preview consistent with the album cover.
 			if m.State == stateReady {
 				ui.PreviewItem = max(ui.PreviewItem, m.SK)

@@ -139,10 +139,11 @@ func TestCloudWorkflow(t *testing.T) {
 			if !strings.Contains(body, "Family2027") || strings.Contains(body, "Family2026") {
 				t.Fatal("stale space name", p)
 			}
-			for _, marker := range []string{"rename-space", "Storage usage", "space-settings"} {
-				if strings.Contains(body, marker) != (p == space && who == "owner") {
-					t.Fatalf("incorrect visibility of %s", marker)
-				}
+			if strings.Contains(body, "rename-space") != (p == space && who == "owner") {
+				t.Fatal("incorrect visibility of space settings")
+			}
+			if strings.Contains(body, "Storage usage") != (p == albumURL || (p == space && who == "owner")) {
+				t.Fatal("incorrect visibility of storage usage")
 			}
 		}
 	}
@@ -239,6 +240,17 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("usage after duplicate import", usage)
 	}
 	checkStatus(stateReady)
+	checkUsage := func(path string, photos, videos int, size int64) {
+		t.Helper()
+		body := request(path, "", "owner", 200).Body.String()
+		for _, want := range []string{fmt.Sprintf("Photos</dt><dd>%d</dd>", photos), fmt.Sprintf("Videos</dt><dd>%d</dd>", videos), "Total</dt><dd>" + formatSize(size) + "</dd>"} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("missing %q in %s", want, path)
+			}
+		}
+	}
+	checkUsage(space, 1, 0, usage.Total())
+	checkUsage(albumURL, 1, 0, usage.Total())
 	albumDates := func(sk string) captureDates {
 		t.Helper()
 		body := request(space+"&sort=captured", "", "owner", 200).Body.String()
@@ -538,6 +550,25 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("missing move destination beyond page one")
 	}
 	request(albumURL, "action=move&item="+signed.ID+"&target="+to, "owner", 303)
+	checkUsage(albumURL, 0, 0, 0)
+	checkUsage(target, 1, 0, usage.Total())
+	checkUsage(space+"&sort=name", 1, 0, usage.Total())
+	// Simulate an existing space with byte totals only. A trashed album
+	// outside the first page still contributes to the initial count.
+	request(target, "action=album-trash", "owner", 303)
+	_, err = a.db.UpdateItem(ctx, &dynamodb.UpdateItemInput{
+		TableName: &a.table, Key: key(m.Space, "usage"),
+		UpdateExpression:         aws.String("REMOVE #photos, #videos, CountsReady, Rev"),
+		ExpressionAttributeNames: map[string]string{"#photos": "Photos", "#videos": "Videos"},
+	})
+	check(err)
+	checkUsage(space+"&sort=name", 1, 0, usage.Total())
+	migrated, err := get[spaceUsage](ctx, &a, m.Space, "usage")
+	check(err)
+	if !migrated.CountsReady || migrated.Photos != 1 || migrated.Videos != 0 {
+		t.Fatal("missing existing item counts", migrated)
+	}
+	request(target, "action=album-undo", "owner", 303)
 	checkFirst("", "Winter")
 	if albumDates(al) != (captureDates{}) || albumDates(to) != originalDates {
 		t.Fatal("dates after move")
@@ -549,6 +580,8 @@ func TestCloudWorkflow(t *testing.T) {
 	request(target, "action=set-cover&item="+signed.ID, "owner", 303)
 	for _, action := range []string{"trash", "undo", "trash", "purge"} {
 		request(target, "action="+action+"&item="+signed.ID, "owner", 303)
+		checkUsage(target, 1, 0, usage.Total())
+		checkUsage(space, 1, 0, usage.Total())
 		if action == "undo" && albumDates(to) != originalDates {
 			t.Fatal("dates after restore")
 		}
@@ -568,6 +601,8 @@ func TestCloudWorkflow(t *testing.T) {
 		}
 	}
 	run(to, signed.ID)
+	checkUsage(target, 0, 0, 0)
+	checkUsage(space, 0, 0, 0)
 	m, err = get[mediaItem](ctx, &a, to, signed.ID)
 	check(err)
 	remaining, err := client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: &a.bucket, Prefix: aws.String("spaces/" + m.Space + "/media/" + m.SK + "/")})

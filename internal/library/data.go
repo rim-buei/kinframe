@@ -78,19 +78,19 @@ func loadItem[T item](ctx context.Context, a *app, pk, sk string) (T, error) {
 
 // Each write checks the revision read by the caller. Related writes commit together.
 func (a *app) save(ctx context.Context, rows ...item) error {
-	return a.commit(ctx, "", 0, 0, rows...)
+	return a.commit(ctx, "", spaceUsage{}, rows...)
 }
 
 // Maintain a per-space total in the same transaction as the final media state.
 // Moving files within a space never changes the total.
-func (a *app) commit(ctx context.Context, space string, originals, previews int64, rows ...item) error {
+func (a *app) commit(ctx context.Context, space string, delta spaceUsage, rows ...item) error {
 	var writes []d.TransactWriteItem
-	if originals != 0 || previews != 0 {
+	if space != "" {
 		writes = append(writes, d.TransactWriteItem{Update: &d.Update{
 			TableName: &a.table, Key: key(space, "usage"),
-			UpdateExpression:          aws.String("ADD #size :o, #previews :p"),
-			ExpressionAttributeNames:  map[string]string{"#size": "Size", "#previews": "PreviewBytes"},
-			ExpressionAttributeValues: attrs{":o": number(originals), ":p": number(previews)},
+			UpdateExpression:          aws.String("ADD #size :o, #previews :p, #photos :photos, #videos :videos, Rev :one"),
+			ExpressionAttributeNames:  map[string]string{"#size": "Size", "#previews": "PreviewBytes", "#photos": "Photos", "#videos": "Videos"},
+			ExpressionAttributeValues: attrs{":o": number(delta.Size), ":p": number(delta.PreviewBytes), ":photos": number(delta.Photos), ":videos": number(delta.Videos), ":one": number(1)},
 		}})
 	}
 	for _, row := range rows {
@@ -98,7 +98,7 @@ func (a *app) commit(ctx context.Context, space string, originals, previews int6
 		// Count a new upload only when its original and previews are ready.
 		// Bump the album revision so a concurrent archive check cannot use
 		// a media listing taken before this import completed.
-		if m, ok := row.(mediaItem); ok && originals > 0 && m.State == stateReady {
+		if m, ok := row.(mediaItem); ok && delta.Size > 0 && m.State == stateReady {
 			writes = append(writes, d.TransactWriteItem{Update: &d.Update{
 				TableName: &a.table, Key: key(m.Space, m.PK),
 				ConditionExpression:       aws.String("attribute_exists(PK)"),

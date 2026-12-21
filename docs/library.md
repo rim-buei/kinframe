@@ -25,15 +25,17 @@ to see your other spaces. A direct album link takes you to that album.
 | Viewer | Browse albums, share member links and download available originals. |
 | Editor | Everything a viewer can do, plus create and rename albums, upload, move and recover media, choose covers and manage active albums. |
 | Admin | Everything an editor can do, plus invite viewers and editors, manage selection links, archive, restore and permanently delete items. |
-| Owner | Everything an admin can do, plus invite admins, change roles, remove members, rename the space and see storage usage. |
+| Owner | Everything an admin can do, plus invite admins, change roles, remove members, rename the space and see space-wide storage usage. |
 
 To invite someone, open **Members**, choose a role and select **Create invite link**.
 Select **Copy link** and send it privately. Owners can expand a member’s row
 to change their role or remove them from the space.
 
-To rename the space or check
-usage, open **Settings** beside **New album**. The total combines originals,
-previews and thumbnails, including items in trash until deletion completes.
+Owners can open **Settings** beside **New album** to rename the space or
+check usage across all albums. Open **Settings** inside an album to see
+its own counts and storage usage. Both counts and storage include items
+and albums in trash until permanent deletion completes. Each photo or video
+counts once. Storage includes originals, previews and thumbnails.
 
 ## Organize an album
 

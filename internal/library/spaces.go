@@ -56,7 +56,7 @@ func (a *app) spacesPage(w http.ResponseWriter, r *http.Request, ui screen, acti
 	ui.Admin = owner.User == uid
 	if action == "space" && ui.Admin && name != "" {
 		sp := "S-" + id()
-		if err = a.save(ctx, membership{metadata: metadata{PK: uid, SK: sp}, Space: sp, Name: name, User: uid, Role: roleOwner}); err != nil {
+		if err = a.save(ctx, membership{metadata: metadata{PK: uid, SK: sp}, Space: sp, Name: name, User: uid, Role: roleOwner}, spaceUsage{metadata: metadata{PK: sp, SK: "usage"}, CountsReady: true}); err != nil {
 			return err
 		}
 		return a.redirect(w, r, "/?space="+sp)
@@ -174,6 +174,11 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 			break
 		}
 		cursor = next
+	}
+	if ui.Space.Role == roleOwner && !ui.Usage.CountsReady {
+		if err := a.initializeCounts(ctx, &ui); err != nil {
+			return err
+		}
 	}
 	// Only date ordering needs ranges outside the requested page.
 	byCapture := ui.Sort == "captured" || ui.Sort == "captured-asc"
