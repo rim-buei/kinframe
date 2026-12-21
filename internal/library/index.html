@@ -463,44 +463,33 @@
 {{else if eq .ExportState "export"}}<p class="zip-export flash">{{t "Preparing ZIP"}} · <a href="">{{t "Refresh"}}</a></p>
 {{else if .ExportState}}<p class="zip-export flash flash-err">{{t "Export failed"}}</p>{{end}}
 {{if .Busy}}<p class="flash">{{t "Processing"}} · <a href="{{.Path}}">{{t "Refresh status"}}</a></p>{{end}}
-<div class="gallery-tools" id="photos">
-  {{if and (or $readable $dates) .Media}}
-  <details class="select-mode">
-    <summary class="outline">
-      <span class="select-start">
-        <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
-        {{t "Select"}}
-      </span>
-      <span class="select-end">{{t "Cancel"}}</span>
-    </summary>
-    <form method="post" id="selection" class="stack">
-      <button hidden type="button" class="ghost" data-exit aria-label="{{t "Cancel"}}">×</button>
-      <output></output>
-      <label hidden><input type="checkbox" data-all> {{t "Select loaded"}}</label>
-      <button hidden type="button" class="ghost" data-actions aria-expanded="false" aria-controls="selection-actions">{{t "Actions"}}</button>
-      <div id="selection-actions">
-        {{if $readable}}
-        {{if not .Selection}}<button name="action" value="share-selection">{{template "link-icon"}}{{t "Share link"}}</button>{{end}}
-        <button type="button" data-save hidden>{{template "save-icon"}}{{t "Save files"}}</button>
-        <button class="ghost zip-export" name="action" value="zip">{{t "Download ZIP"}}<span> {{t "(up to 300 MiB)"}}</span></button>
-        {{end}}
-        {{if $dates}}<button type="button" class="ghost" data-edit-date hidden>
-          <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3"/></svg>
-          {{t "Edit date & time"}}
-        </button>{{end}}
-        {{if and .Edit $hot}}
-          <button class="danger" name="action" value="trash">{{t "Move to trash"}}</button>
-          {{if .Targets}}
-          <select name="target" aria-label="{{t "Destination album"}}">{{range .Targets}}<option value="{{.SK}}">{{.Name}}</option>{{end}}</select>
-          <button name="action" value="move">{{t "Move here"}}</button>
-          {{end}}
-        {{end}}
-      </div>
-    </form>
-  </details>
-  {{end}}
 </div>
-</div>
+{{if and (or $readable $dates) .Media}}
+<form method="post" id="selection" class="stack">
+  <button type="reset" class="ghost" data-exit aria-label="{{t "Cancel"}}">×</button>
+  <output></output>
+  <label hidden><input type="checkbox" data-all> {{t "Select loaded"}}</label>
+  <button hidden type="button" class="ghost" data-actions aria-expanded="false" aria-controls="selection-actions">{{t "Actions"}}</button>
+  <div id="selection-actions">
+    {{if $readable}}
+    {{if not .Selection}}<button name="action" value="share-selection">{{template "link-icon"}}{{t "Share link"}}</button>{{end}}
+    <button type="button" data-save hidden>{{template "save-icon"}}{{t "Save files"}}</button>
+    <button class="ghost zip-export" name="action" value="zip">{{t "Download ZIP"}}<span> {{t "(up to 300 MiB)"}}</span></button>
+    {{end}}
+    {{if $dates}}<button type="button" class="ghost" data-edit-date hidden>
+      <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3"/></svg>
+      {{t "Edit date & time"}}
+    </button>{{end}}
+    {{if and .Edit $hot}}
+      <button class="danger" name="action" value="trash">{{t "Move to trash"}}</button>
+      {{if .Targets}}
+      <select name="target" aria-label="{{t "Destination album"}}">{{range .Targets}}<option value="{{.SK}}">{{.Name}}</option>{{end}}</select>
+      <button name="action" value="move">{{t "Move here"}}</button>
+      {{end}}
+    {{end}}
+  </div>
+</form>
+{{end}}
 {{if and $readable .Media}}
 <dialog id="save-files" aria-labelledby="save-title">
   <h2 id="save-title">{{t "Save or send files"}}</h2>
@@ -596,7 +585,7 @@
 {{$hot := eq .Album.State "hot"}}
 {{$readable := .Album.OriginalsAvailable}}
 {{$dates := .CanEditDates}}
-<section class="media-grid" data-context="{{.Album.SK}}/{{.Album.State}}/{{.Album.OriginalsAvailable}}/{{.CanEditDates}}/{{.Edit}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}" data-empty="{{t "No photos or videos on this page."}}">
+<section id="photos" class="media-grid" data-context="{{.Album.SK}}/{{.Album.State}}/{{.Album.OriginalsAvailable}}/{{.CanEditDates}}/{{.Edit}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}" data-empty="{{t "No photos or videos on this page."}}">
   {{range .Media}}{{if eq .State "ready"}}
   {{with index $.MediaDays .SK}}{{if not .IsZero}}<h2 class="media-day"><time datetime="{{.Format "2006-01-02"}}">{{if eq lang "ja"}}{{.Format "2006年1月2日"}}{{else}}{{.Format "Mon, Jan 2, 2006"}}{{end}}</time></h2>{{end}}{{end}}
   <figure class="media-item" data-key="{{.SK}}">

@@ -104,16 +104,16 @@ main.wrap { padding-block: clamp(30px, 4vw, 60px) 80px; }
 .back::before { content: "←"; font-size: 18px; line-height: 1; }
 .trail { justify-content: space-between; }
 .trail .back { margin: 0; }
-.heading, .gallery-tools {
+.heading {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; gap: 10px;
 }
 .heading { margin-bottom: 32px; }
 .heading > h1 { align-self: center; }
 .heading > :is(h1,.title-block) { grid-row: 1; grid-column: 1; }
-.heading > details, .select-mode, .heading > details::details-content, .select-mode::details-content { display: contents; }
-.heading > details > summary, .heading > .settings-trigger, .select-mode > summary { grid-row: 1; }
-.heading > .create > summary, .select-mode > summary { grid-column: -2; }
-.upload-panel, .create form, #selection {
+.heading > details, .heading > details::details-content { display: contents; }
+.heading > details > summary, .heading > .settings-trigger { grid-row: 1; }
+.heading > .create > summary { grid-column: -2; }
+.upload-panel, .create form {
   grid-column: 1 / -1; grid-row: 2; margin-top: 10px;
   border-radius: 10px; padding: 20px; background: var(--soft);
 }
@@ -171,19 +171,11 @@ a.album-card:hover img, .media-item > a:hover img { filter: brightness(.93); }
 .upload-panel input[type=file] { background: transparent; padding: 0; border: 0; }
 input::file-selector-button { background: white; border: 1px solid #ccc; margin-right: 12px; padding: 10px 14px; border-radius: 7px; font: inherit; cursor: pointer; }
 .album .heading { margin-bottom: 16px; }
-.gallery-tools {
-  grid-template-columns: minmax(0,1fr) auto; align-items: center;
-  scroll-margin-top: 16px;
-}
-.gallery-tools:has(> .select-mode:not([hidden])) { margin-bottom: 12px; }
-.select-start { display: inline-flex; align-items: center; gap: 6px; }
-.select-mode summary { min-width: 96px; padding-inline: 12px; }
-.select-mode:not([open]) .select-end, .select-mode[open] .select-start { display: none; }
-#selection { margin-top: 0; padding: 12px; }
+.album:not(:has(.pick input:checked)) #selection { display: none; }
 #selection output { color: var(--muted); }
 #selection-actions { margin-left: auto; }
 #selection-actions select { max-width: min(100%, 250px); }
-#selection:has([data-exit]:not([hidden])) {
+#selection {
   position: fixed; inset: 0 0 auto; z-index: 6;
   background: white; border-radius: 0; box-shadow: 0 2px 12px #0002;
   max-height: 75dvh; overflow: auto; padding: 8px 12px;
@@ -191,12 +183,12 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
 #selection [data-exit] { font-size: 24px; width: 42px; padding: 0; border: none; }
 #selection [data-actions] { display: none; }
 @media (max-width: 1150px) {
-  #selection:has([data-exit]:not([hidden])) { gap: 6px; font-size: 13px; padding: 6px; }
+  #selection { gap: 6px; font-size: 13px; padding: 6px; }
   #selection [data-actions] { display: inline-flex; margin-left: auto; padding-inline: 10px; }
   #selection [data-actions][aria-expanded=false]:not([hidden]) + #selection-actions { display: none; }
   #selection-actions { width: 100%; }
 }
-.media-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
+.media-grid { scroll-margin-top: 16px; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
 .media-item { position: relative; min-width: 0; }
 .media-item > a, .video-tile { display: block; background: var(--soft); aspect-ratio: 1; border-radius: 5px; overflow: hidden; }
 .media-item img { width: 100%; height: 100%; display: block; object-fit: cover; }
@@ -222,14 +214,19 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
 .pick {
-  display: none; position: absolute; inset: 0 auto auto 0; z-index: 1;
+  position: absolute; inset: 0 auto auto 0; z-index: 1;
   padding: 10px; border-radius: 5px;
 }
+/* Keep the native checkbox in the tab order without intercepting taps. */
+.selectable .pick { opacity: 0; pointer-events: none; }
 @media (any-hover: hover) {
-  .selectable .media-item:hover .pick { display: block; }
+  .selectable .media-item:hover .pick { opacity: 1; pointer-events: auto; }
   .selectable .media-item:hover figcaption > strong { display: none; }
 }
-.album:has(.select-mode[open]) .pick { display: block; inset: 0; }
+.selectable .pick:has(:focus-visible) { opacity: 1; pointer-events: auto; outline: 3px solid #467ad6; }
+.media-item:has(.pick :focus-visible) figcaption > strong { display: none; }
+.media-grid:has(.pick :checked) .pick { opacity: 1; pointer-events: auto; inset: 0; }
+.media-grid:not(.selectable) .media-item:has(.pick) figcaption > strong { left: 48px; }
 .pick input[type=checkbox] {
   appearance: none; width: 24px; height: 24px; margin: 0;
   border-radius: 50%; border: 2px solid white; background: #1115;
@@ -243,8 +240,7 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
 .pick.preview { background: #467ad64d; }
 .pick:has(:checked) + a { background: #d9e7fd; }
 .pick:has(:checked) + a img { transform: scale(.91); border-radius: 5px; }
-.pick:focus-within { outline: 3px solid #467ad6; }
-.album:has(.select-mode[open]) :is(.photo-actions, .media-item figcaption > strong) { display: none; }
+.media-grid:has(.pick :checked) :is(.photo-actions, .media-item figcaption > strong) { display: none; }
 @media (hover: hover) {
   .media-item:not(:hover,:focus-within) .photo-actions:not([open]) { opacity: 0; }
 }
@@ -307,24 +303,16 @@ html:has(.viewer[open]) { overflow: hidden; }
   .media-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
   .media-item:nth-child(n) .menu { right: 0; left: auto; transform: none; }
   .media-item:nth-child(3n+1) .menu { right: auto; left: 0; }
-  /* Share one row across both tool groups in editable, active albums. */
-  .album-header:has(.upload) {
-    display: grid; grid-template-columns: auto auto minmax(0,1fr);
-    gap: 12px 6px; align-items: center; margin-bottom: 12px;
+  .album-header .heading:has(.upload) {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 12px 8px; align-items: center; margin-bottom: 12px;
   }
-  .album-header:has(.upload) > :is(.heading, .gallery-tools) { display: contents; }
-  .album-header:has(.upload) :is(.title-block, .upload-panel, .settings-panel, #selection, .flash) {
-    grid-column: 1 / -1; grid-row: auto; margin-block: 0; min-width: 0;
+  .album-header .heading:has(.upload) .title-block { grid-column: 1 / -1; }
+  .album-header .heading:has(.upload) > details > summary,
+  .album-header .heading:has(.upload) > .settings-trigger {
+    grid-row: 2; min-height: 44px;
   }
-  .album-header:has(.upload) .title-block { grid-row: 1; }
-  .album-header:has(.upload) :is(.heading > details > summary, .settings-trigger, .select-mode > summary) {
-    grid-row: 2; min-height: 44px; min-width: 44px;
-    font-size: 13px; gap: 4px; padding-inline: 8px;
-  }
-  .album-header .upload summary { grid-column: 1; }
-  .album-header .settings-trigger { grid-column: 2; }
-  .album-header .select-mode summary { justify-self: end; }
-  .album-header:has(.upload) .select-start { gap: 4px; }
+  .album-header .heading:has(.upload) :is(.upload-panel, .settings-panel) { grid-row: 3; margin-top: 0; }
   .upload-panel, .create form { padding: 14px; }
   .tabs { font-size: 13px; }
   .upload-panel input[type=file] { flex-basis: 100%; }
@@ -332,10 +320,6 @@ html:has(.viewer[open]) { overflow: hidden; }
   .viewer { padding: 6px; }
   .viewer-bar { gap: 2px; font-size: 13px; }
   .viewer-bar button { padding: 8px; font-size: 13px; }
-}
-@media (max-width: 350px) {
-  .album-header:has(.upload) { column-gap: 4px; }
-  .album-header:has(.upload) :is(.heading > details > summary, .settings-trigger, .select-mode > summary) { padding-inline: 4px; }
 }
 @media (max-width: 40rem) {
   .media-item:nth-child(3n+2) .menu { left: -100%; right: -100%; margin-inline: auto; }

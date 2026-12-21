@@ -344,18 +344,16 @@ const timeline = (() => {
 })();
 
 (() => {
-  const mode = document.querySelector(".select-mode");
-  if (!mode) return;
+  const form = document.querySelector("#selection");
+  if (!form) return;
   const items = [];
   const limit = 48;
   const limitMessage = localize("Select up to 48 items at a time.", "一度に選択できるのは48件までです。");
   const grid = document.querySelector(".media-grid");
   grid.classList.add("selectable");
-  const form = mode.querySelector("form");
-  const exit = form.querySelector("[data-exit]");
   const actions = form.querySelector("[data-actions]");
   const all = form.querySelector("[data-all]");
-  exit.hidden = actions.hidden = all.parentElement.hidden = false;
+  actions.hidden = false;
   const groups = new Map();
   let day;
   let selected = new Set();
@@ -391,14 +389,20 @@ const timeline = (() => {
       }
       return false;
     }
+    const count = checked.length;
+    if (Boolean(selected.size) !== Boolean(count)) {
+      for (const link of grid.querySelectorAll(".media-item > a")) link.inert = count > 0;
+    }
+    if (!count && form.contains(document.activeElement)) {
+      const target = items[anchor] ?? selected.values().next().value;
+      target?.focus({preventScroll: true});
+    }
     selected = new Set(checked);
     refreshGroups();
-    const count = checked.length;
     form.querySelector("output").textContent = count + localize(" selected", "件選択中");
     for (const button of form.querySelectorAll("#selection-actions button, [data-actions]")) button.disabled = !count;
     actions.setAttribute("aria-expanded", "false");
     preview(false);
-    mode.open = count > 0;
     if (!count) anchor = -1;
     return true;
   }
@@ -406,12 +410,11 @@ const timeline = (() => {
     for (const item of items) item.checked = false;
     update();
   }
-  exit.onclick = cancel;
-  actions.onclick = () => actions.setAttribute("aria-expanded", String(actions.getAttribute("aria-expanded") !== "true"));
-  mode.addEventListener("toggle", () => {
-    for (const link of grid.querySelectorAll(".media-item > a")) link.inert = mode.open;
-    if (!mode.open) cancel();
+  form.addEventListener("reset", event => {
+    event.preventDefault();
+    cancel();
   });
+  actions.onclick = () => actions.setAttribute("aria-expanded", String(actions.getAttribute("aria-expanded") !== "true"));
   function bindGroup(box, members) {
     groups.set(box, members);
     box.onchange = () => {
@@ -449,7 +452,7 @@ const timeline = (() => {
     };
   }
   document.addEventListener("keydown", event => {
-    if (!mode.open || document.querySelector("dialog[open]")) return;
+    if (!selected.size || document.querySelector("dialog[open]")) return;
     if (event.key === "Escape") cancel();
     if (event.key === "Shift") preview(true);
   });
@@ -536,7 +539,7 @@ const timeline = (() => {
         bindGroup(box, day.members);
       } else {
         const item = tile.querySelector(".pick input");
-        tile.querySelector("a").inert = mode.open;
+        tile.querySelector("a").inert = selected.size > 0;
         bindItem(item, items.push(item) - 1);
         if (day) {
           const n = day.members.push(item);
@@ -544,7 +547,6 @@ const timeline = (() => {
         }
       }
     }
-    mode.hidden = !items.length;
     if (batch === grid) update();
     else refreshGroups();
   });
