@@ -23,6 +23,7 @@ type screen struct {
 	SelectionExpiry           time.Time
 	PreviewItem, PreviewKey   string
 	LinksView                 bool
+	TimelineOnly              bool
 	Links                     []sharedSelection
 	Prefix                    string
 	Sort                      string
@@ -186,10 +187,14 @@ func (a *app) renderPage(w http.ResponseWriter, ui screen) error {
 		a.cookie(w, lastSpaceKey(ui.User.User), ui.Space.SK, 180*86400)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	tmpl := page
 	if ui.Language == "ja" {
-		return japanesePage.Execute(w, ui)
+		tmpl = japanesePage
 	}
-	return page.Execute(w, ui)
+	if ui.TimelineOnly {
+		return tmpl.ExecuteTemplate(w, "timeline", ui)
+	}
+	return tmpl.Execute(w, ui)
 }
 
 func formatSize(n int64) string {

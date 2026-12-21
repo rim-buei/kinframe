@@ -19,11 +19,92 @@ document.addEventListener("submit", event => {
   if (!window.confirm(name ? name + "\n\n" + question : question)) event.preventDefault();
 });
 
+// Initialize the original grid and each detached batch before inserting it.
+function onMedia(callback) {
+  const grid = document.querySelector(".media-grid");
+  if (!grid) return;
+  callback(grid);
+  grid.addEventListener("media-added", event => callback(event.detail));
+}
+
+const timeline = (() => {
+  const grid = document.querySelector(".media-grid");
+  const next = document.querySelector('.pager a[rel="next"]');
+  if (!grid?.dataset.after || !next) return;
+  const pager = next.parentElement;
+  const seen = new Set([...document.querySelectorAll("[data-key]")].map(node => node.dataset.key));
+  const observer = "IntersectionObserver" in window && new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) load();
+  }, {rootMargin: "0px 0px 600px"});
+  let pending;
+  async function append() {
+    const url = new URL(next.href);
+    url.searchParams.set("view", "timeline");
+    const response = await fetch(url, {redirect: "error", signal: AbortSignal.timeout?.(30000)});
+    if (!response.ok) throw new Error("Timeline unavailable");
+    const template = document.createElement("template");
+    template.innerHTML = await response.text();
+    const fragment = template.content;
+    const batch = fragment.querySelector(".media-grid");
+    if (!batch || batch.dataset.context !== grid.dataset.context || batch.dataset.after === grid.dataset.after) {
+      throw new Error("Timeline changed");
+    }
+    // A capture time may have changed since the preceding request.
+    for (const node of fragment.querySelectorAll("[data-key]")) {
+      if (seen.has(node.dataset.key)) node.remove();
+      else seen.add(node.dataset.key);
+    }
+    let day = grid.querySelector(".media-day:last-of-type time")?.dateTime;
+    for (const heading of batch.querySelectorAll(".media-day")) {
+      const date = heading.querySelector("time").dateTime;
+      if (day === date || !heading.nextElementSibling?.matches(".media-item")) heading.remove();
+      else day = date;
+    }
+    for (const status of fragment.querySelectorAll(".removed")) pager.before(status);
+    grid.dataset.after = batch.dataset.after;
+    if (grid.dataset.after) {
+      const target = new URL(next.href);
+      target.searchParams.set("after", grid.dataset.after);
+      next.href = target.href;
+    } else {
+      pager.remove();
+    }
+    grid.dispatchEvent(new CustomEvent("media-added", {detail: batch}));
+    grid.append(...batch.children);
+    return true;
+  }
+  function load() {
+    if (pending) return pending;
+    if (!grid.dataset.after) return Promise.resolve(false);
+    if (observer) observer.unobserve(pager);
+    next.textContent = localize("Loading…", "読み込み中…");
+    pending = append().then(() => {
+      next.textContent = localize("Load more", "さらに読み込む");
+      if (grid.dataset.after && observer) observer.observe(pager);
+      return true;
+    }).catch(() => {
+      // Keep the existing grid and selection. Retry only on an explicit click.
+      next.textContent = localize("Could not load more. Retry", "読み込めませんでした。再試行");
+      return false;
+    }).finally(() => { pending = null; });
+    return pending;
+  }
+  next.addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    load();
+  });
+  next.textContent = localize("Load more", "さらに読み込む");
+  pager.setAttribute("aria-live", "polite");
+  if (observer) observer.observe(pager);
+  return {load, hasMore: () => !!grid.dataset.after};
+})();
+
 (() => {
   const viewer = document.querySelector(".viewer");
   if (!viewer?.showModal) return;
 
-  const links = [...document.querySelectorAll("[data-photo], [data-video]")];
+  const links = [];
   const image = viewer.querySelector("img");
   const video = viewer.querySelector("video");
   const error = viewer.querySelector("[role=alert]");
@@ -41,7 +122,7 @@ document.addEventListener("submit", event => {
   const panel = viewer.querySelector(".photo-info");
   const list = panel.querySelector("dl");
   const prev = document.querySelector('.pager [rel="prev"]');
-  const next = document.querySelector('.pager [rel="next"]');
+
   function detail(label, value) {
     if (!value) return;
     const dt = document.createElement("dt");
@@ -114,15 +195,34 @@ document.addEventListener("submit", event => {
     video.load();
   }
 
-  function show(index, play = false) {
+  let request = 0;
+  function updatePosition() {
+    const more = timeline?.hasMore();
+    count.textContent = `${current + 1} / ${links.length}${more ? "+" : ""}`;
+    for (const button of steps) {
+      const target = current + Number(button.dataset.step);
+      button.disabled = (target < 0 && !prev) || (target >= links.length && !more);
+    }
+  }
+  async function show(index, play = false) {
+    const id = ++request;
     if (index < 0) return crossPage(prev, "view-last");
-    if (index >= links.length) return crossPage(next, "view-first");
+    while (index >= links.length && timeline?.hasMore()) {
+      count.textContent = localize("Loading…", "読み込み中…");
+      const ok = await timeline.load();
+      if (!viewer.open || request !== id) return;
+      if (!ok) {
+        count.textContent = localize("Load failed. Try Next again.", "読み込み失敗。次へで再試行");
+        return;
+      }
+    }
+    if (index >= links.length) return;
     stopVideo();
     current = index;
     const link = links[index];
     const movie = link.hasAttribute("data-video");
     if (save) save.querySelector("span").textContent = movie ? localize("Save video", "動画を保存") : localize("Save image", "画像を保存");
-    count.textContent = `${index + 1} / ${links.length}`;
+    updatePosition();
     const label = localize(
       `${movie ? "Video" : "Photo"} ${index + 1} of ${links.length}`,
       `${movie ? "動画" : "写真"}、全${links.length}件中${index + 1}件目`
@@ -147,24 +247,26 @@ document.addEventListener("submit", event => {
       image.alt = label;
       image.src = link.href;
     }
-    for (const button of steps) {
-      const target = index + Number(button.dataset.step);
-      button.disabled = (target < 0 && !prev) || (target >= links.length && !next);
-    }
   }
 
-  links.forEach((link, index) => {
-    link.addEventListener("click", event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      viewer.showModal();
-      show(index, true);
-    });
+  onMedia(batch => {
+    for (const link of batch.querySelectorAll("[data-photo], [data-video]")) {
+      const index = links.push(link) - 1;
+      link.addEventListener("click", event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        viewer.showModal();
+        show(index, true);
+      });
+    }
+    if (viewer.open) updatePosition();
   });
   viewer.addEventListener("close", () => {
     if (viewer.open) return;
+    request++;
     stopVideo();
     toggleInfo(false);
+    links[current]?.scrollIntoView({block: "nearest"});
   });
   video.addEventListener("error", () => {
     if (video.hidden || !video.hasAttribute("src")) return;
@@ -216,8 +318,8 @@ document.addEventListener("submit", event => {
   const openMenus = () => document.querySelectorAll(".account[open], .photo-actions[open]");
   // Let save.js bind the buttons first. Detach closed panels so WebKit
   // doesn't leave parts of the previous menu painted over the grid.
-  document.addEventListener("DOMContentLoaded", () => {
-    for (const menu of document.querySelectorAll(".photo-actions")) {
+  document.addEventListener("DOMContentLoaded", () => onMedia(batch => {
+    for (const menu of batch.querySelectorAll(".photo-actions")) {
       const panel = menu.querySelector(".menu");
       const sync = () => {
         if (!menu.open) panel.remove();
@@ -226,7 +328,7 @@ document.addEventListener("submit", event => {
       menu.addEventListener("toggle", sync);
       sync();
     }
-  });
+  }));
   document.addEventListener("click", event => {
     for (const menu of openMenus()) {
       if (!menu.contains(event.target)) menu.open = false;
@@ -244,9 +346,9 @@ document.addEventListener("submit", event => {
 (() => {
   const mode = document.querySelector(".select-mode");
   if (!mode) return;
-  const items = [...document.querySelectorAll(".pick input")];
-  mode.hidden = !items.length;
-  if (mode.hidden) return;
+  const items = [];
+  const limit = 48;
+  const limitMessage = localize("Select up to 48 items at a time.", "一度に選択できるのは48件までです。");
   const grid = document.querySelector(".media-grid");
   grid.classList.add("selectable");
   const form = mode.querySelector("form");
@@ -254,43 +356,51 @@ document.addEventListener("submit", event => {
   const actions = form.querySelector("[data-actions]");
   const all = form.querySelector("[data-all]");
   exit.hidden = actions.hidden = all.parentElement.hidden = false;
-  const groups = new Map([[all, items]]);
-  // Use the rendered headings so page boundaries and edited dates match the grid.
-  for (const heading of grid.querySelectorAll(".media-day")) {
-    const members = [];
-    for (let tile = heading.nextElementSibling; tile?.matches(".media-item"); tile = tile.nextElementSibling) {
-      members.push(tile.querySelector(".pick input"));
-    }
-    const label = document.createElement("label");
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    const count = document.createElement("span");
-    count.textContent = localize(members.length + " on this page", "このページの" + members.length + "件");
-    label.append(box, heading.querySelector("time"), count);
-    heading.append(label);
-    groups.set(box, members);
-  }
-
+  const groups = new Map();
+  let day;
+  let selected = new Set();
   let anchor = -1;
   let hover = -1;
+  let highlighted = [];
   function preview(shift) {
-    const show = shift && anchor >= 0 && hover >= 0;
-    items.forEach((item, i) => item.parentElement.classList.toggle("preview",
-      show && i >= Math.min(anchor, hover) && i <= Math.max(anchor, hover)));
+    for (const item of highlighted) item.parentElement.classList.remove("preview");
+    highlighted = [];
+    if (!shift || anchor < 0 || hover < 0) return;
+    highlighted = items.slice(Math.min(anchor, hover), Math.max(anchor, hover) + 1);
+    for (const item of highlighted) item.parentElement.classList.add("preview");
   }
-  function update() {
+  function refreshGroups() {
+    all.parentElement.hidden = items.length > limit;
     for (const [box, members] of groups) {
       const count = members.filter(item => item.checked).length;
-      box.checked = count === members.length;
+      box.checked = count > 0 && count === members.length;
       box.indeterminate = count > 0 && !box.checked;
     }
-    const count = items.filter(item => item.checked).length;
+  }
+  function update() {
+    const checked = items.filter(item => item.checked);
+    if (checked.length > limit) {
+      for (const item of items) item.checked = selected.has(item);
+      refreshGroups();
+      preview(false);
+      if (press) {
+        press.limited = true;
+        form.querySelector("output").textContent = localize(selected.size + " selected (max 48)", selected.size + "件選択中（上限48件）");
+      } else {
+        window.alert(limitMessage);
+      }
+      return false;
+    }
+    selected = new Set(checked);
+    refreshGroups();
+    const count = checked.length;
     form.querySelector("output").textContent = count + localize(" selected", "件選択中");
     for (const button of form.querySelectorAll("#selection-actions button, [data-actions]")) button.disabled = !count;
     actions.setAttribute("aria-expanded", "false");
     preview(false);
     mode.open = count > 0;
     if (!count) anchor = -1;
+    return true;
   }
   function cancel() {
     for (const item of items) item.checked = false;
@@ -302,11 +412,11 @@ document.addEventListener("submit", event => {
     for (const link of grid.querySelectorAll(".media-item > a")) link.inert = mode.open;
     if (!mode.open) cancel();
   });
-  for (const [box, members] of groups) {
+  function bindGroup(box, members) {
+    groups.set(box, members);
     box.onchange = () => {
       for (const item of members) item.checked = box.checked;
-      anchor = box.checked ? items.indexOf(members.at(-1)) : -1;
-      update();
+      if (update()) anchor = box.checked ? items.indexOf(members.at(-1)) : -1;
     };
   }
 
@@ -314,9 +424,9 @@ document.addEventListener("submit", event => {
     items.forEach((item, i) => {
       item.checked = previous[i] || (i >= Math.min(start, end) && i <= Math.max(start, end));
     });
-    update();
+    if (update()) anchor = end;
   }
-  items.forEach((item, i) => {
+  function bindItem(item, i) {
     const label = item.parentElement;
     label.onmouseenter = event => {
       hover = i;
@@ -331,14 +441,13 @@ document.addEventListener("submit", event => {
         // A label click normally dispatches another click on its checkbox.
         if (event.target !== item) event.preventDefault();
         selectRange(anchor, i, items.map(input => input.checked));
-        anchor = i;
       } else if (event.target === item) {
+        if (!update()) return;
         if (item.checked) anchor = i;
         else if (anchor === i) anchor = items.findLastIndex(input => input.checked);
-        update();
       }
     };
-  });
+  }
   document.addEventListener("keydown", event => {
     if (!mode.open || document.querySelector("dialog[open]")) return;
     if (event.key === "Escape") cancel();
@@ -363,8 +472,8 @@ document.addEventListener("submit", event => {
     const tile = document.elementFromPoint(x, Math.max(top + 1, y))?.closest(".media-item");
     const end = items.indexOf(tile?.querySelector(".pick input"));
     if (end >= 0 && end !== anchor) {
-      anchor = end;
       selectRange(start, end, previous);
+      if (press.limited) return;
     }
     const speed = y < top + 36 ? -10 : y > innerHeight - 36 ? 10 : 0;
     if (speed) {
@@ -382,7 +491,6 @@ document.addEventListener("submit", event => {
     press = {x, y, start};
     press.timer = setTimeout(() => {
       press.previous = items.map(item => item.checked);
-      anchor = start;
       selectRange(start, start, press.previous);
     }, 450);
   }, {passive: true});
@@ -395,6 +503,7 @@ document.addEventListener("submit", event => {
       return;
     }
     event.preventDefault();
+    if (press.limited) return;
     cancelAnimationFrame(press.frame);
     press.x = x;
     press.y = y;
@@ -412,7 +521,33 @@ document.addEventListener("submit", event => {
     stopPress();
     preview(false);
   });
-  update();
+
+  bindGroup(all, items);
+  onMedia(batch => {
+    // When a day spans batches, the next tiles continue the last group.
+    for (const tile of batch.children) {
+      if (tile.matches(".media-day")) {
+        const label = document.createElement("label");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        day = {members: [], count: document.createElement("span")};
+        label.append(box, tile.querySelector("time"), day.count);
+        tile.append(label);
+        bindGroup(box, day.members);
+      } else {
+        const item = tile.querySelector(".pick input");
+        tile.querySelector("a").inert = mode.open;
+        bindItem(item, items.push(item) - 1);
+        if (day) {
+          const n = day.members.push(item);
+          day.count.textContent = localize(n + " loaded", "読み込み済み" + n + "件");
+        }
+      }
+    }
+    mode.hidden = !items.length;
+    if (batch === grid) update();
+    else refreshGroups();
+  });
 })();
 
 (() => {

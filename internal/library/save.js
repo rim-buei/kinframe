@@ -208,15 +208,17 @@
 
   start.hidden = false;
   start.onclick = () => open(document.querySelectorAll(".pick input:checked"));
-  for (const button of document.querySelectorAll("[data-save-item]")) {
-    button.hidden = false;
-    button.onclick = () => {
-      const menu = button.closest("details");
-      menu.open = false;
-      menu.querySelector("summary").focus({preventScroll: true});
-      saveOne(button.closest("figure").querySelector(".pick input"));
-    };
-  }
+  onMedia(batch => {
+    for (const button of batch.querySelectorAll("[data-save-item]")) {
+      button.hidden = false;
+      button.onclick = () => {
+        const menu = button.closest("details");
+        menu.open = false;
+        menu.querySelector("summary").focus({preventScroll: true});
+        saveOne(button.closest("figure").querySelector(".pick input"));
+      };
+    }
+  });
   const current = document.querySelector("[data-save-current]");
   current.hidden = false;
   current.addEventListener("save-original", event => saveOne(event.detail));

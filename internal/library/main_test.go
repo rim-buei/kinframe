@@ -72,6 +72,9 @@ func TestCloudWorkflow(t *testing.T) {
 	space := request("/", "action=space&name=Family", "owner", 303).Header().Get("Location")
 	albumURL := request(space, "action=album&name=Summer", "owner", 303).Header().Get("Location")
 	request(albumURL, "", "guest", 404)
+	request(albumURL+"&view=timeline&after=20250101000000-M-first", "", "guest", 404)
+	request(albumURL+"&view=timeline", "", "owner", 400)
+	request(albumURL+"&view=timeline&after=20250101000000-M-first&set=invalid", "", "owner", 400)
 	request(albumURL+"&view=cover", "", "guest", 404)
 	request(albumURL+"&view=cover", "", "owner", 200)
 	invitation := request(space, "action=invite&role=viewer", "owner", 200)
@@ -100,6 +103,10 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("error page ignored language")
 	}
 	localized := request(albumURL, "", guest, 200).Body.String()
+	fragment := request(albumURL+"&view=timeline&after=20250101000000-M-first", "", guest, 200).Body.String()
+	if !strings.Contains(fragment, `class="media-grid"`) || !strings.Contains(fragment, "このページに写真や動画はありません。") || strings.Contains(fragment, "<html") {
+		t.Fatal("expected a localized grid fragment")
+	}
 	for _, label := range []string{`<html lang="ja">`, `lang="ja" selected`, "アルバムを共有", "言語", "Summer"} {
 		if !strings.Contains(localized, label) {
 			t.Fatalf("missing %q", label)

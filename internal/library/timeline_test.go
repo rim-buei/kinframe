@@ -3,9 +3,61 @@ package library
 import (
 	"bytes"
 	"fmt"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
+
+func TestTimelineFragment(t *testing.T) {
+	a := &app{prefix: "/photos"}
+	ui := screen{
+		User: session{User: "U-member"}, Language: "ja", Edit: true, Manage: true,
+		Album: album{task: task{metadata: metadata{SK: "A-home"}, State: stateHot}},
+		Path:  "/?space=S-home&album=A-home",
+	}
+	var cursor string
+	for batch, want := range []int{48, 48, 5} {
+		var tl timeline
+		for i := range 101 {
+			m := mediaItem{Captured: "2025-06-20 12:00:00"}
+			m.State, m.SK = stateReady, fmt.Sprintf("M-%04d", i)
+			if i < 42 {
+				m.Captured = "2025-06-19 12:00:00"
+			}
+			if i == 0 {
+				m.State = stateFailed
+			}
+			if i == 52 {
+				m.Kind = "video"
+			}
+			tl.add(m, cursor)
+		}
+		b := ui
+		b.TimelineOnly = batch > 0
+		tl.page(&b)
+		w := httptest.NewRecorder()
+		if err := a.renderPage(w, b); err != nil {
+			t.Fatal(err)
+		}
+		body := w.Body.String()
+		if strings.Count(body, `data-key="`) != want || !strings.Contains(body, `data-after="`+b.Next+`"`) || (b.Next == "") != (batch == 2) {
+			t.Fatal("unexpected batch size or cursor", batch)
+		}
+		if strings.Contains(body, `class="viewer"`) != (batch == 0) || strings.Contains(body, `rel="next"`) != (batch == 0) {
+			t.Fatal("only the initial page should contain a viewer and navigation")
+		}
+		if !strings.Contains(body, `href="/photos/?space=S-home&amp;album=A-home&amp;file=`) {
+			t.Fatal("lost deployment prefix", batch)
+		}
+		if batch == 1 && (strings.Count(body, `class="media-day"`) != 2 || !strings.Contains(body, "動画を保存")) {
+			t.Fatal("missing day boundary or localized video action")
+		}
+		if batch == 2 && !strings.Contains(body, `class="removed" data-key="M-0000"`) {
+			t.Fatal("missing failed upload")
+		}
+		cursor = b.Next
+	}
+}
 
 func TestTimeline(t *testing.T) {
 	var items []mediaItem

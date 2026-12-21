@@ -476,7 +476,7 @@
     <form method="post" id="selection" class="stack">
       <button hidden type="button" class="ghost" data-exit aria-label="{{t "Cancel"}}">×</button>
       <output></output>
-      <label hidden><input type="checkbox" data-all> {{t "Select page"}}</label>
+      <label hidden><input type="checkbox" data-all> {{t "Select loaded"}}</label>
       <button hidden type="button" class="ghost" data-actions aria-expanded="false" aria-controls="selection-actions">{{t "Actions"}}</button>
       <div id="selection-actions">
         {{if $readable}}
@@ -547,10 +547,59 @@
   </form>
 </dialog>
 {{end}}
-<section class="media-grid" data-empty="{{t "No photos or videos on this page."}}">
+{{template "media-grid" .}}
+  {{if .Selection}}<div class="pager"><a class="outline" href="{{.Path}}">{{t "View full album"}} →</a></div>{{end}}
+  <dialog class="viewer" aria-label="{{t "Media viewer"}}">
+    <div class="viewer-bar">
+      <span aria-live="polite"></span>
+      <button type="button" data-info aria-label="{{t "Info"}}" title="{{t "Info"}}" aria-expanded="false" aria-controls="photo-info">
+        <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.25"/></svg>
+      </button>
+      <button type="button" data-close autofocus aria-label="{{t "Close"}}">
+        <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
+      </button>
+    </div>
+    <div class="viewer-body">
+      <div class="photo-stage">
+        <img alt="" draggable="false">
+        <video controls playsinline preload="metadata" hidden></video>
+        <p role="alert" hidden>{{t "Could not load this preview."}}</p>
+      </div>
+      <aside class="photo-info" id="photo-info" aria-label="{{t "Info"}}" hidden tabindex="0"
+        data-album="{{.Album.Name}}" data-storage="{{if $hot}}S3 Standard{{else if eq .Album.State "glacier"}}{{.Album.ArchiveOption.Name}}{{end}}">
+        <h2></h2><dl></dl>
+        {{if and $hot .Edit (not .Selection)}}
+        <form method="post" data-viewer-trash>
+          <input type="hidden" name="item">
+          <button class="danger" name="action" value="trash">{{template "trash-icon"}}{{t "Move to trash"}}</button>
+        </form>
+        {{end}}
+      </aside>
+    </div>
+    <div class="viewer-bar">
+      <button type="button" data-step="-1" aria-label="{{t "← Previous"}}"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      {{if $readable}}
+      <button type="button" data-save-current hidden>{{template "save-icon"}}<span>{{t "Save image"}}</span></button>
+      {{end}}
+      <button type="button" data-step="1" aria-label="{{t "Next →"}}"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+    </div>
+  </dialog>
+{{template "media-status" .}}
+{{end}}
+
+{{define "timeline"}}
+{{template "media-grid" .}}
+{{template "media-status" .}}
+{{end}}
+
+{{define "media-grid"}}
+{{$hot := eq .Album.State "hot"}}
+{{$readable := .Album.OriginalsAvailable}}
+{{$dates := .CanEditDates}}
+<section class="media-grid" data-context="{{.Album.SK}}/{{.Album.State}}/{{.Album.OriginalsAvailable}}/{{.CanEditDates}}/{{.Edit}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}" data-empty="{{t "No photos or videos on this page."}}">
   {{range .Media}}{{if eq .State "ready"}}
   {{with index $.MediaDays .SK}}{{if not .IsZero}}<h2 class="media-day"><time datetime="{{.Format "2006-01-02"}}">{{if eq lang "ja"}}{{.Format "2006年1月2日"}}{{else}}{{.Format "Mon, Jan 2, 2006"}}{{end}}</time></h2>{{end}}{{end}}
-  <figure class="media-item">
+  <figure class="media-item" data-key="{{.SK}}">
     {{if or $readable $dates}}<label class="pick"><input {{if $dates}}data-clock="{{.DateInput}}" data-rev="{{.Rev}}" {{if .CapturedOverride}}data-edited{{end}} {{if not .DisplayCapture}}data-upload-time{{end}}{{end}} data-size="{{.Size}}" data-name="{{.Name}}" aria-label="{{t "Select"}} {{.Name}}" type="checkbox" name="item" value="{{.SK}}" form="selection"></label>{{end}}
     <a data-filename="{{.Name}}" data-kind="{{.Kind}}" data-format="{{.MIME}}" data-filesize="{{formatSize .Size}}"
       data-captured="{{.DisplayCapture}}" {{if .CapturedOverride}}data-camera="{{.Captured}}"{{end}}
@@ -588,46 +637,13 @@
   </figure>
   {{end}}{{end}}
 </section>
-  {{if .Selection}}<div class="pager"><a class="outline" href="{{.Path}}">{{t "View full album"}} →</a></div>{{end}}
-  <dialog class="viewer" aria-label="{{t "Media viewer"}}">
-    <div class="viewer-bar">
-      <span aria-live="polite"></span>
-      <button type="button" data-info aria-label="{{t "Info"}}" title="{{t "Info"}}" aria-expanded="false" aria-controls="photo-info">
-        <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.25"/></svg>
-      </button>
-      <button type="button" data-close autofocus aria-label="{{t "Close"}}">
-        <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
-      </button>
-    </div>
-    <div class="viewer-body">
-      <div class="photo-stage">
-        <img alt="" draggable="false">
-        <video controls playsinline preload="metadata" hidden></video>
-        <p role="alert" hidden>{{t "Could not load this preview."}}</p>
-      </div>
-      <aside class="photo-info" id="photo-info" aria-label="{{t "Info"}}" hidden tabindex="0"
-        data-album="{{.Album.Name}}" data-storage="{{if $hot}}S3 Standard{{else if eq .Album.State "glacier"}}{{.Album.ArchiveOption.Name}}{{end}}">
-        <h2></h2><dl></dl>
-        {{if and $hot .Edit (not .Selection)}}
-        <form method="post" data-viewer-trash>
-          <input type="hidden" name="item">
-          <button class="danger" name="action" value="trash">{{template "trash-icon"}}{{t "Move to trash"}}</button>
-        </form>
-        {{end}}
-      </aside>
-    </div>
-    <div class="viewer-bar">
-      <button type="button" data-step="-1" aria-label="{{t "← Previous"}}"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
-      {{if $readable}}
-      <button type="button" data-save-current hidden>{{template "save-icon"}}<span>{{t "Save image"}}</span></button>
-      {{end}}
-      <button type="button" data-step="1" aria-label="{{t "Next →"}}"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
-    </div>
-  </dialog>
+{{end}}
+
+{{define "media-status"}}
 {{if .Edit}}
 {{range .Media}}
   {{if or (eq .State "uploading") (eq .State "failed")}}
-  <article class="removed">{{.Name}} · {{t .State}}
+  <article class="removed" data-key="{{.SK}}">{{.Name}} · {{t .State}}
     {{if and $.Manage (ne .State "uploading")}}
     <form method="post"><input type="hidden" name="item" value="{{.SK}}"><button class="danger" name="action" value="cleanup">{{t "Remove failed item"}}</button></form>
     {{end}}

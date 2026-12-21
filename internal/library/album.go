@@ -48,6 +48,18 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if file := q.Get("file"); file != "" {
 		return a.file(w, r, ui, file)
 	}
+	// Additional batches only need the grid and upload status, not the
+	// album picker, sharing preview, archive settings or space profile.
+	if q.Get("view") == "timeline" {
+		if q.Has("set") || q.Get("after") == "" {
+			return invalid
+		}
+		if err := a.timelinePage(ctx, &ui, q.Get("after")); err != nil {
+			return err
+		}
+		ui.TimelineOnly = true
+		return a.localizedPage(w, r, ui)
+	}
 	if q.Has("set") {
 		ui.Selection = q.Get("set")
 		if !previewToken.MatchString(ui.Selection) || ui.Trash {
