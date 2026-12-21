@@ -155,7 +155,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := a.route(w, r, &ui); err != nil {
 		code := 500
 		switch {
-		case errors.Is(err, staleDate), writeConflict(err):
+		case errors.Is(err, staleSelection), writeConflict(err):
 			code = http.StatusConflict
 		case errors.Is(err, missing):
 			code = 404

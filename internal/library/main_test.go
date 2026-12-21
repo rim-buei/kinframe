@@ -123,6 +123,7 @@ func TestCloudWorkflow(t *testing.T) {
 	request(albumURL+"&view=links", "", "guest", 403)
 	request(albumURL, "action=revoke-selection&token="+id(), "guest", 403)
 	request(albumURL, "action=set-cover&item=M-test", "guest", 403)
+	request(albumURL, "action=unset-cover&item=M-test", "guest", 403)
 	request(albumURL, "action=edit-date&mode=reset&item=M-test&rev=1", "guest", 403)
 	request(albumURL, "action=archive", "guest", 403)
 	request(albumURL, "action=auto-archive&mode=off", "guest", 403)
@@ -316,6 +317,25 @@ func TestCloudWorkflow(t *testing.T) {
 	public(automatic+"&view=shared-cover", 200)
 	request(albumURL, "action=set-cover&item="+signed.ID, "owner", 303)
 	public(automatic+"&view=shared-cover", 404)
+	manual := albumURL + preview(request(albumURL, "", "owner", 200).Body.String())
+	request(albumURL, "action=unset-cover&item=M-second", "owner", 409)
+	public(manual+"&view=shared-cover", 200)
+	request(albumURL, "action=unset-cover&item="+signed.ID, "owner", 303)
+	public(manual+"&view=shared-cover", 404)
+	public(automatic+"&view=shared-cover", 404)
+	resetHTML := request(albumURL, "", "owner", 200).Body.String()
+	if strings.Contains(resetHTML, `value="unset-cover"`) || strings.Contains(resetHTML, "<strong>Cover</strong>") {
+		t.Fatal("manual cover still present")
+	}
+	for path, want := range map[string]string{albumURL: max(signed.ID, first.SK, second.SK), subset: second.SK} {
+		link := path + preview(request(path, "", "owner", 200).Body.String())
+		resolved, err := a.previewAlbum(httptest.NewRequest("GET", link, nil))
+		check(err)
+		if resolved.Cover != want {
+			t.Fatalf("automatic preview after reset: got %s, want %s", resolved.Cover, want)
+		}
+	}
+	request(albumURL, "action=set-cover&item="+signed.ID, "owner", 303)
 	shared := albumURL + preview(request(albumURL, "", "owner", 200).Body.String())
 	selectedHTML := request(subset, "", "owner", 200).Body.String()
 	if !strings.Contains(selectedHTML, "Showing only the 2 items shared from this album.") || !strings.Contains(selectedHTML, `href="`+strings.ReplaceAll(albumURL, "&", "&amp;")+`">View full album</a>`) {
@@ -453,6 +473,7 @@ func TestCloudWorkflow(t *testing.T) {
 			request(albumURL, "action=move&item="+signed.ID, "owner", 403)
 			request(albumURL, "action=upload&name=blocked.jpg", "owner", 400)
 			request(albumURL, "action=set-cover&item="+signed.ID, "owner", 403)
+			request(albumURL, "action=unset-cover&item="+signed.ID, "owner", 403)
 			request(albumURL, "action=share-selection&item="+signed.ID, "owner", 303)
 			request(export, "", "owner", 200)
 			zipURL := request(albumURL, "action=zip&item="+signed.ID, "owner", 303).Header().Get("Location")

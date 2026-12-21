@@ -31,6 +31,7 @@ func TestGalleryPermissions(t *testing.T) {
 	} {
 		t.Run(tc.role+"-"+tc.state, func(t *testing.T) {
 			ui.Edit, ui.Manage, ui.Album.State = tc.edit, tc.manage, tc.state
+			ui.Album.Cover = "M-photo"
 			var out bytes.Buffer
 			if err := page.Execute(&out, ui); err != nil {
 				t.Fatal(err)
@@ -43,6 +44,13 @@ func TestGalleryPermissions(t *testing.T) {
 				}
 			}
 			hot := tc.state == stateHot
+			wantReset := 0
+			if hot && tc.edit {
+				wantReset = 2 // Album settings and the current cover's menu.
+			}
+			if got := strings.Count(out.String(), `value="unset-cover"`); got != wantReset {
+				t.Errorf("got %d cover reset controls, want %d", got, wantReset)
+			}
 			wantPicks := 0
 			if hot || tc.edit {
 				wantPicks = 2

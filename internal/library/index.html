@@ -215,6 +215,13 @@
 {{template "auto-archive" .}}
 {{end}}
 
+{{define "unset-cover"}}
+<form method="post">
+  <input type="hidden" name="item" value="{{.}}">
+  <button class="ghost" name="action" value="unset-cover">{{t "Reset cover"}}</button>
+</form>
+{{end}}
+
 {{define "album-settings"}}
 {{$hot := eq .Album.State "hot"}}
 {{if $hot}}
@@ -225,6 +232,13 @@
     <button name="action" value="rename">{{t "Save"}}</button>
   </div>
 </form>
+{{if and .Edit .Album.Cover}}
+<section>
+  <h3>{{t "Cover"}}</h3>
+  <p class="meta">{{t "Return to automatic cover selection. Existing cover previews will stop working."}}</p>
+  {{template "unset-cover" .Album.Cover}}
+</section>
+{{end}}
 {{end}}
 {{if .Manage}}
 <section>
@@ -612,11 +626,15 @@
           {{if $readable}}
           <button type="button" data-save-item hidden>{{template "save-icon"}}{{if eq .Kind "video"}}{{t "Save video"}}{{else}}{{t "Save image"}}{{end}}</button>
           {{end}}
-          {{if and $hot $.Edit (ne .SK $.Album.Cover)}}
+          {{if and $hot $.Edit}}
+          {{if eq .SK $.Album.Cover}}
+          {{template "unset-cover" .SK}}
+          {{else}}
           <form method="post">
             <input type="hidden" name="item" value="{{.SK}}">
             <button name="action" value="set-cover">{{t "Set as cover"}}</button>
           </form>
+          {{end}}
           {{end}}
         </div>
       </details>

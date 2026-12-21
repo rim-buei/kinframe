@@ -48,6 +48,7 @@ func writeConflict(err error) bool {
 var missing = errors.New("not found")
 var denied = errors.New("permission denied")
 var invalid = errors.New("invalid request")
+var staleSelection = errors.New("media changed since selection")
 
 func get[T item](ctx context.Context, a *app, pk, sk string) (T, error) {
 	row, err := loadItem[T](ctx, a, pk, sk)

@@ -63,7 +63,9 @@ determines the position. Shared selections keep their original order.
   To move items, choose an active album in the same space and select
   **Move here**.
 - Open the **•••** menu on a thumbnail and choose **Set as cover**.
-  Moving or deleting that item returns the album to automatic selection.
+  To return to automatic selection, choose **Reset cover** in album
+  settings or in the cover thumbnail’s **•••** menu. Moving or deleting
+  that item also returns the album to automatic selection.
 
 ### View a photo or video
 

@@ -1,14 +1,11 @@
 package library
 
 import (
-	"errors"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 )
-
-var staleDate = errors.New("media changed since selection")
 
 func (ui screen) CanEditDates() bool {
 	return ui.Edit && ui.Selection == "" && (ui.Album.State == stateHot || ui.Album.State == stateGlacier) && ui.Album.Work == ""
@@ -44,7 +41,7 @@ func (a *app) editDate(w http.ResponseWriter, r *http.Request, ui screen) error 
 			return err
 		}
 		if m.State != stateReady || strconv.FormatInt(m.Rev, 10) != revs[i] {
-			return staleDate
+			return staleSelection
 		}
 		rows = append(rows, m)
 	}

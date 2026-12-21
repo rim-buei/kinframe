@@ -148,6 +148,12 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	return a.localizedPage(w, r, ui)
 }
 
+func (al *album) setCover(sk string) {
+	al.Cover = sk
+	// Rotate even when restoring automatic selection so old previews stay invalid.
+	al.CoverToken = id()
+}
+
 func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
 	ctx := r.Context()
 	al := ui.Album
@@ -174,13 +180,23 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		return denied
 	}
 	switch action {
-	case "set-cover":
-		if al.State != stateHot {
+	case "set-cover", "unset-cover":
+		if al.State != stateHot || r.URL.Query().Has("set") {
 			return denied
 		}
 		sk := r.PostFormValue("item")
 		if !strings.HasPrefix(sk, "M-") {
 			return invalid
+		}
+		if action == "unset-cover" {
+			if al.Cover != sk {
+				return staleSelection
+			}
+			al.setCover("")
+			if err := a.save(ctx, checkRevision(ui.Space), al); err != nil {
+				return err
+			}
+			break
 		}
 		m, err := get[mediaItem](ctx, a, al.SK, sk)
 		if err != nil {
@@ -189,8 +205,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		if m.State != stateReady {
 			return denied
 		}
-		al.Cover = sk
-		al.CoverToken = id()
+		al.setCover(sk)
 		if err := a.save(ctx, checkRevision(ui.Space), al, checkRevision(m)); err != nil {
 			return err
 		}
