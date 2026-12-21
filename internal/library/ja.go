@@ -68,9 +68,13 @@ var japanese = map[string]string{
 	"Cancel":          "キャンセル",
 	"Actions":         "操作",
 
-	"Close":                "閉じる",
-	"Confirm album title":  "アルバム名の確認",
-	"Confirm deletion":     "削除を確定",
+	"Close":               "閉じる",
+	"Confirm album title": "アルバム名の確認",
+	"Confirm deletion":    "削除を確定",
+	"Empty trash":         "ゴミ箱を空にする",
+	"Emptying trash…":     "ゴミ箱を空にしています…",
+	"Could not finish emptying trash. Please try again.":                                     "ゴミ箱を空にできませんでした。もう一度お試しください。",
+	"Permanently delete all photos and videos in this album’s trash, including other pages?": "他のページも含め、このアルバムのゴミ箱にあるすべての写真と動画を完全に削除しますか？",
 	"Continue with Google": "Google でログイン",
 
 	"Could not load this preview.": "プレビューを読み込めませんでした。",

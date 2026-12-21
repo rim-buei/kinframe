@@ -215,6 +215,10 @@ can apply even when restoring.
 - **Move to trash** removes items from the gallery. Open
   **Trash** at the top of the album page to recover them. Restore archived originals
   before managing individual items in trash.
+- In an active album, owners and admins can choose **Trash → Empty trash →
+  Confirm deletion**. This permanently deletes items across all pages of
+  that album’s trash. Items moved to trash later are excluded. Deletion
+  runs in the background, so counts and storage may take time to update.
 - To recover a whole album, find it below the album grid and choose
   **Recover album**. Items already in trash keep their own deadlines.
 

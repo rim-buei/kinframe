@@ -79,6 +79,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 			writes = append(writes, moved)
 		case "trash":
 			m.State = stateTrash
+			m.TrashRev = al.Rev + 1
 			m.schedule(30 * 86400)
 		default:
 			return invalid

@@ -139,6 +139,8 @@ main.wrap { padding-block: clamp(30px, 4vw, 60px) 80px; }
 .space-list a::after { transform: rotate(-45deg); }
 .role-tag { text-transform: capitalize; }
 .removed { padding-block: 20px; border-bottom: 1px solid var(--line); }
+.empty-trash { margin-block: 18px; }
+.empty-trash[open] > summary { color: var(--danger); border-color: currentColor; }
 .removed .stack { margin-top: 12px; align-items: end; }
 .removed form { margin-top: 10px; }
 .tabs { gap: clamp(14px, 2.4vw, 30px); font-size: 14px; }

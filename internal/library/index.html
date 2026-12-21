@@ -671,12 +671,27 @@
 <a class="back" href="{{.Path}}">{{.Album.Name}}</a>
 <h1>{{t "Trash"}}</h1>
 <p class="meta">{{t "Photos and videos are permanently deleted after 30 days."}}</p>
+{{if .TrashJob.Work}}
+<p class="flash" role="status">{{t "Emptying trash…"}} · <a href="{{.Path}}&amp;view=trash">{{t "Refresh status"}}</a></p>
+{{else if .CanEmptyTrash}}
+{{if eq .TrashJob.State "failed"}}<p class="flash flash-err" role="alert">{{t "Could not finish emptying trash. Please try again."}}</p>{{end}}
+<details class="empty-trash">
+  <summary class="outline danger">{{template "trash-icon"}}{{t "Empty trash"}}</summary>
+  <form method="post">
+    <p>{{t "Permanently delete all photos and videos in this album’s trash, including other pages?"}} {{t "Permanent deletion cannot be undone."}}</p>
+    <input type="hidden" name="confirm" value="{{.Album.Rev}}">
+    <button class="danger" name="action" value="empty-trash">{{t "Confirm deletion"}}</button>
+  </form>
+</details>
+{{end}}
 {{range .Media}}
   <article class="removed">
     <strong>{{.Name}}</strong>
     <form method="post" class="stack">
       <input type="hidden" name="item" value="{{.SK}}">
-      {{if eq .State "trash"}}
+      {{if and $.TrashJob.Work ($.TrashJob.Includes .)}}
+        <small>{{t "Processing"}}</small>
+      {{else if eq .State "trash"}}
         {{if eq $.Album.State "hot"}}
           <button class="ghost" name="action" value="undo">{{t "Recover"}}</button>
           {{if $.Manage}}

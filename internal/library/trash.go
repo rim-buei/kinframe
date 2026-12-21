@@ -2,8 +2,86 @@ package library
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"slices"
+	"strconv"
 )
+
+const emptyTrashKey = "empty-trash"
+
+type trashJob struct {
+	task
+	ThroughRev int64
+	Cursor     string
+}
+
+func (ui screen) CanEmptyTrash() bool {
+	job := trashJob{ThroughRev: ui.Album.Rev}
+	return ui.Manage && ui.Album.State == stateHot && ui.TrashJob.Work == "" &&
+		(ui.TrashJob.State == stateFailed || slices.ContainsFunc(ui.Media, job.Includes))
+}
+
+func (a *app) emptyTrash(w http.ResponseWriter, r *http.Request, ui screen) error {
+	al := ui.Album
+	if !ui.Manage || al.State != stateHot || r.URL.Query().Get("view") != "trash" || r.URL.Query().Has("set") {
+		return denied
+	}
+	if r.PostFormValue("confirm") != strconv.FormatInt(al.Rev, 10) {
+		return staleSelection
+	}
+	ctx := r.Context()
+	prev, err := loadItem[trashJob](ctx, a, al.SK, emptyTrashKey)
+	if err != nil && !errors.Is(err, missing) {
+		return err
+	}
+	if prev.Work != "" {
+		return staleSelection
+	}
+	job := trashJob{
+		task:       task{metadata: metadata{PK: al.SK, SK: emptyTrashKey, Rev: prev.Rev}, Space: al.Space, State: emptyTrashKey},
+		ThroughRev: al.Rev,
+	}
+	job.schedule(0)
+	if err := a.save(ctx, checkRevision(ui.Space), al, job); err != nil {
+		return err
+	}
+	a.notify(ctx, job)
+	return a.redirect(w, r, ui.Path+"&view=trash")
+}
+
+// Each move to trash records the new album revision. Zero denotes legacy
+// trash. Restoring and trashing an item again puts it beyond this cutoff.
+func (job trashJob) Includes(m mediaItem) bool {
+	return m.TrashRev <= job.ThroughRev && !m.FailedImport &&
+		(m.State == stateTrash || m.State == statePurgeFailed)
+}
+
+func (a *app) emptyTrashPage(ctx context.Context, job *trashJob) error {
+	rows, next, err := list[mediaItem](ctx, a, job.PK, "M-", job.Cursor)
+	if err != nil {
+		return err
+	}
+	for _, m := range rows {
+		if !job.Includes(m) {
+			continue
+		}
+		m.finish(statePurging)
+		m.schedule(0)
+		if err := a.save(ctx, m); err != nil {
+			return err
+		}
+		a.notify(ctx, m)
+	}
+	job.Cursor = next
+	if next != "" {
+		job.schedule(0)
+	} else {
+		job.finish(stateDeleted)
+		job.Expires = now() + 3600
+	}
+	return nil
+}
 
 func (r album) hidden() bool {
 	switch r.State {

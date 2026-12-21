@@ -276,3 +276,54 @@ func TestViewerDetails(t *testing.T) {
 		t.Error("shared selection has a trash action")
 	}
 }
+
+func TestEmptyTrash(t *testing.T) {
+	ui := screen{User: session{User: "U-member"}, Space: membership{metadata: metadata{SK: "S-home"}}, Album: album{task: task{metadata: metadata{SK: "A-home", Rev: 8}, State: stateHot}}, Trash: true, Edit: true, Manage: true}
+	render := func(want bool) {
+		t.Helper()
+		var out bytes.Buffer
+		if err := japanesePage.Execute(&out, ui); err != nil {
+			t.Fatal(err)
+		}
+		for _, marker := range []string{"ゴミ箱を空にする", `value="empty-trash"`, `name="confirm" value="8"`} {
+			if strings.Contains(out.String(), marker) != want {
+				t.Errorf("expected %q present: %t", marker, want)
+			}
+		}
+	}
+	render(false)
+	ui.Media = []mediaItem{{task: task{State: statePurgeFailed}, FailedImport: true}}
+	render(false)
+	ui.Media = []mediaItem{{task: task{State: stateTrash}}}
+	render(true)
+	ui.Manage = false
+	render(false)
+	ui.Manage = true
+	ui.Album.State = stateGlacier
+	render(false)
+	ui.Album.State = stateHot
+	ui.TrashJob = trashJob{task: task{Work: workPending}, ThroughRev: 8}
+	render(false)
+}
+
+func TestTrashCutoff(t *testing.T) {
+	job := trashJob{ThroughRev: 5}
+	for _, tc := range []struct {
+		state              string
+		rev                int64
+		failedImport, want bool
+	}{
+		{stateTrash, 0, false, true},
+		{stateTrash, 5, false, true},
+		{stateTrash, 6, false, false},
+		{statePurgeFailed, 1, false, true},
+		{statePurgeFailed, 1, true, false},
+		{stateReady, 1, false, false},
+		{statePurging, 1, false, false},
+		{stateFailed, 0, false, false},
+	} {
+		if job.Includes(mediaItem{task: task{State: tc.state}, TrashRev: tc.rev, FailedImport: tc.failedImport}) != tc.want {
+			t.Error(tc)
+		}
+	}
+}

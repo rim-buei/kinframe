@@ -31,6 +31,7 @@ type screen struct {
 	SharedAlbum               bool
 	Selection                 string
 	Trash                     bool
+	TrashJob                  trashJob
 	Usage                     spaceUsage
 	ExportState, ExportURL    string
 	User                      session

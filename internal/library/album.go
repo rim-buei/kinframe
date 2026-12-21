@@ -102,6 +102,11 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		slices.SortFunc(ui.Targets, func(a, b album) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
 	}
 	if ui.Trash {
+		job, e := get[trashJob](ctx, a, al, emptyTrashKey)
+		if e != nil && !errors.Is(e, missing) {
+			return e
+		}
+		ui.TrashJob = job
 		ui.Media, ui.Next, err = a.mediaPage(ctx, al, q.Get("after"), 48, ui.visibleMedia)
 	} else if ui.Selection == "" {
 		err = a.timelinePage(ctx, &ui, q.Get("after"))
@@ -180,6 +185,8 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		return denied
 	}
 	switch action {
+	case "empty-trash":
+		return a.emptyTrash(w, r, ui)
 	case "set-cover", "unset-cover":
 		if al.State != stateHot || r.URL.Query().Has("set") {
 			return denied

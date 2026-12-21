@@ -70,6 +70,7 @@ type album struct {
 
 type mediaItem struct {
 	task
+	TrashRev                                        int64 `dynamodbav:",omitempty"`
 	Album, User, Name, Kind, MIME, Captured, SHA256 string
 	CapturedOverride                                string `dynamodbav:",omitempty"`
 	Size, PreviewBytes                              int64

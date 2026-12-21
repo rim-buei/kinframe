@@ -120,6 +120,7 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("browser default not restored")
 	}
 	request(albumURL+"&view=trash", "", "guest", 403)
+	request(albumURL+"&view=trash", "action=empty-trash&confirm=1", "guest", 403)
 	request(albumURL+"&view=links", "", "guest", 403)
 	request(albumURL, "action=revoke-selection&token="+id(), "guest", 403)
 	request(albumURL, "action=set-cover&item=M-test", "guest", 403)
@@ -471,6 +472,7 @@ func TestCloudWorkflow(t *testing.T) {
 		if albumRow.State != stateGlacier || albumRow.ArchiveClass != tc.class {
 			t.Fatal(albumRow)
 		}
+		request(albumURL+"&view=trash", "action=empty-trash&confirm=1", "owner", 403)
 		head, err := client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &a.bucket, Key: aws.String(storage.OriginalKey(albumRow.Space, signed.ID))})
 		check(err)
 		if string(head.StorageClass) != tc.class {
@@ -746,6 +748,65 @@ func TestCloudWorkflow(t *testing.T) {
 	if !bytes.Contains(policy, []byte(`"content-length-range",4294967296,4294967296`)) {
 		t.Fatal("missing 4 GiB POST bounds")
 	}
+
+	t.Run("empty album trash", func(t *testing.T) {
+		path := request(space, "action=album&name=Cleanup", "owner", 303).Header().Get("Location")
+		cleanupURL, err := url.Parse(path)
+		check(err)
+		pk := cleanupURL.Query().Get("album")
+		trash := path + "&view=trash"
+		var rows []item
+		for i := range 52 {
+			m := mediaItem{task: task{metadata: metadata{PK: pk, SK: fmt.Sprintf("M-%02d", i)}, Space: u.Query().Get("space"), State: stateTrash}}
+			if i < 2 {
+				m.State = stateReady
+			} else {
+				m.schedule(86400)
+			}
+			rows = append(rows, m)
+		}
+		check(a.save(ctx, rows...))
+		body := request(trash, "", "owner", 200).Body.String()
+		rev := regexp.MustCompile(`name="confirm" value="([0-9]+)"`).FindStringSubmatch(body)
+		if len(rev) != 2 || !strings.Contains(body, `rel="next"`) {
+			t.Fatal("expected confirmation for a paginated trash list")
+		}
+		confirm := "action=empty-trash&confirm=" + rev[1]
+		request(trash, "action=empty-trash", "owner", 409)
+		request(trash, confirm, "owner", 303)
+		request(trash, confirm, "owner", 409)
+		if !strings.Contains(request(trash, "", "owner", 200).Body.String(), "Emptying trash") {
+			t.Fatal("missing progress message")
+		}
+		request(path, "action=trash&item=M-01", "owner", 303)
+		request(trash, "action=undo&item=M-02", "owner", 303)
+		request(path, "action=trash&item=M-02", "owner", 303)
+		run(pk, emptyTrashKey)
+		job, err := get[trashJob](ctx, &a, pk, emptyTrashKey)
+		check(err)
+		if job.Work != "" || job.State != stateDeleted {
+			t.Fatal(job)
+		}
+		for i := range 52 {
+			m, err := get[mediaItem](ctx, &a, pk, fmt.Sprintf("M-%02d", i))
+			check(err)
+			want := statePurging
+			if i == 0 {
+				want = stateReady
+			} else if i < 3 {
+				want = stateTrash
+			}
+			if m.State != want || (want == statePurging && (m.Work != workPending || m.Due > now())) {
+				t.Fatalf("unexpected state for %s: %s", m.SK, m.State)
+			}
+		}
+		run(pk, "M-03")
+		deleted, err := get[mediaItem](ctx, &a, pk, "M-03")
+		check(err)
+		if deleted.State != stateDeleted {
+			t.Fatal("queued item not deleted")
+		}
+	})
 }
 
 func TestUploadLimit(t *testing.T) {
