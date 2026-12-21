@@ -58,7 +58,8 @@ determines the position. Shared selections keep their original order.
   The album reopens automatically on success. Use **Retry failed** for
   failed transfers. If processing takes over ten minutes, choose **View
   album** and check back later. Avoid uploading pending files again.
-- **Select** lets you work with up to 48 items on the current page.
+- Hover over a thumbnail and check its circle, long-press on a touch
+  screen, or use Tab and Space. You can select up to 48 items as you scroll.
   To move items, choose an active album in the same space and select
   **Move here**.
 - Open the **•••** menu on a thumbnail and choose **Set as cover**.
@@ -101,7 +102,7 @@ only. For damaged entries, repair the archive or upload those files separately.
 
 ### Correct capture dates
 
-Owners, admins and editors can choose **Select**, mark up to 48 photos or
+Owners, admins and editors can select up to 48 photos or
 videos, then choose **Edit date & time**. Enter a date, time and seconds.
 With multiple items, choose **Shift dates & times** to move the earliest
 item to the new time and keep the intervals between items, or **Set the
@@ -117,8 +118,8 @@ changes are saved.
 
 ## Share a link or send files
 
-For the full album, choose **Share album → Share link**. For a selection, choose
-**Select**, mark up to 48 items on the current page and choose **Share link**.
+For the full album, choose **Share album → Share link**. To share a selection,
+mark up to 48 items and choose **Share link**.
 Review the selection, then tap **Share link**. This shares a URL, unlike
 **Save files**, which prepares the originals for saving or sending.
 
