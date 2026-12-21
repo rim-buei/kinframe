@@ -381,7 +381,7 @@ func TestCloudWorkflow(t *testing.T) {
 	check(err)
 	z, err := zip.NewReader(bytes.NewReader(zipBytes), int64(len(zipBytes)))
 	check(err)
-	if len(z.File) != 1 || z.File[0].Name != "001-trip.jpg" {
+	if len(z.File) != 1 || z.File[0].Name != "trip.jpg" {
 		t.Fatal("unexpected ZIP contents")
 	}
 	testAutoArchive(t, &a, request, run, space, albumURL, m.Space, al)
@@ -667,6 +667,25 @@ func TestUploadLimit(t *testing.T) {
 		}
 		if err := a.ingest(t.Context(), &mediaItem{Size: size + 1}); err != invalid {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestZIPNames(t *testing.T) {
+	rows := []mediaItem{
+		{Name: "旅行.夏.jpg", MIME: "image/jpeg"},
+		{Name: "旅行.夏.jpg", MIME: "image/jpeg"},
+		{Name: "旅行.夏 (1).jpg", MIME: "image/jpeg"},
+		{Name: "旅行.夏.JPG", MIME: "image/jpeg"},
+		{Name: "clip.mov", MIME: "video/quicktime"},
+		{Name: "folder/clip.mov", MIME: "video/quicktime"},
+		{Name: "clip.mov", MIME: "video/quicktime"},
+		{Name: "clip.jpg", MIME: "image/jpeg"},
+	}
+	want := []string{"旅行.夏.jpg", "旅行.夏 (2).jpg", "旅行.夏 (1).jpg", "旅行.夏 (3).JPG", "clip.mov", "clip (1).mov", "clip (2).mov", "clip.jpg"}
+	for i, name := range zipNames(rows) {
+		if name != want[i] {
+			t.Errorf("entry %d: got %q, want %q", i, name, want[i])
 		}
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path"
+	"strings"
 	"time"
 
 	"github.com/rim-buei/kinframe/internal/media"
@@ -141,6 +143,38 @@ func (a *app) checkExport(ctx context.Context, job exportJob) ([]mediaItem, erro
 	return rows, nil
 }
 
+// Reserve original download names before assigning suffixes, including
+// names later in the ZIP. Avoid collisions on case-insensitive filesystems.
+func zipNames(rows []mediaItem) []string {
+	names := make([]string, len(rows))
+	reserved := make(map[string]bool, len(rows))
+	for i, m := range rows {
+		name := media.MediaItem{ID: m.SK, ContentType: m.MIME, OriginalFilename: m.Name}
+		names[i] = name.DownloadName()
+		reserved[strings.ToLower(names[i])] = true
+	}
+	seen := make(map[string]bool, len(rows))
+	for i, name := range names {
+		key := strings.ToLower(name)
+		if !seen[key] {
+			seen[key] = true
+			continue
+		}
+		ext := path.Ext(name)
+		stem := strings.TrimSuffix(name, ext)
+		for n := 1; ; n++ {
+			candidate := fmt.Sprintf("%s (%d)%s", stem, n, ext)
+			k := strings.ToLower(candidate)
+			if !reserved[k] {
+				names[i] = candidate
+				reserved[k] = true
+				break
+			}
+		}
+	}
+	return names
+}
+
 func (a *app) export(ctx context.Context, job *exportJob) error {
 	rows, err := a.checkExport(ctx, *job)
 	if err != nil {
@@ -153,9 +187,9 @@ func (a *app) export(ctx context.Context, job *exportJob) error {
 	defer os.Remove(file.Name())
 	defer file.Close()
 	z := zip.NewWriter(file)
+	names := zipNames(rows)
 	for i, m := range rows {
-		name := media.MediaItem{ID: m.SK, ContentType: m.MIME, OriginalFilename: m.Name}
-		dst, err := z.CreateHeader(&zip.FileHeader{Name: fmt.Sprintf("%03d-%s", i+1, name.DownloadName()), Method: zip.Store})
+		dst, err := z.CreateHeader(&zip.FileHeader{Name: names[i], Method: zip.Store})
 		if err != nil {
 			return err
 		}
