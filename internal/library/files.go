@@ -180,9 +180,9 @@ func (a *app) changeMedia(w http.ResponseWriter, r *http.Request, ui screen, act
 	}
 	if m.State == statePurging {
 		a.notify(ctx, m)
-		if r.URL.Query().Get("view") == "trash" {
-			return a.redirect(w, r, ui.Path+"&view=trash")
-		}
+	}
+	if r.URL.Query().Get("view") == "trash" {
+		return a.redirect(w, r, ui.Path+"&view=trash")
 	}
 	return a.redirect(w, r, ui.Path)
 }

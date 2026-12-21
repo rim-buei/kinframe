@@ -93,6 +93,7 @@
 {{else}}
 <body>
 {{template "header" .}}
+<div id="notice" role="status" aria-atomic="true"></div>
 <dialog id="confirmation" aria-labelledby="confirmation-title" aria-describedby="confirmation-message">
   <h2 id="confirmation-title"></h2>
   <p id="confirmation-message"></p>
@@ -497,7 +498,6 @@
 {{if .Busy}}<p class="flash">{{t "Processing"}} · <a href="{{.Path}}">{{t "Refresh status"}}</a></p>{{end}}
 </div>
 {{if and (or $readable $dates) .Media}}
-<div class="selection-notice" role="status" hidden></div>
 <form method="post" id="selection" class="stack" data-limit="{{selectionLimit}}" data-total="{{.MediaTotal}}">
   <button type="reset" class="ghost" data-exit aria-label="{{t "Cancel"}}">
     <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>

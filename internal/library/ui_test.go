@@ -361,3 +361,28 @@ func TestPermanentDeletionPrompts(t *testing.T) {
 	ui.Media = []mediaItem{{task: task{State: stateTrash}, Name: "one.jpg"}}
 	check(`data-delete data-subject="one.jpg"`, `value="purge">Delete forever`, `value="empty-trash">Delete all items forever`)
 }
+
+func TestRedirectReceipt(t *testing.T) {
+	a := app{prefix: "/photos"}
+	token := id()
+	for _, tc := range []struct {
+		method, receipt, want string
+	}{
+		{"POST", token, token},
+		{"POST", "", ""},
+		{"POST", "bad&view=trash", ""},
+		{"GET", token, ""},
+	} {
+		r := httptest.NewRequest(tc.method, "/?space=S-test", nil)
+		r.PostForm = map[string][]string{"receipt": {tc.receipt}}
+		w := httptest.NewRecorder()
+		if err := a.redirect(w, r, "/?space=S-test#members"); err != nil {
+			t.Fatal(err)
+		}
+		target, err := w.Result().Location()
+		if err != nil || target.Path != "/photos/" || target.Fragment != "members" ||
+			target.Query().Get("space") != "S-test" || target.Query().Get("receipt") != tc.want || target.Query().Has("view") {
+			t.Fatalf("unexpected redirect for %v: %v (%v)", tc, target, err)
+		}
+	}
+}

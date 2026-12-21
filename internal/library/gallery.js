@@ -80,6 +80,89 @@ for (const element of document.querySelectorAll("time[data-expiry], time[data-ar
   });
 })();
 
+// One live region for transient feedback. Keep errors that require action
+// and ongoing jobs next to their controls.
+const notice = document.querySelector("#notice");
+let noticeTimer;
+function notify(message) {
+  if (!notice) return;
+  clearTimeout(noticeTimer);
+  notice.textContent = message;
+  noticeTimer = setTimeout(() => { notice.textContent = ""; }, 4500);
+}
+window.addEventListener("pagehide", () => {
+  if (notice) notice.textContent = "";
+});
+
+// Only a successful redirect echoes the random receipt. Store no names or
+// media IDs and never use a message supplied by a URL.
+const receiptKey = "kinframe:receipt:" + location.pathname;
+function prepareReceipt(action) {
+  try {
+    const id = crypto.randomUUID();
+    sessionStorage.setItem(receiptKey, JSON.stringify({id, action}));
+    return id;
+  } catch {
+    return "";
+  }
+}
+
+(() => {
+  const messages = {
+    "set-cover": localize("Cover updated.", "カバーを変更しました。"),
+    "unset-cover": localize("Automatic cover restored.", "カバーを自動選択に戻しました。"),
+    "edit-date": localize("Capture date and time updated.", "撮影日時を更新しました。"),
+    move: localize("Moved to the destination album.", "別のアルバムに移動しました。"),
+    trash: localize("Moved to trash.", "ゴミ箱に移動しました。"),
+    undo: localize("Recovered from trash.", "ゴミ箱から復元しました。"),
+    "album-trash": localize("Album moved to trash.", "アルバムをゴミ箱に移動しました。"),
+    "album-undo": localize("Album recovered.", "アルバムを復元しました。"),
+    "album-purge": localize("Album deletion started.", "アルバムの完全削除を開始しました。"),
+    "empty-trash": localize("Started emptying trash.", "ゴミ箱を空にする処理を開始しました。"),
+    purge: localize("Permanent deletion started.", "完全削除を開始しました。"),
+    cleanup: localize("Deletion started.", "削除を開始しました。"),
+    album: localize("Album created.", "アルバムを作成しました。"),
+    space: localize("Space created.", "スペースを作成しました。"),
+    rename: localize("Album name saved.", "アルバム名を保存しました。"),
+    "rename-space": localize("Space name saved.", "スペース名を保存しました。"),
+    "auto-archive": localize("Auto-archive settings saved.", "自動アーカイブ設定を保存しました。"),
+    archive: localize("Archiving started.", "アーカイブを開始しました。"),
+    restore: localize("Restoring originals.", "原本の復元を開始しました。"),
+    "revoke-selection": localize("Selection link revoked.", "選択共有リンクを解除しました。"),
+    membership: localize("Member role updated.", "メンバーの権限を変更しました。"),
+    remove: localize("Member removed.", "メンバーを削除しました。"),
+    language: localize("Language saved.", "言語設定を保存しました。"),
+    upload: localize("Import complete.", "取り込みが完了しました。"),
+  };
+  document.addEventListener("submit", event => {
+    const form = event.target;
+    if (event.defaultPrevented || form.method !== "post") return;
+    let action = event.submitter?.value;
+    if (action === "membership" && form.elements.namedItem("role")?.value === "remove") action = "remove";
+    if (!Object.hasOwn(messages, action)) return;
+    const id = prepareReceipt(action);
+    if (!id) return;
+    const field = form.elements.namedItem("receipt") || document.createElement("input");
+    field.type = "hidden";
+    field.name = "receipt";
+    field.value = id;
+    form.append(field);
+    setTimeout(() => field.remove(), 0);
+  });
+
+  const url = new URL(location.href);
+  if (!url.searchParams.has("receipt")) return;
+  const receipt = url.searchParams.get("receipt");
+  url.searchParams.delete("receipt");
+  history.replaceState(history.state, "", url);
+  try {
+    const pending = JSON.parse(sessionStorage.getItem(receiptKey));
+    if (pending?.id !== receipt || !Object.hasOwn(messages, pending.action)) return;
+    sessionStorage.removeItem(receiptKey);
+    notify(messages[pending.action]);
+  } catch { /* Storage may be disabled. */ }
+})();
+
 // Initialize the original grid and each detached batch before inserting it.
 function onMedia(callback) {
   const grid = document.querySelector(".media-grid");
@@ -409,14 +492,6 @@ const timeline = (() => {
   if (!form) return;
   const items = [];
   const limit = Number(form.dataset.limit);
-  const notice = document.querySelector(".selection-notice");
-  let noticeTimer;
-  function notify(message) {
-    clearTimeout(noticeTimer);
-    notice.textContent = message;
-    notice.hidden = false;
-    noticeTimer = setTimeout(() => { notice.hidden = true; }, 3500);
-  }
   const grid = document.querySelector(".media-grid");
   grid.classList.add("selectable");
   const actions = form.querySelector("[data-actions]");
@@ -493,7 +568,6 @@ const timeline = (() => {
       notify(localize("Select up to " + limit + " items at a time.", "一度に選択できるのは" + limit + "件までです。"));
       return false;
     }
-    notice.hidden = true;
     const count = checked.length;
     if (Boolean(selected.size) !== Boolean(count)) {
       for (const link of grid.querySelectorAll(".media-item > a")) link.inert = count > 0;
@@ -709,9 +783,10 @@ const timeline = (() => {
     }
     try {
       await navigator.clipboard.writeText(url);
-      result.textContent = url.includes("&preview=")
+      notify(url.includes("&preview=")
         ? localize("Link copied. Anyone with the link can see the thumbnail.", "リンクをコピーしました。リンクを知っている人は誰でもサムネイルを確認できます。")
-        : localize("Link copied. Only space members can open it.", "リンクをコピーしました。開けるのはスペースのメンバーだけです。");
+        : localize("Link copied. Only space members can open it.", "リンクをコピーしました。開けるのはスペースのメンバーだけです。"));
+      return;
     } catch {
       const input = document.createElement("input");
       input.readOnly = true;
@@ -868,7 +943,8 @@ if (inviteResult) {
   button.onclick = async () => {
     try {
       await navigator.clipboard.writeText(input.value);
-      status.textContent = localize("Link copied.", "リンクをコピーしました。");
+      status.textContent = "";
+      notify(localize("Link copied.", "リンクをコピーしました。"));
     } catch {
       input.focus();
       input.select();

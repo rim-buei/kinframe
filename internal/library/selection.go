@@ -118,8 +118,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 	} else if err := a.save(ctx, writes...); err != nil {
 		return err
 	}
-	http.Redirect(w, r, a.prefix+path, 303)
-	return nil
+	return a.redirect(w, r, path)
 }
 
 // Keep large responses out of API Gateway. Check current membership and media

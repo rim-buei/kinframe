@@ -82,7 +82,8 @@ test("mixed selection retries only the failed transfer and never sends the ZIP",
   const sent = [], states = {};
   let redirects = 0;
   Object.assign(context, {URLSearchParams, FormData, document:{querySelector:()=>form},
-    location:{replace:()=>redirects++}, setTimeout:fn=>fn(), fetch:async (url,init)=>{
+    prepareReceipt:action=>{assert.equal(action,"upload");return "test";},
+    location:{replace:url=>{assert.equal(url,"/?album=test&receipt=test");redirects++;}}, setTimeout:fn=>fn(), fetch:async (url,init)=>{
       if (!init) return {ok:true,json:async()=>states};
       if (url === "s3") {
         const file = init.body.get("file");

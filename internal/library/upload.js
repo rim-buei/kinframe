@@ -166,7 +166,8 @@
     processing += pending.size;
     completed += files.length - queue.length - pending.size - (failed.length - priorFailures);
     if (!queue.length && !failed.length && !processing && details.hidden) {
-      location.replace(album);
+      const receipt = prepareReceipt("upload");
+      location.replace(receipt ? album + "&receipt=" + receipt : album);
       return;
     }
     progress.hidden = true;

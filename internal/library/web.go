@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -173,7 +175,18 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {
 	return a.albumPage(w, r, *ui, al, action, name)
 }
 
+var receiptID = regexp.MustCompile("^" + uuidPattern + "$")
+
 func (a *app) redirect(w http.ResponseWriter, r *http.Request, to string) error {
+	// Return a tab-local acknowledgement only for successful form submissions.
+	if receipt := r.PostForm.Get("receipt"); r.Method == http.MethodPost && receiptID.MatchString(receipt) {
+		if dest, err := url.Parse(to); err == nil {
+			q := dest.Query()
+			q.Set("receipt", receipt)
+			dest.RawQuery = q.Encode()
+			to = dest.String()
+		}
+	}
 	http.Redirect(w, r, a.prefix+to, http.StatusSeeOther)
 	return nil
 }

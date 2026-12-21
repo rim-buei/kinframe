@@ -134,8 +134,7 @@ func (a *app) albumTrash(w http.ResponseWriter, r *http.Request, ui screen, acti
 	if al.State == stateDeleting {
 		a.notify(r.Context(), al)
 	}
-	http.Redirect(w, r, a.prefix+"/?space="+al.Space, 303)
-	return nil
+	return a.redirect(w, r, "/?space="+al.Space)
 }
 
 // Keep the album locked until all child records have confirmed object removal.
