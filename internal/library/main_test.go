@@ -492,12 +492,14 @@ func TestCloudWorkflow(t *testing.T) {
 			t.Errorf("expected %s first for %s", title, query)
 		}
 	}
-	checkFirst("", "Winter")
+	checkFirst("", "Summer")
+	checkFirst("&sort=unknown", "Summer")
+	checkFirst("&sort=updated", "Winter")
 	checkFirst("&sort=captured", "Summer")
 	checkFirst("&sort=captured-asc", "Summer")
 	checkFirst("&sort=name", "Summer")
 	request(albumURL, "action=rename&name=Summer2", "owner", 303)
-	checkFirst("", "Summer2")
+	checkFirst("&sort=updated", "Summer2")
 	checkFirst("&sort=oldest", "Winter")
 	targetURL, err := url.Parse(target)
 	check(err)
@@ -507,11 +509,15 @@ func TestCloudWorkflow(t *testing.T) {
 		many = append(many, album{task: task{metadata: metadata{PK: m.Space, SK: fmt.Sprintf("A-zz%03d", i)}, State: stateHot, Space: m.Space}, Name: fmt.Sprintf("Extra %d", i)})
 	}
 	check(a.save(ctx, many...))
+	updatedPage := request(space+"&sort=updated", "", "owner", 200).Body.String()
+	if !strings.Contains(updatedPage, `value="updated" selected`) || !strings.Contains(updatedPage, `&amp;sort=updated&amp;after=`) {
+		t.Fatal("update order missing from sort menu or next page")
+	}
 	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), `value="`+to+`"`) {
 		t.Fatal("missing move destination beyond page one")
 	}
 	request(albumURL, "action=move&item="+signed.ID+"&target="+to, "owner", 303)
-	checkFirst("&sort=captured", "Winter")
+	checkFirst("", "Winter")
 	if albumDates(al) != (captureDates{}) || albumDates(to) != originalDates {
 		t.Fatal("dates after move")
 	}

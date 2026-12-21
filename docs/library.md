@@ -38,8 +38,8 @@ previews and thumbnails, including items in trash until deletion completes.
 ## Organize an album
 
 Choose **New album**, enter a title and select **Create album**. Albums
-appear in **Recently updated** order. Use **Sort by** to sort by update
-time, name or date taken.
+default to **Date taken (newest first)**. Use **Sort by** to reverse the
+order or sort by update time or name.
 
 Each album card shows the first and last days represented by its photos
 and videos. A single day appears once. **Date taken (newest first)** uses

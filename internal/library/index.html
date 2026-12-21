@@ -364,10 +364,10 @@
     <input type="hidden" name="space" value="{{.Space.SK}}">
     <label for="album-sort">{{t "Sort by"}}</label>
     <select id="album-sort" name="sort">
-      <option value="updated">{{t "Recently updated"}}</option>
-      <option value="oldest" {{if eq .Sort "oldest"}}selected{{end}}>{{t "Least recently updated"}}</option>
       <option value="captured" {{if eq .Sort "captured"}}selected{{end}}>{{t "Date taken (newest first)"}}</option>
       <option value="captured-asc" {{if eq .Sort "captured-asc"}}selected{{end}}>{{t "Date taken (oldest first)"}}</option>
+      <option value="updated" {{if eq .Sort "updated"}}selected{{end}}>{{t "Recently updated"}}</option>
+      <option value="oldest" {{if eq .Sort "oldest"}}selected{{end}}>{{t "Least recently updated"}}</option>
       <option value="name" {{if eq .Sort "name"}}selected{{end}}>{{t "Name A–Z"}}</option>
       <option value="name-desc" {{if eq .Sort "name-desc"}}selected{{end}}>{{t "Name Z–A"}}</option>
     </select>
