@@ -133,14 +133,6 @@
     </ul>
   {{end}}
   {{if .Next}}<nav class="pager"><a rel="next" href="{{.Path}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}">{{t "Next page →"}}</a></nav>{{end}}
-  {{if and .Album.SK .Edit (not .Trash) (not .LinksView)}}
-  <footer class="album-footer">
-    <a class="gallery-trash" href="{{.Path}}&amp;view=trash">
-      {{template "trash-icon"}}
-      {{t "Trash"}}
-    </a>
-  </footer>
-  {{end}}
 </main>
 {{end}}
 </body>
@@ -460,6 +452,9 @@
   {{end}}
   {{if or (and .Edit $hot) (and .Manage (or (eq .Album.State "glacier") (and (eq .Album.State "failed") (not .Busy))))}}
   {{template "settings" .}}
+  {{end}}
+  {{if .Edit}}
+  <a class="gallery-trash" href="{{.Path}}&amp;view=trash">{{template "trash-icon"}}{{t "Trash"}}</a>
   {{end}}
 </div>
 {{if .ExportURL}}<a class="zip-export btn" href="{{.ExportURL}}">{{t "Download ZIP"}}</a>

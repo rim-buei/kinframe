@@ -35,8 +35,12 @@ func TestGalleryPermissions(t *testing.T) {
 			if err := page.Execute(&out, ui); err != nil {
 				t.Fatal(err)
 			}
-			if tc.edit && strings.Index(out.String(), `class="gallery-trash"`) < strings.Index(out.String(), `rel="next"`) {
-				t.Error("trash link should follow pagination")
+			if tc.edit {
+				header, _, _ := strings.Cut(out.String(), `class="media-grid"`)
+				if !strings.Contains(header, `class="gallery-trash" href="/?space=S-family&amp;album=A-trip&amp;view=trash"`) ||
+					strings.Count(out.String(), `class="gallery-trash"`) != 1 {
+					t.Error("expected a single trash link above the album grid")
+				}
 			}
 			hot := tc.state == stateHot
 			wantPicks := 0
