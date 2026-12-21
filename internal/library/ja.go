@@ -157,7 +157,7 @@ var japanese = map[string]string{
 	"Save or send files":                                       "ファイルを保存・送信",
 	"Save video":                                               "動画を保存",
 	"Save":                                                     "保存",
-	"Select loaded":                                            "読込済みを選択",
+	"Select all":                                               "すべて選択",
 	"Select":                                                   "選択",
 	"Selection links":                                          "選択した項目の共有リンク",
 	"Set as cover":                                             "カバーに設定",

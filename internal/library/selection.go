@@ -15,13 +15,14 @@ import (
 	"github.com/rim-buei/kinframe/internal/storage"
 )
 
+const selectionLimit = 48
 const exportLimit = 300 << 20
 
 func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, action string) error {
 	ctx := r.Context()
 	al := ui.Album
 	items := r.PostForm["item"]
-	if !al.OriginalsAvailable() || len(items) == 0 || len(items) > 48 {
+	if !al.OriginalsAvailable() || len(items) == 0 || len(items) > selectionLimit {
 		return invalid
 	}
 	if (!ui.Edit || al.State != stateHot) && action != "zip" && action != "share-selection" {

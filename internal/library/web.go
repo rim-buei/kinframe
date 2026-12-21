@@ -39,7 +39,8 @@ type screen struct {
 	Album                     album
 	Spaces, Members           []membership
 	Albums, Targets           []album
-	MediaDays                 map[string]time.Time
+	MediaDays                 map[string]mediaDay
+	MediaTotal                int
 	Media                     []mediaItem
 	Admin, Manage, Edit, Busy bool
 	Link, Invite, Next, Path  string

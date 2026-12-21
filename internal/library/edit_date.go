@@ -26,7 +26,7 @@ func (a *app) editDate(w http.ResponseWriter, r *http.Request, ui screen) error 
 		return denied
 	}
 	ids, revs := r.PostForm["item"], r.PostForm["rev"]
-	if len(ids) == 0 || len(ids) > 48 || len(ids) != len(revs) {
+	if len(ids) == 0 || len(ids) > selectionLimit || len(ids) != len(revs) {
 		return invalid
 	}
 	rows := make([]mediaItem, 0, len(ids))

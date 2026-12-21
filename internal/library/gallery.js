@@ -347,8 +347,15 @@ const timeline = (() => {
   const form = document.querySelector("#selection");
   if (!form) return;
   const items = [];
-  const limit = 48;
-  const limitMessage = localize("Select up to 48 items at a time.", "一度に選択できるのは48件までです。");
+  const limit = Number(form.dataset.limit);
+  const notice = document.querySelector(".selection-notice");
+  let noticeTimer;
+  function notify(message) {
+    clearTimeout(noticeTimer);
+    notice.textContent = message;
+    notice.hidden = false;
+    noticeTimer = setTimeout(() => { notice.hidden = true; }, 3500);
+  }
   const grid = document.querySelector(".media-grid");
   grid.classList.add("selectable");
   const actions = form.querySelector("[data-actions]");
@@ -380,7 +387,7 @@ const timeline = (() => {
     move.querySelector("[data-cancel]").onclick = () => move.close();
     move.onclose = () => { if (!move.open) target.disabled = true; };
   }
-  const groups = new Map();
+  const groups = [];
   let day;
   let selected = new Set();
   let anchor = -1;
@@ -394,11 +401,25 @@ const timeline = (() => {
     for (const item of highlighted) item.parentElement.classList.add("preview");
   }
   function refreshGroups() {
-    all.parentElement.hidden = items.length > limit;
-    for (const [box, members] of groups) {
+    const remaining = limit - selected.size;
+    for (const group of groups) {
+      const {box, members, total, hint} = group;
       const count = members.filter(item => item.checked).length;
-      box.checked = count > 0 && count === members.length;
-      box.indeterminate = count > 0 && !box.checked;
+      const full = count === total;
+      const blocked = total - count > remaining;
+      box.checked = full;
+      box.indeterminate = count > 0 && !full;
+      box.disabled = group.loading || (blocked && !count);
+      if (box === all) {
+        box.parentElement.hidden = !total || total > limit;
+        continue;
+      }
+      let text = localize(total + (total === 1 ? " item" : " items"), total + "件");
+      if (group.loading) text += localize(" · Loading…", " · 読み込み中…");
+      else if (blocked && count) text += localize(" · Clear " + count + " selected", " · 選択中の" + count + "件を解除");
+      else if (total > limit) text += localize(" · Select individually (max " + limit + ")", " · 個別に選択（上限" + limit + "件）");
+      else if (blocked) text += localize(" · " + remaining + " more allowed", " · 選択できるのはあと" + remaining + "件");
+      if (hint.textContent !== text) hint.textContent = text;
     }
   }
   function update() {
@@ -407,14 +428,11 @@ const timeline = (() => {
       for (const item of items) item.checked = selected.has(item);
       refreshGroups();
       preview(false);
-      if (press) {
-        press.limited = true;
-        form.querySelector("output").textContent = localize("Limit: 48 items", "上限48件");
-      } else {
-        window.alert(limitMessage);
-      }
+      if (press) press.limited = true;
+      notify(localize("Select up to " + limit + " items at a time.", "一度に選択できるのは" + limit + "件までです。"));
       return false;
     }
+    notice.hidden = true;
     const count = checked.length;
     if (Boolean(selected.size) !== Boolean(count)) {
       for (const link of grid.querySelectorAll(".media-item > a")) link.inert = count > 0;
@@ -440,12 +458,37 @@ const timeline = (() => {
     event.preventDefault();
     cancel();
   });
-  function bindGroup(box, members) {
-    groups.set(box, members);
-    box.onchange = () => {
-      for (const item of members) item.checked = box.checked;
-      if (update()) anchor = box.checked ? items.indexOf(members.at(-1)) : -1;
+  function bindGroup(box, members, total, hint) {
+    const group = {box, members, total, hint, loading: false};
+    groups.push(group);
+    box.onchange = async () => {
+      const before = selected;
+      const count = members.filter(item => item.checked).length;
+      // A partial day that cannot fit can still be cleared in one tap.
+      const check = count < total && total - count <= limit - selected.size;
+      if (check && members.length < total) {
+        group.loading = true;
+        refreshGroups();
+        // Wait for the entire day. Never extend a selection the user has
+        // changed or cancelled while a batch was in flight.
+        while (before === selected && members.length < total &&
+               (box === all || day === group) && timeline?.hasMore()) {
+          if (!await timeline.load()) break;
+        }
+        group.loading = false;
+        refreshGroups();
+        if (before !== selected) return;
+      }
+      if (check && members.length !== total) {
+        refreshGroups();
+        notify(localize("Could not load the full selection. Try again or reload the album.",
+          "すべての項目を読み込めませんでした。再試行するか、アルバムを再読み込みしてください。"));
+        return;
+      }
+      for (const item of members) item.checked = check;
+      if (update()) anchor = check ? items.indexOf(members.at(-1)) : -1;
     };
+    return group;
   }
 
   function selectRange(start, end, previous) {
@@ -553,7 +596,7 @@ const timeline = (() => {
     preview(false);
   });
 
-  bindGroup(all, items);
+  bindGroup(all, items, Number(form.dataset.total));
   onMedia(batch => {
     // When a day spans batches, the next tiles continue the last group.
     for (const tile of batch.children) {
@@ -561,18 +604,15 @@ const timeline = (() => {
         const label = document.createElement("label");
         const box = document.createElement("input");
         box.type = "checkbox";
-        day = {members: [], count: document.createElement("span")};
-        label.append(box, tile.querySelector("time"), day.count);
+        const hint = document.createElement("span");
+        label.append(box, tile.querySelector("time"), hint);
         tile.append(label);
-        bindGroup(box, day.members);
+        day = bindGroup(box, [], Number(tile.dataset.total), hint);
       } else {
         const item = tile.querySelector(".pick input");
         tile.querySelector("a").inert = selected.size > 0;
         bindItem(item, items.push(item) - 1);
-        if (day) {
-          const n = day.members.push(item);
-          day.count.textContent = localize(n + " loaded", "読み込み済み" + n + "件");
-        }
+        if (day) day.members.push(item);
       }
     }
     if (batch === grid) update();

@@ -553,7 +553,15 @@ summary.member-line:hover strong { text-decoration: underline; }
 .media-day { grid-column: 1 / -1; margin: 20px 0 6px; font-size: 16px; }
 .media-day:first-child { margin-top: 0; }
 .media-day time { color: inherit; font: inherit; }
-.media-day label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.media-day label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-height: 44px; }
+.media-day label:has(:disabled), .media-day input:disabled { cursor: default; }
+.media-day input:disabled { opacity: .4; }
+.selection-notice {
+  position: fixed; z-index: 7; left: 50%; bottom: max(24px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
+  background: var(--ink); color: white; border-radius: var(--radius); padding: 10px 16px;
+  font-size: 14px; text-align: center; pointer-events: none;
+}
 .media-day label span { font-size: 12px; font-weight: 400; color: var(--muted); }
 
 #date-editor form { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }

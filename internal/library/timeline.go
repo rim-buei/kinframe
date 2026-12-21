@@ -45,21 +45,27 @@ type timelineEntry struct {
 	item mediaItem
 }
 
+type mediaDay struct {
+	time.Time
+	Count int
+}
+
 type timeline struct {
-	rows     []timelineEntry
-	firstDay string
-	multiple bool
+	rows  []timelineEntry
+	days  map[string]int
+	total int
 }
 
 func (tl *timeline) add(m mediaItem, after string) {
 	k := m.timelineKey()
 	if m.State == stateReady {
-		if tl.firstDay == "" {
-			tl.firstDay = k[:8]
+		// Count ready items across the entire album, including both sides
+		// of a cursor that splits a capture day.
+		if tl.days == nil {
+			tl.days = make(map[string]int)
 		}
-		if k[:8] != tl.firstDay {
-			tl.multiple = true
-		}
+		tl.days[k[:8]]++
+		tl.total++
 	}
 	if after != "" && k >= after {
 		return
@@ -79,15 +85,17 @@ func (tl *timeline) page(ui *screen) {
 		ui.Next = tl.rows[47].key
 		tl.rows = tl.rows[:48]
 	}
+	ui.MediaTotal = tl.total
 	var prev string
 	for _, e := range tl.rows {
-		if tl.multiple && e.item.State == stateReady && e.key[:8] != prev {
+		if len(tl.days) > 1 && e.item.State == stateReady && e.key[:8] != prev {
 			prev = e.key[:8]
 			if prev != "00010101" {
 				if ui.MediaDays == nil {
-					ui.MediaDays = make(map[string]time.Time)
+					ui.MediaDays = make(map[string]mediaDay)
 				}
-				ui.MediaDays[e.item.SK], _ = time.Parse("20060102", prev)
+				date, _ := time.Parse("20060102", prev)
+				ui.MediaDays[e.item.SK] = mediaDay{date, tl.days[prev]}
 			}
 		}
 		ui.Media = append(ui.Media, e.item)

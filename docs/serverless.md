@@ -162,6 +162,9 @@ checks at the public URL that family members will use.
       the space name to return. Check the sort order, page and scroll position.
       In a long album, set a cover beyond the first 48 items and verify that
       the same row comes back into view. Check that manual scrolling takes priority.
+- [ ] Select a day spanning two batches. Check that it includes the entire day,
+      that a failed load leaves the selection intact, and that selecting more than
+      48 items is blocked. Verify that clearing a partial day preserves other dates.
 - [ ] Test **Save image** and **Save video** from both the thumbnail menu and viewer on a phone.
       On desktop, check one direct download, a multi-item ZIP, and **Save individually** above 300 MiB.
       Cancel **Move to album** and verify the selection stays intact. Then move an item

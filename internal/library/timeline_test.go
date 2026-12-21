@@ -40,6 +40,10 @@ func TestTimelineFragment(t *testing.T) {
 			t.Fatal(err)
 		}
 		body := w.Body.String()
+		if b.MediaTotal != 100 || (batch < 2 && !strings.Contains(body, `class="media-day" data-total="59"`)) ||
+			(batch > 0 && !strings.Contains(body, `class="media-day" data-total="41"`)) {
+			t.Fatalf("batch %d: day totals must include unseen items and exclude failed uploads", batch)
+		}
 		if strings.Count(body, `data-key="`) != want || !strings.Contains(body, `data-after="`+b.Next+`"`) || (b.Next == "") != (batch == 2) {
 			t.Fatal("unexpected batch size or cursor", batch)
 		}
@@ -73,7 +77,7 @@ func TestTimeline(t *testing.T) {
 	}
 	var ui screen
 	one.page(&ui)
-	if ui.MediaDays != nil || ui.Next == "" {
+	if ui.MediaDays != nil || ui.MediaTotal != len(items) || ui.Next == "" {
 		t.Fatal("single-day album")
 	}
 	items[0].Captured = "2025-05-02T01:30:00+09:00"

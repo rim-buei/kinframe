@@ -68,6 +68,11 @@ determines the position. Shared selections keep their original order.
   album** and check back later. Avoid uploading pending files again.
 - Hover over a thumbnail and check its circle, long-press on a touch
   screen, or use Tab and Space. You can select up to 48 items as you scroll.
+  **Select all** appears when the album or shared selection has 48 items or fewer.
+  Select a date to include the whole day, even if some thumbnails still need
+  to load. If the day exceeds the remaining limit, choose individual items.
+  For a partially selected day that cannot fit, the date control clears
+  that day’s selection. Other days stay selected.
   On narrow screens, open **•••** in the selection bar for more actions.
   To move items, choose **Move to album**, pick another active album
   in the same space and confirm with **Move**. Cancel to keep your selection.

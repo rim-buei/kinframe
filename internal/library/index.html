@@ -486,7 +486,8 @@
 {{if .Busy}}<p class="flash">{{t "Processing"}} · <a href="{{.Path}}">{{t "Refresh status"}}</a></p>{{end}}
 </div>
 {{if and (or $readable $dates) .Media}}
-<form method="post" id="selection" class="stack">
+<div class="selection-notice" role="status" hidden></div>
+<form method="post" id="selection" class="stack" data-limit="{{selectionLimit}}" data-total="{{.MediaTotal}}">
   <button type="reset" class="ghost" data-exit aria-label="{{t "Cancel"}}">
     <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
   </button>
@@ -500,7 +501,7 @@
     <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="4" d="M4 12h.01M12 12h.01M20 12h.01"/></svg>
   </button>
   <div id="selection-actions">
-    <label hidden><input type="checkbox" data-all> {{t "Select loaded"}}</label>
+    <label hidden><input type="checkbox" data-all> {{t "Select all"}}</label>
     {{if and .Edit $hot .Targets}}
     <button type="button" class="ghost" data-move aria-haspopup="dialog">
       <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2h9v13H3ZM8 13h8m-3-3 3 3-3 3"/></svg>
@@ -629,7 +630,7 @@
 {{$dates := .CanEditDates}}
 <section id="photos" class="media-grid" data-context="{{.Album.SK}}/{{.Album.State}}/{{.Album.OriginalsAvailable}}/{{.CanEditDates}}/{{.Edit}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}" data-empty="{{t "No photos or videos on this page."}}">
   {{range .Media}}{{if eq .State "ready"}}
-  {{with index $.MediaDays .SK}}{{if not .IsZero}}<h2 class="media-day"><time datetime="{{.Format "2006-01-02"}}">{{if eq lang "ja"}}{{.Format "2006年1月2日"}}{{else}}{{.Format "Mon, Jan 2, 2006"}}{{end}}</time></h2>{{end}}{{end}}
+  {{with index $.MediaDays .SK}}{{if not .IsZero}}<h2 class="media-day" data-total="{{.Count}}"><time datetime="{{.Format "2006-01-02"}}">{{if eq lang "ja"}}{{.Format "2006年1月2日"}}{{else}}{{.Format "Mon, Jan 2, 2006"}}{{end}}</time></h2>{{end}}{{end}}
   <figure class="media-item" data-key="{{.SK}}">
     {{if or $readable $dates}}<label class="pick"><input {{if $dates}}data-clock="{{.DateInput}}" data-rev="{{.Rev}}" {{if .CapturedOverride}}data-edited{{end}} {{if not .DisplayCapture}}data-upload-time{{end}}{{end}} data-size="{{.Size}}" data-name="{{.Name}}" aria-label="{{t "Select"}} {{.Name}}" type="checkbox" name="item" value="{{.SK}}" form="selection"></label>{{end}}
     <a data-filename="{{.Name}}" data-kind="{{.Kind}}" data-format="{{.MIME}}" data-filesize="{{formatSize .Size}}"

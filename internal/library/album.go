@@ -82,6 +82,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 				ui.Media = append(ui.Media, m)
 			}
 		}
+		ui.MediaTotal = len(ui.Media)
 		ui.Edit, ui.Manage = false, false
 	} else if !ui.Trash && ui.Edit && ui.Album.State == stateHot {
 		for cursor := ""; ; {
