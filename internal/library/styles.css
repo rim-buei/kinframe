@@ -186,7 +186,7 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
 #selection > .ghost, #selection-actions .ghost { border-color: transparent; }
 #selection [data-actions] { display: none; }
 #selection-actions { gap: 4px; }
-#selection-actions label { padding: 10px; font-size: 14px; }
+#selection-actions label { display: flex; align-items: center; gap: 8px; padding: 10px; font-size: 14px; }
 #selection-actions .danger { border-color: transparent; }
 #move-items label { display: block; margin-block: 20px; }
 #move-items select { display: block; width: 100%; margin-top: 6px; font-size: 16px; }
@@ -254,13 +254,22 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
 .media-item:has(.pick :focus-visible) figcaption > strong { display: none; }
 .media-grid:has(.pick :checked) .pick { opacity: 1; pointer-events: auto; inset: 0; }
 .media-grid:not(.selectable) .media-item:has(.pick) figcaption > strong { left: 48px; }
-.pick input[type=checkbox] {
+:is(.pick, .media-day, #selection-actions) input[type=checkbox] {
   appearance: none; width: 24px; height: 24px; margin: 0;
   border-radius: 50%; border: 2px solid white; background: #1115;
   box-shadow: 0 1px 5px #0005;
 }
-.pick input[type=checkbox]:checked { background: var(--ink); }
-.pick input:checked::after {
+:is(.media-day, #selection-actions) input[type=checkbox] {
+  flex: none; background: white; border-color: var(--muted); box-shadow: none;
+}
+:is(.pick, .media-day, #selection-actions) input[type=checkbox]:is(:checked, :indeterminate) {
+  background: var(--ink);
+}
+:is(.media-day, #selection-actions) input:is(:checked, :indeterminate) { border-color: var(--ink); }
+:is(.media-day, #selection-actions) input:indeterminate::after {
+  content: ""; display: block; width: 12px; height: 2px; margin: 9px auto; background: white;
+}
+:is(.pick, .media-day, #selection-actions) input:checked::after {
   content: ""; display: block; margin: 2px 0 0 7px; width: 5px; height: 11px;
   border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
