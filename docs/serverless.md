@@ -158,7 +158,9 @@ checks at the public URL that family members will use.
 - [ ] Set a cover and open a new selection link while signed out. Verify
       that the thumbnail is public and the album requires sign-in. Revoke
       the selection and check that its preview URL stops working.
-- [ ] Test **Save image** and **Save video** from both the thumbnail menu and viewer on a phone. Test **Save files** and ZIP download on desktop. Move an item
+- [ ] Test **Save image** and **Save video** from both the thumbnail menu and viewer on a phone.
+      On desktop, check one direct download, a multi-item ZIP, and **Save individually** above 300 MiB.
+      Cancel **Move to album** and verify the selection stays intact. Then move an item
       to a second active album. Recover an item and an album from trash.
       Remove the member and verify access is revoked.
 - [ ] As owner or admin, archive a test album. Verify previews remain

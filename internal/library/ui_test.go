@@ -11,11 +11,12 @@ import (
 
 func TestGalleryPermissions(t *testing.T) {
 	ui := screen{
-		User:  session{User: "U-user", Name: "Alex"},
-		Space: membership{metadata: metadata{SK: "S-family"}, Name: "Family"},
-		Album: album{task: task{metadata: metadata{SK: "A-trip"}, State: stateHot}, Name: "Summer"},
-		Path:  "/?space=S-family&album=A-trip",
-		Next:  "next",
+		User:    session{User: "U-user", Name: "Alex"},
+		Space:   membership{metadata: metadata{SK: "S-family"}, Name: "Family"},
+		Album:   album{task: task{metadata: metadata{SK: "A-trip"}, State: stateHot}, Name: "Summer"},
+		Path:    "/?space=S-family&album=A-trip",
+		Next:    "next",
+		Targets: []album{{task: task{metadata: metadata{SK: "A-dest"}}, Name: "Autumn"}},
 		Media: []mediaItem{
 			{task: task{metadata: metadata{SK: "M-photo"}, State: stateReady}, Name: "Beach.jpg"},
 			{task: task{metadata: metadata{SK: "M-video"}, State: stateReady}, Name: "Trip.mp4", Kind: "video"},
@@ -61,7 +62,11 @@ func TestGalleryPermissions(t *testing.T) {
 			settings := (hot && tc.edit) || tc.manage
 			for token, want := range map[string]bool{
 				`data-exit`: hot || tc.edit, `data-actions`: hot || tc.edit, `data-all`: hot || tc.edit,
-				`data-viewer-trash`: hot && tc.edit, `data-zoom`: false, `data-info`: true,
+				`value="share-selection"`: hot, "Share selection": hot, `data-move`: hot && tc.edit,
+				`id="move-items"`: hot && tc.edit, `name="target" required disabled`: hot && tc.edit,
+				`<option value="A-dest">Autumn</option>`:    hot && tc.edit,
+				fmt.Sprintf(`data-limit="%d"`, exportLimit): hot,
+				`data-viewer-trash`:                         hot && tc.edit, `data-zoom`: false, `data-info`: true,
 				`data-settings>`: settings, `value="rename"`: hot && tc.edit, `value="album-trash"`: settings,
 				`class="usage"`:         settings,
 				`class="gallery-trash"`: tc.edit, `class="select-mode"`: false, `class="select-start"`: false, `data-edit-date`: tc.edit, ">Photos and videos": false,
@@ -274,6 +279,9 @@ func TestViewerDetails(t *testing.T) {
 	}
 	if strings.Contains(out.String(), "data-viewer-trash") {
 		t.Error("shared selection has a trash action")
+	}
+	if strings.Contains(out.String(), `value="share-selection"`) || strings.Contains(out.String(), "data-move") {
+		t.Error("shared selection offers to share a subset or move items")
 	}
 }
 

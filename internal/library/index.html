@@ -487,28 +487,49 @@
 </div>
 {{if and (or $readable $dates) .Media}}
 <form method="post" id="selection" class="stack">
-  <button type="reset" class="ghost" data-exit aria-label="{{t "Cancel"}}">×</button>
+  <button type="reset" class="ghost" data-exit aria-label="{{t "Cancel"}}">
+    <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+  </button>
   <output></output>
-  <label hidden><input type="checkbox" data-all> {{t "Select loaded"}}</label>
-  <button hidden type="button" class="ghost" data-actions aria-expanded="false" aria-controls="selection-actions">{{t "Actions"}}</button>
+  {{if $readable}}
+    {{if not .Selection}}<button name="action" value="share-selection" title="{{t "Share selection"}}">{{template "share-icon"}}<span>{{t "Share selection"}}</span></button>{{end}}
+    <button class="ghost" type="button" data-save hidden title="{{t "Save files"}}">{{template "save-icon"}}<span>{{t "Save files"}}</span></button>
+    <button class="ghost" name="action" value="zip" data-limit="{{exportLimit}}" hidden title="{{t "Download ZIP"}}">{{template "save-icon"}}<span>{{t "Download ZIP"}}</span></button>
+  {{end}}
+  <button type="button" class="ghost" data-actions aria-expanded="false" aria-controls="selection-actions" aria-label="{{t "More actions"}}">
+    <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="4" d="M4 12h.01M12 12h.01M20 12h.01"/></svg>
+  </button>
   <div id="selection-actions">
-    {{if $readable}}
-    {{if not .Selection}}<button name="action" value="share-selection">{{template "link-icon"}}{{t "Share link"}}</button>{{end}}
-    <button type="button" data-save hidden>{{template "save-icon"}}{{t "Save files"}}</button>
-    <button class="ghost zip-export" name="action" value="zip">{{t "Download ZIP"}}<span> {{t "(up to 300 MiB)"}}</span></button>
+    <label hidden><input type="checkbox" data-all> {{t "Select loaded"}}</label>
+    {{if and .Edit $hot .Targets}}
+    <button type="button" class="ghost" data-move aria-haspopup="dialog">
+      <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2h9v13H3ZM8 13h8m-3-3 3 3-3 3"/></svg>
+      {{t "Move to album"}}
+    </button>
     {{end}}
     {{if $dates}}<button type="button" class="ghost" data-edit-date hidden>
       <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3"/></svg>
       {{t "Edit date & time"}}
     </button>{{end}}
     {{if and .Edit $hot}}
-      <button class="danger" name="action" value="trash">{{t "Move to trash"}}</button>
-      {{if .Targets}}
-      <select name="target" aria-label="{{t "Destination album"}}">{{range .Targets}}<option value="{{.SK}}">{{.Name}}</option>{{end}}</select>
-      <button name="action" value="move">{{t "Move here"}}</button>
-      {{end}}
+    <button class="danger" name="action" value="trash">{{template "trash-icon"}}{{t "Move to trash"}}</button>
     {{end}}
   </div>
+  {{if and .Edit $hot .Targets}}
+  <dialog id="move-items" aria-labelledby="move-title">
+    <h2 id="move-title">{{t "Move to album"}}</h2>
+    <label>{{t "Destination album"}}
+      <select name="target" required disabled autofocus>
+        <option value="">{{t "Choose an album"}}</option>
+        {{range .Targets}}<option value="{{.SK}}">{{.Name}}</option>{{end}}
+      </select>
+    </label>
+    <div class="stack">
+      <button type="button" class="ghost" data-cancel>{{t "Cancel"}}</button>
+      <button name="action" value="move">{{t "Move"}}</button>
+    </div>
+  </dialog>
+  {{end}}
 </form>
 {{end}}
 {{if and $readable .Media}}

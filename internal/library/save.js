@@ -14,6 +14,9 @@
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const mobile = ios || navigator.userAgentData?.mobile || /Android|Mobi/i.test(navigator.userAgent);
+  if (mobile) {
+    for (const element of document.querySelectorAll(".zip-export")) element.hidden = true;
+  }
   const urls = [];
   let controller;
 
@@ -52,6 +55,25 @@
     dismiss.textContent = localize("Close", "閉じる");
   }
 
+  function listDownloads(group) {
+    return group.map(item => {
+      const row = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = item.url;
+      link.textContent = localize("Open original", "オリジナルを開く");
+      link.target = "_blank";
+      link.rel = "noopener";
+      const download = document.createElement("a");
+      download.href = downloadURL(item.url);
+      download.textContent = localize("Save to Downloads", "ダウンロードに保存");
+      const name = document.createElement("div");
+      name.textContent = item.name;
+      row.append(name, link, download);
+      list.append(row);
+      return download;
+    });
+  }
+
   function batch(items, offset) {
     release();
     controller = new AbortController();
@@ -68,22 +90,7 @@
     const singleVideo = group.length === 1 && group[0].video;
     const maxBytes = singleVideo ? videoLimit : batchLimit;
     const range = items.length === group.length ? "" : `${localize("Items", "対象")} ${offset + 1}–${end}${localize(" of ", " / ")}${items.length}. `;
-    const links = group.map(item => {
-      const row = document.createElement("li");
-      const link = document.createElement("a");
-      link.href = item.url;
-      link.textContent = localize("Open original", "オリジナルを開く");
-      link.target = "_blank";
-      link.rel = "noopener";
-      const download = document.createElement("a");
-      download.href = downloadURL(item.url);
-      download.textContent = localize("Save to Downloads", "ダウンロードに保存");
-      const name = document.createElement("div");
-      name.textContent = item.name;
-      row.append(name, link, download);
-      list.append(row);
-      return download;
-    });
+    const links = listDownloads(group);
 
     function next() {
       primary.hidden = true;
@@ -183,30 +190,44 @@
     prepare();
   }
 
-  function open(inputs, directDownload = false) {
+  function open(inputs) {
     const items = Array.from(inputs, input => {
       const link = input.closest("figure").querySelector("a");
       return {name: input.dataset.name, size: Number(input.dataset.size),
         video: link.hasAttribute("data-video"), url: link.dataset.original || link.href};
     });
     if (!items.length) return;
-    if (directDownload && items.length === 1) {
+    if (!mobile && items.length === 1) {
       location.assign(downloadURL(items[0].url));
       return;
     }
     if (dialog.open) return;
     // Prepare the new contents before the browser paints or focuses the modal.
-    batch(items, 0);
+    if (mobile) {
+      batch(items, 0);
+    } else {
+      release();
+      listDownloads(items);
+      individual(localize("This selection exceeds the 300 MiB ZIP limit. Download individual files or select fewer items.",
+        "ZIP の上限（300 MiB）を超えています。個別に保存するか、選択する件数を減らしてください。"));
+    }
     document.body.append(dialog);
     dialog.showModal();
     dialog.scrollTop = 0;
   }
 
-  function saveOne(input) {
-    open([input], !mobile);
+  const zip = start.form.querySelector('[value="zip"]');
+  const saveLabel = start.title;
+  function updateSave(inputs) {
+    const multiple = !mobile && inputs.length > 1;
+    const canZip = multiple && inputs.reduce((sum, input) => sum + Number(input.dataset.size), 0) <= Number(zip.dataset.limit);
+    zip.hidden = !canZip;
+    start.hidden = canZip;
+    start.title = start.querySelector("span").textContent = multiple
+      ? localize("Save individually", "個別に保存") : saveLabel;
   }
-
-  start.hidden = false;
+  start.form.addEventListener("items-selected", event => updateSave(event.detail));
+  updateSave([...document.querySelectorAll(".pick input:checked")]);
   start.onclick = () => open(document.querySelectorAll(".pick input:checked"));
   onMedia(batch => {
     for (const button of batch.querySelectorAll("[data-save-item]")) {
@@ -215,13 +236,13 @@
         const menu = button.closest("details");
         menu.open = false;
         menu.querySelector("summary").focus({preventScroll: true});
-        saveOne(button.closest("figure").querySelector(".pick input"));
+        open([button.closest("figure").querySelector(".pick input")]);
       };
     }
   });
   const current = document.querySelector("[data-save-current]");
   current.hidden = false;
-  current.addEventListener("save-original", event => saveOne(event.detail));
+  current.addEventListener("save-original", event => open([event.detail]));
   function cleanup() {
     // A queued close event can arrive after the next item has opened.
     if (dialog.open || !dialog.isConnected) return;

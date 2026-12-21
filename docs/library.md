@@ -62,8 +62,9 @@ determines the position. Shared selections keep their original order.
   album** and check back later. Avoid uploading pending files again.
 - Hover over a thumbnail and check its circle, long-press on a touch
   screen, or use Tab and Space. You can select up to 48 items as you scroll.
-  To move items, choose an active album in the same space and select
-  **Move here**.
+  On narrow screens, open **•••** in the selection bar for more actions.
+  To move items, choose **Move to album**, pick another active album
+  in the same space and confirm with **Move**. Cancel to keep your selection.
 - Open the **•••** menu on a thumbnail and choose **Set as cover**.
   To return to automatic selection, choose **Reset cover** in album
   settings or in the cover thumbnail’s **•••** menu. Moving or deleting
@@ -123,9 +124,9 @@ changes are saved.
 ## Share a link or send files
 
 For the full album, choose **Share album → Share link**. To share a selection,
-mark up to 48 items and choose **Share link**.
-Review the selection, then tap **Share link**. This shares a URL, unlike
-**Save files**, which prepares the originals for saving or sending.
+mark up to 48 items and choose **Share selection**.
+Review the selection, then tap **Share link**. This shares a URL. Use
+**Save files** to get the originals.
 
 After Google sign-in, members see only the selected items on that page.
 Moved or deleted items disappear. The link does not change permissions.
@@ -150,19 +151,19 @@ Messaging apps may retain cached copies.
 
 | Goal | Action |
 | --- | --- |
-| Save an original on a computer | In the viewer or the thumbnail’s **•••** menu, choose **Save image** or **Save video** to start a browser download immediately. |
+| Save an original on a computer | Select one item and choose **Save files**, or choose **Save image** or **Save video** in the viewer or thumbnail menu. The download starts immediately. |
 | Save a photo or video on a phone | In the viewer or the thumbnail’s **•••** menu, choose **Save video** or **Save image**, then **Open share sheet**. Look for **Save Image** or **Save Video** on iPhone, or a compatible photo app on Android. |
 | Keep a file in Downloads | Choose **Save individually → Save to Downloads**. |
-| Send several originals | Choose **Select → Save files**. Once ready, tap **Open share sheet** and choose an app or save option. |
+| Send several originals on a phone | Select the items and choose **Save files**. Once ready, tap **Open share sheet** and choose an app or save option. |
 | Save files individually | In **Save or send files**, open **Save individually**. Available destinations depend on your device. |
-| Download a ZIP (screens wider than 760 px) | Choose **Select → Download ZIP** for up to 300 MiB. Files keep their download names. Duplicates receive ` (1)`, ` (2)`, etc. before the extension, skipping names already in the selection. Use **Refresh** while it is preparing, then **Download ZIP**. |
+| Download a ZIP on a computer | Select two or more items totaling up to 300 MiB and choose **Download ZIP**. Above that limit, choose **Save individually** or select fewer items. Files keep their download names. Duplicates receive ` (1)`, ` (2)`, etc. before the extension, skipping names already in the selection. Use **Refresh** while it is preparing, then **Download ZIP**. |
 
 If your device offers no save option, choose **Save individually → Open original**.
 On iPhone, press and hold the full-size photo to see saving options. On Android,
 look for downloaded files in Google Photos under **Collections → On this device**.
 The browser cannot guarantee that a shared file was added to your photo library.
 
-**Save files** prepares up to 10 files and 50 MB per batch. A single video can use up to 100 MiB if supported by the device. Open larger
+On mobile, **Save files** prepares up to 10 files and 50 MB per batch. A single video can use up to 100 MiB if supported by the device. Open larger
 files individually. Originals can include location data. Anyone who
 receives a copy can keep it after you revoke access to the space.
 

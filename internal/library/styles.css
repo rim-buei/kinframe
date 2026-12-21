@@ -176,21 +176,44 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
 .album .heading { margin-bottom: 16px; }
 .album .heading:has(.upload) { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 .album:not(:has(.pick input:checked)) #selection { display: none; }
-#selection output { color: var(--muted); }
-#selection-actions { margin-left: auto; }
-#selection-actions select { max-width: min(100%, 250px); }
 #selection {
   position: fixed; inset: 0 0 auto; z-index: 6;
-  background: white; border-radius: 0; box-shadow: 0 2px 12px #0002;
-  max-height: 75dvh; overflow: auto; padding: 8px 12px;
+  background: white; box-shadow: 0 2px 12px #0002;
+  padding: 8px 12px; gap: 6px;
 }
-#selection [data-exit] { font-size: 24px; width: 42px; padding: 0; border: none; }
+#selection output { margin-right: auto; font-variant-numeric: tabular-nums; font-weight: 550; }
+#selection > button, #selection-actions button { min-height: 44px; padding: 8px 12px; }
+#selection > .ghost, #selection-actions .ghost { border-color: transparent; }
 #selection [data-actions] { display: none; }
-@media (max-width: 1150px) {
-  #selection { gap: 6px; font-size: 13px; padding: 6px; }
-  #selection [data-actions] { display: inline-flex; margin-left: auto; padding-inline: 10px; }
-  #selection [data-actions][aria-expanded=false]:not([hidden]) + #selection-actions { display: none; }
-  #selection-actions { width: 100%; }
+#selection-actions { gap: 4px; }
+#selection-actions label { padding: 10px; font-size: 14px; }
+#selection-actions .danger { border-color: transparent; }
+#move-items label { display: block; margin-block: 20px; }
+#move-items select { display: block; width: 100%; margin-top: 6px; font-size: 16px; }
+#move-items .stack { justify-content: flex-end; }
+@media (min-width: 1121px) {
+  #selection-actions { display: contents; }
+  #selection [data-exit], #selection output, #selection-actions label { order: -1; }
+  #selection:has(#selection-actions label:not([hidden])) output { margin-right: 0; }
+  #selection-actions label { margin-right: auto; }
+}
+@media (max-width: 1120px) {
+  #selection [data-actions]:has(+ #selection-actions > :not([hidden])) { display: inline-flex; }
+  #selection [data-actions][aria-expanded=false] + #selection-actions { display: none; }
+  #selection-actions {
+    position: absolute; top: 100%; right: 8px; display: grid; gap: 0;
+    background: white; border: 1px solid var(--line); padding: 5px;
+    border-radius: var(--radius); box-shadow: 0 8px 24px #0002;
+    max-height: calc(100dvh - 76px); overflow: auto;
+  }
+  #selection-actions button { justify-content: flex-start; }
+  #selection-actions .danger { border-top-color: var(--line); border-radius: 0; }
+}
+@media (max-width: 630px) {
+  #selection { padding: 6px; gap: 2px; font-size: 13px; }
+  #selection > button { width: 44px; padding: 0; }
+  #selection > button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #selection .action-icon { width: 20px; height: 20px; }
 }
 .media-grid { scroll-margin-top: 16px; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
 .media-item { position: relative; min-width: 0; }
@@ -290,15 +313,6 @@ html:has(.viewer[open]) { overflow: hidden; }
   .media-item:nth-child(4n+1) .menu { right: auto; left: 0; }
 }
 @media (max-width: 760px) {
-  #selection output { margin-right: auto; }
-  #selection-actions {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch; width: 100%; gap: 8px;
-  }
-  #selection-actions :is(button, select) { width: 100%; max-width: none; min-height: 44px; padding: 6px; }
-  #selection-actions select { text-overflow: ellipsis; }
-  .zip-export { display: none; }
-  #selection-actions [value=trash], #selection-actions [data-save]:first-child { grid-column: 1 / -1; }
   .mast .wrap { height: 62px; }
   .brand { font-size: 20px; }
   .album-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 12px; }
@@ -352,18 +366,18 @@ html:has(.viewer[open]) { overflow: hidden; }
 #upload output:empty { display: none; }
 #upload output { font-size: 14px; white-space: pre-line; }
 
-:is(#save-files, #date-editor) {
+:is(#save-files, #date-editor, #move-items) {
   width: min(420px, 100% - 32px); max-height: 85dvh; color: var(--ink);
   border: 0; border-radius: 14px; padding: 22px;
 }
-:is(#save-files, #date-editor)::backdrop { background: #1117; }
-:is(#save-files, #date-editor) h2 { margin: 0; }
+:is(#save-files, #date-editor, #move-items)::backdrop { background: #1117; }
+:is(#save-files, #date-editor, #move-items) h2 { margin: 0; }
 #save-files progress { width: 100%; }
 #save-files .stack { margin: 18px 0 10px; }
 #save-files .stack button { flex: 1 1 auto; }
 #save-files li { list-style: none; border-top: 1px solid var(--line); }
 #save-files a { display: block; padding: 12px 0; text-decoration: underline; }
-html:has(#save-files[open], #date-editor[open]) { overflow: hidden; }
+html:has(#save-files[open], #date-editor[open], #move-items[open]) { overflow: hidden; }
 
 
 .album-order { justify-content: flex-end; margin-bottom: 20px; font-size: 14px; }

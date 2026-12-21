@@ -353,7 +353,33 @@ const timeline = (() => {
   grid.classList.add("selectable");
   const actions = form.querySelector("[data-actions]");
   const all = form.querySelector("[data-all]");
-  actions.hidden = false;
+  const menu = form.querySelector("#selection-actions");
+  function closeMenu() {
+    if (actions.getAttribute("aria-expanded") !== "true") return;
+    if (menu.contains(document.activeElement)) actions.focus({preventScroll: true});
+    actions.setAttribute("aria-expanded", "false");
+  }
+  actions.onclick = () => {
+    if (actions.getAttribute("aria-expanded") === "true") closeMenu();
+    else actions.setAttribute("aria-expanded", "true");
+  };
+  document.addEventListener("click", event => {
+    if (!actions.contains(event.target) && !menu.contains(event.target)) closeMenu();
+  });
+  menu.addEventListener("click", event => {
+    if (event.target.closest("button")) closeMenu();
+  }, true);
+  const move = form.querySelector("#move-items");
+  if (move) {
+    const target = move.querySelector("select");
+    form.querySelector("[data-move]").onclick = () => {
+      target.value = "";
+      target.disabled = false;
+      move.showModal();
+    };
+    move.querySelector("[data-cancel]").onclick = () => move.close();
+    move.onclose = () => { if (!move.open) target.disabled = true; };
+  }
   const groups = new Map();
   let day;
   let selected = new Set();
@@ -383,7 +409,7 @@ const timeline = (() => {
       preview(false);
       if (press) {
         press.limited = true;
-        form.querySelector("output").textContent = localize(selected.size + " selected (max 48)", selected.size + "件選択中（上限48件）");
+        form.querySelector("output").textContent = localize("Limit: 48 items", "上限48件");
       } else {
         window.alert(limitMessage);
       }
@@ -399,9 +425,9 @@ const timeline = (() => {
     }
     selected = new Set(checked);
     refreshGroups();
-    form.querySelector("output").textContent = count + localize(" selected", "件選択中");
-    for (const button of form.querySelectorAll("#selection-actions button, [data-actions]")) button.disabled = !count;
-    actions.setAttribute("aria-expanded", "false");
+    form.querySelector("output").textContent = count + " / " + limit + localize(" selected", "件選択中");
+    closeMenu();
+    form.dispatchEvent(new CustomEvent("items-selected", {detail: checked}));
     preview(false);
     if (!count) anchor = -1;
     return true;
@@ -414,7 +440,6 @@ const timeline = (() => {
     event.preventDefault();
     cancel();
   });
-  actions.onclick = () => actions.setAttribute("aria-expanded", String(actions.getAttribute("aria-expanded") !== "true"));
   function bindGroup(box, members) {
     groups.set(box, members);
     box.onchange = () => {
@@ -453,7 +478,10 @@ const timeline = (() => {
   }
   document.addEventListener("keydown", event => {
     if (!selected.size || document.querySelector("dialog[open]")) return;
-    if (event.key === "Escape") cancel();
+    if (event.key === "Escape") {
+      if (actions.getAttribute("aria-expanded") === "true") closeMenu();
+      else cancel();
+    }
     if (event.key === "Shift") preview(true);
   });
   document.addEventListener("keyup", event => {
