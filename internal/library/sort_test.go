@@ -2,6 +2,8 @@ package library
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 )
@@ -112,5 +114,43 @@ func TestAlbumCaptureOrder(t *testing.T) {
 				t.Errorf("%s[%d] = %s", order, i, ui.Albums[i].Name)
 			}
 		}
+	}
+}
+
+func TestRememberAlbumSort(t *testing.T) {
+	for _, prefix := range []string{"", "/photos"} {
+		a := app{prefix: prefix}
+		load := func(scope, query string, cookie *http.Cookie, want string) []*http.Cookie {
+			t.Helper()
+			r := httptest.NewRequest("GET", prefix+"/?space=S-home"+query, nil)
+			if cookie != nil {
+				r.AddCookie(cookie)
+			}
+			w := httptest.NewRecorder()
+			ui := screen{BrowseKey: scope, Path: "/?space=S-home"}
+			ui.applyAlbumSort(&a, w, r)
+			if ui.Sort != want {
+				t.Fatalf("scope %q query %q: got %q, want %q", scope, query, ui.Sort, want)
+			}
+			if want != "captured" && ui.Path != "/?space=S-home&sort="+want {
+				t.Fatalf("sort missing from pagination path: %s", ui.Path)
+			}
+			return w.Result().Cookies()
+		}
+		load("one", "", nil, "captured")
+		got := load("one", "&sort=name-desc", nil, "name-desc")
+		if len(got) != 1 || got[0].Path != prefix+"/" || got[0].MaxAge <= 0 || !got[0].Secure || !got[0].HttpOnly {
+			t.Fatalf("unexpected sort cookies: %v", got)
+		}
+		cookie := got[0]
+		load("one", "", cookie, "name-desc")
+		load("two", "", cookie, "captured")
+		load("one", "&sort=updated", cookie, "updated")
+		load("one", "&sort=captured", cookie, "captured")
+		if len(load("one", "&sort=unknown", cookie, "captured")) != 0 {
+			t.Fatal("invalid sort overwrote preference")
+		}
+		cookie.Value = "invalid"
+		load("one", "", cookie, "captured")
 	}
 }

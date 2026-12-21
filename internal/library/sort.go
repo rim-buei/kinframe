@@ -2,12 +2,34 @@ package library
 
 import (
 	"cmp"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
 )
 
 func (al *album) touch() { al.UpdatedAt = time.Now().UnixMilli() }
+
+// Remember the choice independently for each account and space on this browser.
+func (ui *screen) applyAlbumSort(a *app, w http.ResponseWriter, r *http.Request) {
+	key := "__Host-order-" + ui.BrowseKey
+	query := r.URL.Query()
+	ui.Sort = query.Get("sort")
+	if !query.Has("sort") {
+		if c, err := r.Cookie(a.cookieName(key)); err == nil {
+			ui.Sort = c.Value
+		}
+	}
+	switch ui.Sort {
+	case "captured", "captured-asc", "updated", "oldest", "name", "name-desc":
+		ui.Path += "&sort=" + ui.Sort
+		if query.Has("sort") {
+			a.cookie(w, key, ui.Sort, 180*86400)
+		}
+	default:
+		ui.Sort = "captured"
+	}
+}
 
 // Sort the entire space before slicing. DynamoDB orders albums by random ID.
 func (ui *screen) sortAndPageAlbums(after string) {

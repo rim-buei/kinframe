@@ -26,7 +26,7 @@ type screen struct {
 	TimelineOnly              bool
 	Links                     []sharedSelection
 	Prefix                    string
-	Sort                      string
+	Sort, BrowseKey           string
 	PreviewURL                string
 	SharedAlbum               bool
 	Selection                 string
@@ -165,6 +165,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {
 	ui.Manage = ui.Space.canManage()
 	ui.Edit = ui.Space.canEdit()
 	ui.Path = "/?space=" + sp
+	ui.BrowseKey = digest(uid + "/" + sp)[:16]
 	if al == "" {
 		return a.spacePage(w, r, *ui, action, name)
 	}

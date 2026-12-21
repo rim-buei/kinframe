@@ -157,13 +157,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 		}
 	}
 	q := r.URL.Query()
-	ui.Sort = q.Get("sort")
-	switch ui.Sort {
-	case "captured", "captured-asc", "updated", "oldest", "name", "name-desc":
-		ui.Path += "&sort=" + ui.Sort
-	default:
-		ui.Sort = "captured"
-	}
+	ui.applyAlbumSort(a, w, r)
 	for cursor := ""; ; {
 		rows, next, err := list[album](ctx, a, sp, "A-", cursor)
 		if err != nil {
