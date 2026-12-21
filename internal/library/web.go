@@ -24,6 +24,7 @@ type screen struct {
 	Language, Preference      string
 	SelectionExpiry           time.Time
 	PreviewItem, PreviewKey   string
+	CoverOutsideSelection     bool
 	LinksView                 bool
 	TimelineOnly              bool
 	Links                     []sharedSelection
@@ -42,7 +43,7 @@ type screen struct {
 	Spaces, Members           []membership
 	Albums, Targets           []album
 	MediaDays                 map[string]mediaDay
-	MediaTotal                int
+	MediaTotal, MediaOffset   int
 	Media                     []mediaItem
 	Admin, Manage, Edit, Busy bool
 	Link, Invite, Next, Path  string

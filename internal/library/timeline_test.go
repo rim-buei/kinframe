@@ -40,7 +40,7 @@ func TestTimelineFragment(t *testing.T) {
 			t.Fatal(err)
 		}
 		body := w.Body.String()
-		if b.MediaTotal != 100 || (batch < 2 && !strings.Contains(body, `class="media-day" data-total="59"`)) ||
+		if b.MediaOffset != batch*48 || b.MediaTotal != 100 || (batch < 2 && !strings.Contains(body, `class="media-day" data-total="59"`)) ||
 			(batch > 0 && !strings.Contains(body, `class="media-day" data-total="41"`)) {
 			t.Fatalf("batch %d: day totals must include unseen items and exclude failed uploads", batch)
 		}

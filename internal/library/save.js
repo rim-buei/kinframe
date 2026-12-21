@@ -14,6 +14,7 @@
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const mobile = ios || navigator.userAgentData?.mobile || /Android|Mobi/i.test(navigator.userAgent);
+  dialog.querySelector("[data-mobile-help]").hidden = !mobile;
   if (mobile) {
     for (const element of document.querySelectorAll(".zip-export")) element.hidden = true;
   }
@@ -60,7 +61,7 @@
       const row = document.createElement("li");
       const link = document.createElement("a");
       link.href = item.url;
-      link.textContent = localize("Open original", "オリジナルを開く");
+      link.textContent = localize("Open original", "原本を開く");
       link.target = "_blank";
       link.rel = "noopener";
       const download = document.createElement("a");
@@ -99,7 +100,7 @@
     }
 
     if (bytes > maxBytes) {
-      individual(range + localize("Too large to share. Open the original to save it directly.", "容量が大きすぎて共有できません。オリジナルを開いて直接保存してください。"));
+      individual(range + localize("Too large to share. Open the original to save it directly.", "容量が大きすぎて共有できません。原本を開いて直接保存してください。"));
       next();
       return;
     }
@@ -147,7 +148,7 @@
         } catch {
           if (signal.aborted) return;
           progress.hidden = true;
-          individual(range + localize(`Could not prepare ${item.name}. Retry or open the originals below.`, `${item.name} を準備できませんでした。再試行するか、以下からオリジナルを開いてください。`));
+          individual(range + localize(`Could not prepare ${item.name}. Retry or open the originals below.`, `${item.name} を準備できませんでした。再試行するか、以下から原本を開いてください。`));
           action(localize("Retry", "再試行"), prepare);
           return;
         }

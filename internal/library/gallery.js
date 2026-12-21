@@ -69,7 +69,7 @@ for (const element of document.querySelectorAll("time[data-expiry], time[data-ar
       const count = new FormData(form).getAll("item").length;
       message = localize(
         "Move " + count + (count === 1 ? " item" : " items") + " to trash? You can recover them for 30 days.",
-        count + "件をゴミ箱に移動しますか？30日間は元に戻せます。");
+        count + "件をゴミ箱に移動しますか？30日間は復元できます。");
     }
     if (!message) return;
     const option = form.querySelector('input[name="archive-class"]:checked');
@@ -128,7 +128,7 @@ function prepareReceipt(action) {
     "auto-archive": localize("Auto-archive settings saved.", "自動アーカイブ設定を保存しました。"),
     archive: localize("Archiving started.", "アーカイブを開始しました。"),
     restore: localize("Restoring originals.", "原本の復元を開始しました。"),
-    "revoke-selection": localize("Selection link revoked.", "選択共有リンクを解除しました。"),
+    "revoke-selection": localize("Selection link revoked.", "共有リンクを無効にしました。"),
     membership: localize("Member role updated.", "メンバーの権限を変更しました。"),
     remove: localize("Member removed.", "メンバーを削除しました。"),
     language: localize("Language saved.", "言語設定を保存しました。"),
@@ -289,8 +289,12 @@ const timeline = (() => {
     const edited = Object.hasOwn(data, "camera");
     detail(edited ? localize("Captured (edited)", "撮影日時（編集済み）") : localize("Captured", "撮影日時"),
       cameraTime(data.captured) || localize("Unknown", "不明"));
-    if (edited) detail(localize("Original date", "元の撮影日時"), cameraTime(data.camera) || localize("Unknown", "不明"));
-    if (data.uploaded) detail(localize("Uploaded", "アップロード日時"),
+    if (edited) detail(localize("Original capture time", "元の撮影日時"), cameraTime(data.camera) || localize("Unknown", "不明"));
+    if (!data.captured && data.uploaded) {
+      detail(localize("Album order", "アルバムの並び順"),
+        localize("Uses upload time", "アップロード日時を使用") + " · " + data.uploaded.slice(0, 19).replace("T", " ") + " UTC");
+    }
+    if (data.uploaded) detail(localize("Uploaded (local time)", "アップロード日時（端末の時刻）"),
       new Date(data.uploaded).toLocaleString(document.documentElement.lang, {dateStyle:"medium", timeStyle:"long"}));
     const kind = data.kind === "video" ? localize("Video", "動画") : localize("Photo", "写真");
     const format = data.format?.split("/")[1]?.toUpperCase();
@@ -340,10 +344,21 @@ const timeline = (() => {
     video.load();
   }
 
+  const offset = Number(viewer.dataset.offset);
   let request = 0;
   function updatePosition() {
     const more = timeline?.hasMore();
-    count.textContent = `${current + 1} / ${links.length}${more ? "+" : ""}`;
+    const loaded = offset + links.length;
+    const total = more ? Math.max(loaded, Number(viewer.dataset.total)) : loaded;
+    const number = offset + current + 1;
+    count.textContent = `${number} / ${total}`;
+    const link = links[current];
+    const movie = link.hasAttribute("data-video");
+    const kind = movie ? localize("Video", "動画") : link.dataset.kind === "video"
+      ? localize("Video preview", "動画のプレビュー") : localize("Photo", "写真");
+    const label = localize(`${kind} ${number} of ${total}`, `${kind}、全${total}件中${number}件目`);
+    if (movie) video.setAttribute("aria-label", label);
+    else image.alt = label;
     for (const button of steps) {
       const target = current + Number(button.dataset.step);
       button.disabled = (target < 0 && !prev) || (target >= links.length && !more);
@@ -368,28 +383,22 @@ const timeline = (() => {
     const movie = link.hasAttribute("data-video");
     if (save) save.querySelector("span").textContent = movie ? localize("Save video", "動画を保存") : localize("Save image", "画像を保存");
     updatePosition();
-    const label = localize(
-      `${movie ? "Video" : "Photo"} ${index + 1} of ${links.length}`,
-      `${movie ? "動画" : "写真"}、全${links.length}件中${index + 1}件目`
-    );
     error.hidden = true;
     image.hidden = movie;
     video.hidden = !movie;
     if (trash) {
       trash.querySelector("input").value = link.closest("figure").querySelector(".pick input").value;
       trash.dataset.confirm = link.dataset.filename + "\n\n" +
-        localize("Move this item to trash? You can restore it for 30 days.", "ゴミ箱に移動しますか？30日間は元に戻せます。");
+        localize("Move this item to trash? You can recover it for 30 days.", "ゴミ箱に移動しますか？30日間は復元できます。");
     }
     if (!panel.hidden) toggleInfo(true);
     if (movie) {
       video.poster = link.dataset.poster;
       video.src = link.href;
-      video.setAttribute("aria-label", label);
       if (play) video.play().catch(() => {
         // Native controls remain available if the browser blocks autoplay.
       });
     } else {
-      image.alt = label;
       image.src = link.href;
     }
   }
@@ -416,7 +425,7 @@ const timeline = (() => {
   video.addEventListener("error", () => {
     if (video.hidden || !video.hasAttribute("src")) return;
     video.hidden = true;
-    error.textContent = localize("Cannot play the original in this browser.", "このブラウザではオリジナルを再生できません。");
+    error.textContent = localize("Cannot play the original in this browser.", "このブラウザでは原本を再生できません。");
     error.hidden = false;
   });
   image.addEventListener("error", () => {
@@ -770,7 +779,7 @@ const timeline = (() => {
   toggle.onclick = () => showShare(panel.hidden);
   showShare(location.hash === "#share");
   const url = new URL(button.dataset.share, location.origin).href;
-  const title = url.includes("&set=") ? localize("Shared photos · kinframe", "共有された写真 · kinframe") : localize("Shared album · kinframe", "共有アルバム · kinframe");
+  const title = url.includes("&set=") ? localize("Shared selection · kinframe", "共有された項目 · kinframe") : localize("Shared album · kinframe", "共有アルバム · kinframe");
   button.hidden = false;
   button.onclick = async () => {
     result.hidden = true;

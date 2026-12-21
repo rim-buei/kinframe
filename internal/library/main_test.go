@@ -351,7 +351,10 @@ func TestCloudWorkflow(t *testing.T) {
 	request(albumURL, "action=set-cover&item="+signed.ID, "owner", 303)
 	shared := albumURL + preview(request(albumURL, "", "owner", 200).Body.String())
 	selectedHTML := request(subset, "", "owner", 200).Body.String()
-	if !strings.Contains(selectedHTML, "Showing only the 2 items shared from this album.") || !strings.Contains(selectedHTML, `href="`+strings.ReplaceAll(albumURL, "&", "&amp;")+`">View full album</a>`) {
+	fullAlbum := `class="back" href="` + strings.ReplaceAll(albumURL, "&", "&amp;") + `"`
+	if !strings.Contains(selectedHTML, "This cover is outside the selection.") ||
+		!strings.Contains(selectedHTML, "Showing only the 2 items shared from this album.") ||
+		!strings.Contains(selectedHTML, fullAlbum) || !strings.Contains(selectedHTML, "View full album") {
 		t.Fatal("missing selection context or original album link")
 	}
 	if strings.Contains(selectedHTML, "trip.jpg") || !strings.Contains(selectedHTML, "second.jpg") || strings.Index(selectedHTML, "first.jpg") < strings.Index(selectedHTML, "second.jpg") {

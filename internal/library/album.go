@@ -70,6 +70,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 			return e
 		}
 		ui.SelectionExpiry = link.Expiry()
+		ui.CoverOutsideSelection = ui.Album.Cover != "" && !slices.Contains(link.Items, ui.Album.Cover)
 		for _, sk := range link.Items {
 			m, e := get[mediaItem](ctx, a, al, sk)
 			if errors.Is(e, missing) {

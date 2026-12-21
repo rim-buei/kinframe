@@ -85,7 +85,9 @@ determines the position. Shared selections keep their original order.
 
 Use the arrows below the viewer to browse, or swipe across a photo. Choose
 the information icon at the top right to see the filename, capture and upload
-times, format, original size, album and storage class. Edited dates include
+times, format, original size, album and storage class. Upload times appear in
+your local time zone. When the capture time is missing, the panel also shows
+the UTC upload time used to group and sort the item. Edited dates include
 the original camera time when available. Playable videos also show resolution
 and duration once the browser loads their metadata.
 
@@ -167,7 +169,7 @@ Messaging apps may retain cached copies.
 | Keep a file in Downloads | Choose **Save individually → Save to Downloads**. |
 | Send several originals on a phone | Select the items and choose **Save files**. Once ready, tap **Open share sheet** and choose an app or save option. |
 | Save files individually | In **Save or send files**, open **Save individually**. Available destinations depend on your device. |
-| Download a ZIP on a computer | Select two or more items totaling up to 300 MiB and choose **Download ZIP**. Above that limit, choose **Save individually** or select fewer items. Files keep their download names. Duplicates receive ` (1)`, ` (2)`, etc. before the extension, skipping names already in the selection. Use **Refresh** while it is preparing, then **Download ZIP**. |
+| Download a ZIP on a computer | Select two or more items totaling up to 300 MiB and choose **Download ZIP**. Above that limit, choose **Save individually** or select fewer items. Files keep their download names. Duplicates receive ` (1)`, ` (2)`, etc. before the extension, skipping names already in the selection. Use **Refresh status** while it is preparing, then **Download ZIP**. |
 
 If your device offers no save option, choose **Save individually → Open original**.
 On iPhone, press and hold the full-size photo to see saving options. On Android,

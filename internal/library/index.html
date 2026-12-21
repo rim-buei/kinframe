@@ -75,11 +75,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{if and .Album.SK .Selection}}{{t "Shared selection"}} · {{.Album.Name}}{{else if .SharedAlbum}}{{if .Selection}}{{t "Shared photos"}}{{else}}{{t "Shared album"}}{{end}}{{else if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}{{t "Invitation"}}{{else if .User.User}}{{t "Your spaces"}}{{else}}{{t "Sign in"}}{{end}} · kinframe</title>
+  <title>{{if .Trash}}{{t "Trash"}} · {{.Album.Name}}{{else if .LinksView}}{{t "Selection links"}} · {{.Album.Name}}{{else if and .Album.SK .Selection}}{{t "Shared selection"}} · {{.Album.Name}}{{else if .SharedAlbum}}{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}}{{else if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}{{t "Invitation"}}{{else if .User.User}}{{t "Your spaces"}}{{else}}{{t "Sign in"}}{{end}} · kinframe</title>
   {{if .SharedAlbum}}
   <meta name="robots" content="noindex, noarchive">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="{{if .Selection}}{{t "Shared photos"}}{{else}}{{t "Shared album"}}{{end}} · kinframe">
+  <meta property="og:title" content="{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}} · kinframe">
   <meta property="og:description" content="{{if .Selection}}{{t "Open kinframe to view the selected photos and videos. Space membership required."}}{{else}}{{t "Open kinframe to view this family album. Space membership required."}}{{end}}">
   {{if .PreviewURL}}
   <meta property="og:url" content="{{.PreviewURL}}">
@@ -105,7 +105,7 @@
     {{else}}
       {{if .SharedAlbum}}
       {{if .PreviewURL}}<img class="shared-cover" src="{{.PreviewURL}}&amp;view=shared-cover" alt="{{t "Shared album cover"}}">{{end}}
-      <h1>{{if .Selection}}{{t "Shared photos"}}{{else}}{{t "Shared album"}}{{end}}</h1>
+      <h1>{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}}</h1>
       <p>{{t "Sign in with your space member account."}}</p>
       {{else}}
       <h1>{{t "Sign in"}}</h1>
@@ -293,7 +293,7 @@
   <p class="meta">S3 Standard</p>
   <details class="archive-picker">
     <summary>{{t "Archive now"}}{{template "icon" "chevron"}}</summary>
-    <form class="archive-options" method="post" data-confirm="{{t "Archive originals? Restore the album before adding more photos."}}">
+    <form class="archive-options" method="post" data-confirm="{{t "Archive originals? Restore the album before adding more photos or videos."}}">
       <fieldset>
         <legend>{{t "Archive originals in Glacier"}}</legend>
         {{range .ArchiveOptions}}
@@ -471,7 +471,7 @@
 <section id="share" class="flash" hidden>
   {{if .PreviewKey}}
   <img width="120" alt="{{t "Public link preview"}}" src="{{.Path}}&amp;file={{.PreviewItem}}&amp;view=thumb">
-  <p>{{if .Selection}}{{t "Anyone with this link can see the cover thumbnail. Only space members can view the selection."}}{{else}}{{t "Anyone with this link can see the cover thumbnail. Only space members can view the album."}}{{end}}</p>
+  <p>{{if .CoverOutsideSelection}}{{t "This cover is outside the selection. Anyone with the link can see its thumbnail. Only space members can view the selection."}}{{else if .Selection}}{{t "Anyone with this link can see the cover thumbnail. Only space members can view the selection."}}{{else}}{{t "Anyone with this link can see the cover thumbnail. Only space members can view the album."}}{{end}}</p>
   {{else}}
   <p>{{t "No thumbnail is available yet. Only space members can view this link."}}</p>
   {{end}}
@@ -517,7 +517,7 @@
   {{end}}
 </div>
 {{if .ExportURL}}<a class="zip-export btn" href="{{.ExportURL}}">{{template "icon" "download"}}{{t "Download ZIP"}}</a>
-{{else if eq .ExportState "export"}}<p class="zip-export flash">{{t "Preparing ZIP"}} · <a href="">{{t "Refresh"}}</a></p>
+{{else if eq .ExportState "export"}}<p class="zip-export flash">{{t "Preparing ZIP"}} · <a href="">{{t "Refresh status"}}</a></p>
 {{else if .ExportState}}<p class="zip-export flash flash-err">{{t "Export failed"}}</p>{{end}}
 {{if .Busy}}<p class="flash">{{t "Processing"}} · <a href="{{.Path}}">{{t "Refresh status"}}</a></p>{{end}}
 </div>
@@ -580,7 +580,7 @@
   </div>
   <p class="meta" data-save-help></p>
   <details><summary>{{t "Save individually"}}{{template "icon" "chevron"}}</summary>
-    <p class="meta">{{t "Open a photo and press and hold it for saving options. Save to Downloads uses your browser’s download folder."}}</p>
+    <p class="meta" data-mobile-help>{{t "Open a photo and press and hold it for saving options. Save to Downloads uses your browser’s download folder."}}</p>
     <ul></ul>
   </details>
 </dialog>
@@ -616,7 +616,7 @@
 {{end}}
 {{template "media-grid" .}}
   {{if .Selection}}<div class="pager"><a class="outline" href="{{.Path}}">{{t "View full album"}}{{template "icon" "forward"}}</a></div>{{end}}
-  <dialog class="viewer" aria-label="{{t "Media viewer"}}">
+  <dialog class="viewer" data-total="{{.MediaTotal}}" data-offset="{{.MediaOffset}}" aria-label="{{t "Media viewer"}}">
     <div class="viewer-bar">
       <span aria-live="polite"></span>
       <button type="button" data-info aria-label="{{t "Info"}}" title="{{t "Info"}}" aria-expanded="false" aria-controls="photo-info">
@@ -663,7 +663,7 @@
 {{$hot := eq .Album.State "hot"}}
 {{$readable := .Album.OriginalsAvailable}}
 {{$dates := .CanEditDates}}
-<section id="photos" class="media-grid" data-context="{{.Album.SK}}/{{.Album.State}}/{{.Album.OriginalsAvailable}}/{{.CanEditDates}}/{{.Edit}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}" data-empty="{{t "No photos or videos on this page."}}">
+<section id="photos" class="media-grid" data-context="{{.Album.SK}}/{{.Album.State}}/{{.Album.OriginalsAvailable}}/{{.CanEditDates}}/{{.Edit}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}" data-empty="{{t "No photos or videos to display."}}">
   {{range .Media}}{{if eq .State "ready"}}
   {{with index $.MediaDays .SK}}{{if not .IsZero}}<h2 class="media-day" data-total="{{.Count}}"><time datetime="{{.Format "2006-01-02"}}">{{if eq lang "ja"}}{{.Format "2006年1月2日"}}{{else}}{{.Format "Mon, Jan 2, 2006"}}{{end}}</time></h2>{{end}}{{end}}
   <figure class="media-item" data-key="{{.SK}}">

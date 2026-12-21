@@ -51,13 +51,14 @@ type mediaDay struct {
 }
 
 type timeline struct {
-	rows  []timelineEntry
-	days  map[string]int
-	total int
+	rows          []timelineEntry
+	days          map[string]int
+	total, offset int
 }
 
 func (tl *timeline) add(m mediaItem, after string) {
 	k := m.timelineKey()
+	skipped := after != "" && k >= after
 	if m.State == stateReady {
 		// Count ready items across the entire album, including both sides
 		// of a cursor that splits a capture day.
@@ -66,8 +67,11 @@ func (tl *timeline) add(m mediaItem, after string) {
 		}
 		tl.days[k[:8]]++
 		tl.total++
+		if skipped {
+			tl.offset++
+		}
 	}
-	if after != "" && k >= after {
+	if skipped {
 		return
 	}
 	i, _ := slices.BinarySearchFunc(tl.rows, k, func(e timelineEntry, key string) int { return strings.Compare(key, e.key) })
@@ -85,7 +89,7 @@ func (tl *timeline) page(ui *screen) {
 		ui.Next = tl.rows[47].key
 		tl.rows = tl.rows[:48]
 	}
-	ui.MediaTotal = tl.total
+	ui.MediaTotal, ui.MediaOffset = tl.total, tl.offset
 	var prev string
 	for _, e := range tl.rows {
 		if len(tl.days) > 1 && e.item.State == stateReady && e.key[:8] != prev {
