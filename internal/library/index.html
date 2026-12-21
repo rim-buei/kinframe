@@ -93,6 +93,17 @@
 {{else}}
 <body>
 {{template "header" .}}
+<dialog id="confirmation" aria-labelledby="confirmation-title" aria-describedby="confirmation-message">
+  <h2 id="confirmation-title"></h2>
+  <p id="confirmation-message"></p>
+  <label hidden>{{t "Type the album title"}}
+    <input autocomplete="off" autocapitalize="off" spellcheck="false">
+  </label>
+  <div class="stack">
+    <button type="button" class="ghost" autofocus>{{t "Cancel"}}</button>
+    <button type="button" data-accept></button>
+  </div>
+</dialog>
 <main class="wrap {{if .Album.SK}}album{{else if .Space.SK}}space{{else}}spaces{{end}}" data-browse="{{.BrowseKey}}">
   {{if .LinksView}}
     <a class="back" href="{{.Prefix}}/?space={{.Space.SK}}&amp;album={{.Album.SK}}">{{.Album.Name}}</a>
@@ -277,7 +288,7 @@
   <p class="meta">{{t .Album.ArchiveOption.Access}}</p>
   {{else}}<p>{{t .Album.State}}</p>{{end}}
   {{if not .Busy}}
-  <form method="post">
+  <form method="post" data-confirm="{{t "Return all originals to S3 Standard. Retrieval and early deletion charges may apply."}}">
     <p class="meta">{{t "Return all originals to S3 Standard. Retrieval and early deletion charges may apply."}}</p>
     <button name="action" value="restore">{{t "Restore originals"}}</button>
   </form>
@@ -287,7 +298,7 @@
 {{if or $hot (eq .Album.State "glacier")}}{{template "auto-archive" .}}{{end}}
 {{end}}
 {{if or $hot (eq .Album.State "glacier")}}
-<form class="album-removal" method="post" data-confirm="{{t "Move this album and its contents to trash?"}}">
+<form class="album-removal" method="post" data-confirm="{{.Album.Name}} — {{t "Move this album and its contents to trash?"}} {{t "The album and its contents will be permanently deleted after 30 days."}}">
   <button class="danger" name="action" value="album-trash">{{t "Move album to trash"}}</button>
   <p class="meta">{{t "The album and its contents will be permanently deleted after 30 days."}}</p>
 </form>
@@ -406,11 +417,11 @@
     <form method="post" action="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}"><button class="ghost" name="action" value="album-undo">{{t "Recover album"}}</button></form>
     {{end}}
     {{if $.Manage}}
-    <details class="danger-zone">
+    <details class="danger-zone" data-delete data-title="{{.Name}}">
       <summary>{{t "Delete forever"}}</summary><p>{{t "Permanent deletion cannot be undone."}}</p>
       <form method="post" class="stack" action="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
         <input required name="confirm" aria-label="{{t "Confirm album title"}}" placeholder="{{t "Type the album title"}}">
-        <button class="danger" name="action" value="album-purge">{{t "Confirm deletion"}}</button>
+        <button class="danger" name="action" value="album-purge">{{t "Delete album forever"}}</button>
       </form>
     </details>
     {{end}}
@@ -681,7 +692,7 @@
   {{if or (eq .State "uploading") (eq .State "failed")}}
   <article class="removed" data-key="{{.SK}}">{{.Name}} · {{t .State}}
     {{if and $.Manage (ne .State "uploading")}}
-    <form method="post"><input type="hidden" name="item" value="{{.SK}}"><button class="danger" name="action" value="cleanup">{{t "Remove failed item"}}</button></form>
+    <form method="post"><input type="hidden" name="item" value="{{.SK}}"><button class="danger" name="action" value="cleanup" data-confirm="{{.Name}} — {{t "Permanent deletion cannot be undone."}}">{{t "Remove failed item"}}</button></form>
     {{end}}
   </article>
   {{end}}
@@ -697,12 +708,12 @@
 <p class="flash" role="status">{{t "Emptying trash…"}} · <a href="{{.Path}}&amp;view=trash">{{t "Refresh status"}}</a></p>
 {{else if .CanEmptyTrash}}
 {{if eq .TrashJob.State "failed"}}<p class="flash flash-err" role="alert">{{t "Could not finish emptying trash. Please try again."}}</p>{{end}}
-<details class="empty-trash">
+<details class="empty-trash" data-delete data-subject="{{.Album.Name}}">
   <summary class="outline danger">{{template "trash-icon"}}{{t "Empty trash"}}</summary>
   <form method="post">
     <p>{{t "Permanently delete all photos and videos in this album’s trash, including other pages?"}} {{t "Permanent deletion cannot be undone."}}</p>
     <input type="hidden" name="confirm" value="{{.Album.Rev}}">
-    <button class="danger" name="action" value="empty-trash">{{t "Confirm deletion"}}</button>
+    <button class="danger" name="action" value="empty-trash">{{t "Delete all items forever"}}</button>
   </form>
 </details>
 {{end}}
@@ -717,14 +728,14 @@
         {{if eq $.Album.State "hot"}}
           <button class="ghost" name="action" value="undo">{{t "Recover"}}</button>
           {{if $.Manage}}
-          <details><summary>{{t "Delete forever"}}</summary><p>{{t "Permanent deletion cannot be undone."}}</p>
-            <button class="danger" name="action" value="purge">{{t "Confirm deletion"}}</button>
+          <details data-delete data-subject="{{.Name}}"><summary>{{t "Delete forever"}}</summary><p>{{t "Permanent deletion cannot be undone."}}</p>
+            <button class="danger" name="action" value="purge">{{t "Delete forever"}}</button>
           </details>
           {{end}}
         {{else}}<small>{{t "Restore the album to manage this item."}}</small>{{end}}
       {{else if eq .State "purge-failed"}}
         <small>{{t "Deletion failed"}}</small>
-        {{if $.Manage}}<button class="danger" name="action" value="cleanup">{{t "Retry deletion"}}</button>{{end}}
+        {{if $.Manage}}<button class="danger" name="action" value="cleanup" data-confirm="{{.Name}} — {{t "Permanent deletion cannot be undone."}}">{{t "Retry deletion"}}</button>{{end}}
       {{end}}
     </form>
   </article>

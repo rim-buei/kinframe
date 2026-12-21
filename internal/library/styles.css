@@ -375,18 +375,25 @@ html:has(.viewer[open]) { overflow: hidden; }
 #upload output:empty { display: none; }
 #upload output { font-size: 14px; white-space: pre-line; }
 
-:is(#save-files, #date-editor, #move-items) {
+:is(#save-files, #date-editor, #move-items, #confirmation) {
   width: min(420px, 100% - 32px); max-height: 85dvh; color: var(--ink);
   border: 0; border-radius: 14px; padding: 22px;
 }
-:is(#save-files, #date-editor, #move-items)::backdrop { background: #1117; }
-:is(#save-files, #date-editor, #move-items) h2 { margin: 0; }
+:is(#save-files, #date-editor, #move-items, #confirmation)::backdrop { background: #1117; }
+:is(#save-files, #date-editor, #move-items, #confirmation) h2 { margin: 0; }
+#confirmation p { white-space: pre-line; margin-block: 14px; }
+#confirmation label { font-size: 14px; font-weight: 550; }
+#confirmation input { width: 100%; font-size: 16px; font-weight: 400; }
+#confirmation .stack { margin-top: 22px; justify-content: flex-end; }
+#confirmation button { min-height: 44px; }
+#confirmation .danger { color: white; background: var(--danger); border-color: transparent; }
+#confirmation .danger:hover { background: #902121; }
 #save-files progress { width: 100%; }
 #save-files .stack { margin: 18px 0 10px; }
 #save-files .stack button { flex: 1 1 auto; }
 #save-files li { list-style: none; border-top: 1px solid var(--line); }
 #save-files a { display: block; padding: 12px 0; text-decoration: underline; }
-html:has(#save-files[open], #date-editor[open], #move-items[open]) { overflow: hidden; }
+html:has(#save-files[open], #date-editor[open], #move-items[open], #confirmation[open]) { overflow: hidden; }
 
 
 .album-order { justify-content: flex-end; margin-bottom: 20px; font-size: 14px; }

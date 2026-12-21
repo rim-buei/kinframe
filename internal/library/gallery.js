@@ -10,14 +10,75 @@ for (const element of document.querySelectorAll("time[data-expiry], time[data-ar
   });
 }
 
-document.addEventListener("submit", event => {
-  const question = event.submitter?.value === "trash" && !event.target.hasAttribute("data-viewer-trash")
-    ? localize("Move the selected items to trash?", "選択した項目をゴミ箱に移動しますか？") : event.target.dataset.confirm;
-  if (!question) return;
-  const option = event.target.querySelector('input[name="archive-class"]:checked');
-  const name = option?.dataset.className;
-  if (!window.confirm(name ? name + "\n\n" + question : question)) event.preventDefault();
-});
+// Keep the original forms and submitters so browser validation and the
+// server's permission, title and revision checks still apply.
+(() => {
+  const dialog = document.querySelector("#confirmation");
+  if (!dialog) return;
+  const accept = dialog.querySelector("[data-accept]");
+  const title = dialog.querySelector("input");
+  const supported = dialog.showModal && HTMLFormElement.prototype.requestSubmit;
+  let approved;
+  dialog.querySelector(".ghost").onclick = () => dialog.close();
+
+  function ask(button, message, album) {
+    if (dialog.open) return;
+    const form = button.form;
+    const label = button.textContent.trim();
+    dialog.querySelector("h2").textContent = label;
+    dialog.querySelector("p").textContent = message;
+    title.parentElement.hidden = album === undefined;
+    title.value = "";
+    title.oninput = () => { accept.disabled = album !== undefined && title.value !== album; };
+    title.oninput();
+    accept.textContent = label;
+    accept.classList.toggle("danger", button.classList.contains("danger"));
+    accept.onclick = () => {
+      if (!dialog.open || accept.disabled) return;
+      if (album !== undefined) form.elements.namedItem("confirm").value = title.value;
+      dialog.close();
+      approved = button;
+      try {
+        form.requestSubmit(button);
+      } finally {
+        approved = null;
+      }
+    };
+    dialog.showModal();
+  }
+
+  // Without modal support, permanent deletion retains its inline confirmation.
+  if (supported) {
+    for (const section of document.querySelectorAll("details[data-delete]")) {
+      const summary = section.querySelector("summary");
+      summary.setAttribute("aria-haspopup", "dialog");
+      summary.onclick = event => {
+        event.preventDefault();
+        const {subject, title} = section.dataset;
+        ask(section.querySelector("button"), (title ?? subject) + "\n\n" + section.querySelector("p").textContent, title);
+      };
+    }
+  }
+
+  document.addEventListener("submit", event => {
+    const button = event.submitter;
+    if (!button || button === approved || event.defaultPrevented) return;
+    const form = event.target;
+    let message = button.dataset.confirm || form.dataset.confirm;
+    if (button.value === "trash" && !form.hasAttribute("data-viewer-trash")) {
+      const count = new FormData(form).getAll("item").length;
+      message = localize(
+        "Move " + count + (count === 1 ? " item" : " items") + " to trash? You can recover them for 30 days.",
+        count + "件をゴミ箱に移動しますか？30日間は元に戻せます。");
+    }
+    if (!message) return;
+    const option = form.querySelector('input[name="archive-class"]:checked');
+    if (option) message = option.dataset.className + "\n\n" + message;
+    if (!supported && window.confirm(message)) return;
+    event.preventDefault();
+    if (supported) ask(button, message);
+  });
+})();
 
 // Initialize the original grid and each detached batch before inserting it.
 function onMedia(callback) {

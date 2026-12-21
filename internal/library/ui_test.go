@@ -294,7 +294,7 @@ func TestEmptyTrash(t *testing.T) {
 		if err := japanesePage.Execute(&out, ui); err != nil {
 			t.Fatal(err)
 		}
-		for _, marker := range []string{"ゴミ箱を空にする", `value="empty-trash"`, `name="confirm" value="8"`} {
+		for _, marker := range []string{"ゴミ箱を空にする", "すべて完全に削除", `value="empty-trash"`, `name="confirm" value="8"`} {
 			if strings.Contains(out.String(), marker) != want {
 				t.Errorf("expected %q present: %t", marker, want)
 			}
@@ -335,4 +335,29 @@ func TestTrashCutoff(t *testing.T) {
 			t.Error(tc)
 		}
 	}
+}
+
+func TestPermanentDeletionPrompts(t *testing.T) {
+	al := album{task: task{metadata: metadata{SK: "A-old"}, State: stateAlbumTrash}, Name: "Summer & Fall"}
+	ui := screen{User: session{User: "U-me"}, Space: membership{metadata: metadata{SK: "S-home"}}, Edit: true, Manage: true, Albums: []album{al}}
+	check := func(want ...string) {
+		t.Helper()
+		var out bytes.Buffer
+		if err := page.Execute(&out, ui); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Count(out.String(), `id="confirmation"`) != 1 {
+			t.Error("expected one shared confirmation dialog")
+		}
+		for _, marker := range want {
+			if !strings.Contains(out.String(), marker) {
+				t.Error("missing", marker)
+			}
+		}
+	}
+	check(`data-delete data-title="Summer &amp; Fall"`, `required name="confirm"`, `value="album-purge">Delete album forever`)
+	ui.Trash, ui.Album = true, al
+	ui.Album.State = stateHot
+	ui.Media = []mediaItem{{task: task{State: stateTrash}, Name: "one.jpg"}}
+	check(`data-delete data-subject="one.jpg"`, `value="purge">Delete forever`, `value="empty-trash">Delete all items forever`)
 }

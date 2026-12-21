@@ -228,14 +228,14 @@ can apply even when restoring.
   **Trash** at the top of the album page to recover them. Restore archived originals
   before managing individual items in trash.
 - In an active album, owners and admins can choose **Trash → Empty trash →
-  Confirm deletion**. This permanently deletes items across all pages of
+  Delete all items forever**. This permanently deletes items across all pages of
   that album’s trash. Items moved to trash later are excluded. Deletion
   runs in the background, so counts and storage may take time to update.
 - To recover a whole album, find it below the album grid and choose
   **Recover album**. Items already in trash keep their own deadlines.
 
 Trash expires after 30 days. **Delete forever** is irreversible. Permanent
-album deletion requires the exact title. Keep independent copies of media
+album deletion requires typing the exact title in the confirmation dialog. Keep independent copies of media
 you cannot replace.
 
 [Deployment](terraform.md) · [Operations and recovery](operations.md)
