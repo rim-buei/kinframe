@@ -93,7 +93,7 @@
 {{else}}
 <body>
 {{template "header" .}}
-<main class="wrap {{if .Album.SK}}album{{else if .Space.SK}}space{{else}}spaces{{end}}">
+<main class="wrap {{if .Album.SK}}album{{else if .Space.SK}}space{{else}}spaces{{end}}" data-browse="{{.BrowseKey}}">
   {{if .LinksView}}
     <a class="back" href="{{.Prefix}}/?space={{.Space.SK}}&amp;album={{.Album.SK}}">{{.Album.Name}}</a>
     <h1>{{t "Selection links"}}</h1>
@@ -390,7 +390,7 @@
   </form>
   <div class="album-grid" data-empty="{{t "No albums here yet."}}">
     {{range .Albums}}{{if not (hidden .)}}
-    <a class="album-card" href="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
+    <a class="album-card" data-key="{{.SK}}" href="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
       <img loading="lazy" alt="" src="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
       <strong>{{.Name}}</strong>
       {{with .CaptureDates.Label lang}}<span class="album-info">{{.}}</span>{{end}}
@@ -428,7 +428,7 @@
   {{if .Selection}}
   <a class="back" href="{{.Path}}">{{t "View full album"}}</a>
   {{else}}
-  <a class="back" href="{{$.Prefix}}/?space={{.Space.SK}}">{{.Space.Name}}</a>
+  <a class="back" data-back-space href="{{$.Prefix}}/?space={{.Space.SK}}">{{.Space.Name}}</a>
   {{end}}
   <button type="button" class="ghost" aria-expanded="false" aria-controls="share" data-share-toggle hidden>{{template "share-icon"}}{{if .Selection}}{{t "Share selection"}}{{else}}{{t "Share album"}}{{end}}</button>
 </div>

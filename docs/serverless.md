@@ -158,6 +158,10 @@ checks at the public URL that family members will use.
 - [ ] Set a cover and open a new selection link while signed out. Verify
       that the thumbnail is public and the album requires sign-in. Revoke
       the selection and check that its preview URL stops working.
+- [ ] Change the album order, open an album from a later page and use
+      the space name to return. Check the sort order, page and scroll position.
+      In a long album, set a cover beyond the first 48 items and verify that
+      the same row comes back into view. Check that manual scrolling takes priority.
 - [ ] Test **Save image** and **Save video** from both the thumbnail menu and viewer on a phone.
       On desktop, check one direct download, a multi-item ZIP, and **Save individually** above 300 MiB.
       Cancel **Move to album** and verify the selection stays intact. Then move an item

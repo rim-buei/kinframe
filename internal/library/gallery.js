@@ -624,6 +624,107 @@ const timeline = (() => {
   };
 })();
 
+// Keep navigation local to the tab. Shared URLs never carry a browsing position.
+(() => {
+  const scope = document.querySelector("main[data-browse]")?.dataset.browse;
+  const sort = document.querySelector("#album-sort");
+  const grid = document.querySelector(".media-grid");
+  const query = new URLSearchParams(location.search);
+  if (!scope || (!grid && !sort) || query.has("set") || query.has("preview")) return;
+
+  const prefix = "kinframe:" + location.pathname + ":" + scope + ":";
+  const album = query.get("album");
+  const after = query.get("after") || "";
+  const order = sort?.querySelector("option[selected]")?.value || "captured";
+  const key = sort ? "list:" + order + ":" + after : "album:" + album + ":" + after;
+  function read(name) {
+    try { return JSON.parse(sessionStorage.getItem(prefix + name)); } catch { return null; }
+  }
+  function write(name, value) {
+    try { sessionStorage.setItem(prefix + name, JSON.stringify(value)); } catch { /* Storage may be disabled. */ }
+  }
+
+  // The list is paged, so remember its cursor as well as the selected order.
+  let preferred;
+  if (sort) {
+    document.querySelector(".album-grid").addEventListener("click", event => {
+      const card = event.target.closest(".album-card");
+      if (!card) return;
+      preferred = card.dataset.key;
+      write("return:" + preferred, {order, after});
+    });
+  } else {
+    const back = document.querySelector("[data-back-space]");
+    const origin = read("return:" + album);
+    if (back && origin?.order) {
+      const url = new URL(back.href);
+      url.searchParams.set("sort", origin.order);
+      if (origin.after) url.searchParams.set("after", origin.after);
+      back.href = url.href;
+    }
+    document.addEventListener("submit", event => {
+      if (!event.defaultPrevented && event.target.method === "post") {
+        preferred = new FormData(event.target).get("item");
+      }
+    });
+  }
+
+  const cards = document.getElementsByClassName(sort ? "album-card" : "media-item");
+  const visible = node => {
+    const rect = node.getBoundingClientRect();
+    return rect.bottom > 0 && rect.top < innerHeight;
+  };
+  window.addEventListener("pagehide", () => {
+    if (location.hash === "#members" || query.has("export")) return;
+    if (scrollY <= 0) return write(key, null);
+    const nodes = [...cards];
+    let index = nodes.findIndex(node => node.dataset.key === preferred && visible(node));
+    if (index < 0) index = nodes.findIndex(visible);
+    if (index < 0) return write(key, {y: scrollY});
+    // Neighbours keep the same row in view if an edit removes the anchor.
+    const anchors = [index, index + 1, index - 1].map(i => nodes[i]).filter(Boolean)
+      .map(node => ({id: node.dataset.key, top: node.getBoundingClientRect().top}));
+    // A viewport can straddle two batches. Load enough rows below the
+    // anchor so the browser won't clamp the restored scroll position.
+    let through = index;
+    while (through + 1 < nodes.length && visible(nodes[through + 1])) through++;
+    write(key, {through, anchors, y: scrollY});
+  });
+
+  window.addEventListener("pageshow", async event => {
+    if (sort) sort.value = order;
+    if (event.persisted || location.hash || query.has("export")) return;
+    const saved = read(key);
+    if (!saved) return;
+    const stop = new AbortController();
+    const cancel = () => stop.abort();
+    for (const type of ["pointerdown", "touchstart", "wheel", "keydown", "pagehide"]) {
+      window.addEventListener(type, cancel, {signal: stop.signal, passive: true});
+    }
+    try {
+      // Allow native history restoration to finish before aligning the row.
+      await new Promise(resolve => setTimeout(resolve, 0));
+      // Replay only the batches needed for the previous position, even if
+      // the item was removed or its capture date moved it much further down.
+      while (!stop.signal.aborted && timeline?.hasMore() && cards.length <= saved.through) {
+        if (!await timeline.load()) break;
+      }
+      if (stop.signal.aborted) return;
+      const nodes = [...cards];
+      for (const anchor of saved.anchors || []) {
+        const node = nodes.find(item => item.dataset.key === anchor.id);
+        if (node) {
+          window.scrollBy(0, node.getBoundingClientRect().top - anchor.top);
+          return;
+        }
+      }
+      window.scrollTo(0, saved.y);
+    } finally {
+      cancel();
+    }
+  });
+})();
+
 document.querySelector("#album-sort")?.addEventListener("change", event => {
   event.target.form.requestSubmit();
 });

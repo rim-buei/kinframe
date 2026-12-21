@@ -41,7 +41,13 @@ counts once. Storage includes originals, previews and thumbnails.
 
 Choose **New album**, enter a title and select **Create album**. Albums
 default to **Date taken (newest first)**. Use **Sort by** to reverse the
-order or sort by update time or name.
+order or sort by update time or name. The browser remembers your choice
+for each account and space for up to 180 days.
+
+Use the space name above an album to return to the same page of albums.
+In the same tab, kinframe remembers your position in the album list and
+inside each album. Returning to a long album can load several batches
+of thumbnails. Start scrolling to stop automatic repositioning.
 
 Each album card shows the first and last days represented by its photos
 and videos. A single day appears once. **Date taken (newest first)** uses
