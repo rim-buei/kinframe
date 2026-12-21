@@ -40,6 +40,7 @@ func TestGalleryPermissions(t *testing.T) {
 			hot := tc.state == stateHot
 			settings := (hot && tc.edit) || tc.manage
 			for token, want := range map[string]bool{
+				`data-viewer-trash`: hot && tc.edit, `data-zoom`: false, `data-info`: true,
 				`data-settings>`: settings, `value="rename"`: hot && tc.edit, `value="album-trash"`: settings,
 				`class="gallery-trash"`: tc.edit, `class="select-start"`: hot || tc.edit, `class="select-end"`: hot || tc.edit, `data-edit-date`: tc.edit, ">Photos and videos": false,
 				"Share album": true, "Share link": true, "Save files": hot, "Save or send files": hot, "Save / Share": false, "Create 14-day link": false,
@@ -217,5 +218,22 @@ func TestMemberControls(t *testing.T) {
 		if strings.Contains(html, `<option value="remove"`) {
 			t.Fatal("removal must be separate from role changes")
 		}
+	}
+}
+
+func TestViewerDetails(t *testing.T) {
+	m := mediaItem{task: task{metadata: metadata{SK: "M-1704067200000-test"}, State: stateReady}, Kind: "video", Name: "Holiday.mov", MIME: "video/quicktime", Size: 3200000, Captured: "2020-01-01 11:30:00", CapturedOverride: "2021-01-01 11:30:00"}
+	ui := screen{User: session{User: "U-me"}, Space: membership{metadata: metadata{SK: "S-home"}}, Album: album{task: task{metadata: metadata{SK: "A-trip"}, State: stateHot}}, Media: []mediaItem{m}, Selection: "selection"}
+	var out bytes.Buffer
+	if err := page.Execute(&out, ui); err != nil {
+		t.Fatal(err)
+	}
+	for _, token := range []string{`data-uploaded="2024-01-01T00:00:00.000Z"`, `data-camera="2020-01-01 11:30:00"`, `data-captured="2021-01-01 11:30:00"`, `data-format="video/quicktime"`, `data-filesize="3.2 MB"`, `data-info`} {
+		if !strings.Contains(out.String(), token) {
+			t.Error("missing", token)
+		}
+	}
+	if strings.Contains(out.String(), "data-viewer-trash") {
+		t.Error("shared selection has a trash action")
 	}
 }

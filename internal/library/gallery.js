@@ -11,7 +11,7 @@ for (const element of document.querySelectorAll("time[data-expiry], time[data-ar
 }
 
 document.addEventListener("submit", event => {
-  const question = event.submitter?.value === "trash"
+  const question = event.submitter?.value === "trash" && !event.target.hasAttribute("data-viewer-trash")
     ? localize("Move the selected items to trash?", "選択した項目をゴミ箱に移動しますか？") : event.target.dataset.confirm;
   if (!question) return;
   const option = event.target.querySelector('input[name="archive-class"]:checked');
@@ -36,31 +36,67 @@ document.addEventListener("submit", event => {
   };
   const steps = viewer.querySelectorAll("[data-step]");
   let current = 0;
-  const stage = viewer.querySelector(".photo-stage");
+  const trash = viewer.querySelector("[data-viewer-trash]");
   const info = viewer.querySelector("[data-info]");
   const panel = viewer.querySelector(".photo-info");
-  const zoom = viewer.querySelector("[data-zoom]");
+  const list = panel.querySelector("dl");
   const prev = document.querySelector('.pager [rel="prev"]');
   const next = document.querySelector('.pager [rel="next"]');
-  let scale = 1, x = 0, y = 0;
-  function transform(value, dx = 0, dy = 0) {
-    scale = Math.max(1, Math.min(5, value));
-    const fit = Math.min(stage.clientWidth / (image.naturalWidth || 1), stage.clientHeight / (image.naturalHeight || 1));
-    const bound = (pos, length, box) => {
-      const edge = Math.max(0, (length * fit * scale - box) / 2);
-      return Math.min(edge, Math.max(-edge, pos));
-    };
-    x = bound(dx, image.naturalWidth, stage.clientWidth);
-    y = bound(dy, image.naturalHeight, stage.clientHeight);
-    image.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
-    zoom.textContent = Number(scale.toFixed(1)) + '×';
+  function detail(label, value) {
+    if (!value) return;
+    const dt = document.createElement("dt");
+    const dd = document.createElement("dd");
+    dt.textContent = label;
+    dd.textContent = value;
+    list.append(dt, dd);
   }
-  zoom.onclick = () => transform(scale >= 3 ? 1 : scale + 1);
-  image.ondblclick = () => transform(scale > 1 ? 1 : 2);
-  info.onclick = () => {
-    panel.hidden = !panel.hidden;
-    info.setAttribute("aria-expanded", String(!panel.hidden));
-  };
+
+  // Preserve the camera clock even when viewed from a different time zone.
+  function cameraTime(value) {
+    return value?.replace("T", " ").replace(/Z$/, " UTC").replace(/([+-]\d\d:\d\d)$/, " UTC$1");
+  }
+
+  function showDetails() {
+    const data = links[current].dataset;
+    panel.querySelector("h2").textContent = data.filename;
+    list.replaceChildren();
+    const edited = Object.hasOwn(data, "camera");
+    detail(edited ? localize("Captured (edited)", "撮影日時（編集済み）") : localize("Captured", "撮影日時"),
+      cameraTime(data.captured) || localize("Unknown", "不明"));
+    if (edited) detail(localize("Original date", "元の撮影日時"), cameraTime(data.camera) || localize("Unknown", "不明"));
+    if (data.uploaded) detail(localize("Uploaded", "アップロード日時"),
+      new Date(data.uploaded).toLocaleString(document.documentElement.lang, {dateStyle:"medium", timeStyle:"long"}));
+    const kind = data.kind === "video" ? localize("Video", "動画") : localize("Photo", "写真");
+    const format = data.format?.split("/")[1]?.toUpperCase();
+    detail(localize("File type", "種類"), [kind, format === "OCTET-STREAM" ? "" : format].filter(Boolean).join(" · "));
+    detail(localize("Original size", "原本サイズ"), data.filesize);
+    if (!video.hidden && video.readyState >= 1 && video.src === links[current].href) {
+      if (video.videoWidth) detail(localize("Resolution", "解像度"), video.videoWidth + " × " + video.videoHeight);
+      if (Number.isFinite(video.duration)) {
+        const seconds = Math.floor(video.duration);
+        const pad = n => String(n).padStart(2, "0");
+        detail(localize("Duration", "再生時間"), Math.floor(seconds / 3600) + ":" + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60));
+      }
+    }
+    detail(localize("Album", "アルバム"), panel.dataset.album);
+    detail(localize("Storage class", "保存クラス"), panel.dataset.storage);
+  }
+  video.addEventListener("loadedmetadata", () => { if (!panel.hidden) showDetails(); });
+  function toggleInfo(open) {
+    panel.hidden = !open;
+    info.setAttribute("aria-expanded", String(open));
+    if (open) {
+      showDetails();
+      panel.scrollTop = 0;
+    }
+  }
+  info.onclick = () => toggleInfo(panel.hidden);
+  viewer.addEventListener("cancel", event => {
+    if (panel.hidden) return;
+    event.preventDefault();
+    toggleInfo(false);
+    info.focus();
+  });
 
   function crossPage(link, edge) {
     if (!link) return;
@@ -92,12 +128,14 @@ document.addEventListener("submit", event => {
       `${movie ? "動画" : "写真"}、全${links.length}件中${index + 1}件目`
     );
     error.hidden = true;
-    stage.hidden = zoom.hidden = movie;
-    info.hidden = movie || !link.dataset.details;
     image.hidden = movie;
-    panel.textContent = link.dataset.details || "";
-    transform(1);
     video.hidden = !movie;
+    if (trash) {
+      trash.querySelector("input").value = link.closest("figure").querySelector(".pick input").value;
+      trash.dataset.confirm = link.dataset.filename + "\n\n" +
+        localize("Move this item to trash? You can restore it for 30 days.", "ゴミ箱に移動しますか？30日間は元に戻せます。");
+    }
+    if (!panel.hidden) toggleInfo(true);
     if (movie) {
       video.poster = link.dataset.poster;
       video.src = link.href;
@@ -123,7 +161,11 @@ document.addEventListener("submit", event => {
       show(index, true);
     });
   });
-  viewer.addEventListener("close", stopVideo);
+  viewer.addEventListener("close", () => {
+    if (viewer.open) return;
+    stopVideo();
+    toggleInfo(false);
+  });
   video.addEventListener("error", () => {
     if (video.hidden || !video.hasAttribute("src")) return;
     video.hidden = true;
@@ -133,7 +175,7 @@ document.addEventListener("submit", event => {
   image.addEventListener("error", () => {
     if (image.hidden) return;
     error.textContent = localize("Could not load this preview.", "プレビューを読み込めませんでした。");
-    stage.hidden = info.hidden = zoom.hidden = true;
+    image.hidden = true;
     error.hidden = false;
   });
   viewer.querySelector("[data-close]").onclick = () => viewer.close();
@@ -150,39 +192,18 @@ document.addEventListener("submit", event => {
     if (event.key === "ArrowRight") show(current + 1);
   });
   let start;
-  const distance = touches => Math.hypot(touches[0].clientX - touches[1].clientX,
-    touches[0].clientY - touches[1].clientY);
   image.addEventListener("touchstart", event => {
-    const t = event.touches;
-    start = { left: t[0].clientX, top: t[0].clientY, x, y, scale,
-      pinch: t.length === 2 ? Math.max(1, distance(t)) : 0 };
-  });
-  image.addEventListener("touchmove", event => {
-    if (!start) return;
-    const t = event.touches;
-    if (start.pinch && t.length === 2) {
-      transform(start.scale * distance(t) / start.pinch, start.x, start.y);
-    } else if (!start.pinch && t.length === 1 && scale > 1) {
-      transform(scale, start.x + t[0].clientX - start.left, start.y + t[0].clientY - start.top);
-    }
+    start = event.touches.length === 1 ? event.touches[0] : null;
   });
   image.addEventListener("touchcancel", () => { start = null; });
   image.addEventListener("touchend", event => {
     const gesture = start;
     start = null;
-    if (!gesture || gesture.pinch || scale > 1 || event.touches.length) return;
+    if (!gesture || event.touches.length) return;
     const end = event.changedTouches[0];
-    const dx = end.clientX - gesture.left;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(end.clientY - gesture.top)) {
+    const dx = end.clientX - gesture.clientX;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(end.clientY - gesture.clientY)) {
       show(current - Math.sign(dx));
-    }
-  });
-  image.addEventListener("pointerdown", e => {
-    if (e.pointerType === "mouse" && scale > 1) image.setPointerCapture(e.pointerId);
-  });
-  image.addEventListener("pointermove", e => {
-    if (e.pointerType === "mouse" && image.hasPointerCapture(e.pointerId)) {
-      transform(scale, x + e.movementX, y + e.movementY);
     }
   });
   if (links.length && ["#view-first", "#view-last"].includes(location.hash)) {

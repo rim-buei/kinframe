@@ -182,7 +182,6 @@ var japanese = map[string]string{
 	"View full album": "アルバム全体を表示",
 	"View selection":  "共有内容を表示",
 	"Your spaces":     "スペース一覧",
-	"Zoom photo":      "写真を拡大",
 	"admin":           "管理者",
 	"archiving":       "アーカイブ中",
 	"deleting":        "削除中",

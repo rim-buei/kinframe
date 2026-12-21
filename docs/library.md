@@ -59,6 +59,18 @@ determines the position. Shared selections keep their original order.
 - Open the **•••** menu on a thumbnail and choose **Set as cover**.
   Moving or deleting that item returns the album to automatic selection.
 
+### View a photo or video
+
+Use the arrows below the viewer to browse, or swipe across a photo. Choose
+the information icon at the top right to see the filename, capture and upload
+times, format, original size, album and storage class. Edited dates include
+the original camera time when available. Playable videos also show resolution
+and duration once the browser loads their metadata.
+
+In an active album, editors, admins and owners can choose **Move to trash**
+at the bottom of the information panel. Confirm the filename to move just that item to trash.
+You can restore it for 30 days.
+
 ### Import a ZIP
 
 Open an album and choose **Upload**. Select one or more ZIP files, optionally

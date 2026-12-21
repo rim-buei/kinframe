@@ -23,12 +23,17 @@ func (m mediaItem) captureClock() time.Time {
 		}
 	}
 	if t.IsZero() {
-		stamp, _, _ := strings.Cut(strings.TrimPrefix(m.SK, "M-"), "-")
-		if ms, err := strconv.ParseInt(stamp, 10, 64); err == nil && len(stamp) == 13 {
-			t = time.UnixMilli(ms).UTC()
-		}
+		return m.UploadedAt()
 	}
 	return t
+}
+
+func (m mediaItem) UploadedAt() time.Time {
+	stamp, _, _ := strings.Cut(strings.TrimPrefix(m.SK, "M-"), "-")
+	if ms, err := strconv.ParseInt(stamp, 10, 64); err == nil && len(stamp) == 13 {
+		return time.UnixMilli(ms).UTC()
+	}
+	return time.Time{}
 }
 
 func (m mediaItem) timelineKey() string {
