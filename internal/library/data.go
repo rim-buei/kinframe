@@ -101,7 +101,7 @@ func (a *app) commit(ctx context.Context, space string, originals, previews int6
 			writes = append(writes, d.TransactWriteItem{Update: &d.Update{
 				TableName: &a.table, Key: key(m.Space, m.PK),
 				ConditionExpression:       aws.String("attribute_exists(PK)"),
-				UpdateExpression:          aws.String("SET LastMediaChangeAt = :at ADD Rev :one"),
+				UpdateExpression:          aws.String("SET LastMediaChangeAt = :at REMOVE CaptureDates ADD Rev :one"),
 				ExpressionAttributeValues: attrs{":at": number(now()), ":one": number(1)},
 			}})
 		}

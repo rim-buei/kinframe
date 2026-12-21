@@ -154,6 +154,7 @@ main.wrap { padding-block: clamp(30px, 4vw, 60px) 80px; }
 .album-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,245px),1fr)); gap: 32px 20px; list-style: none; }
 .album-card { display: grid; gap: 5px; align-content: start; position: relative; min-width: 0; }
 .album-card strong { font-size: 17px; letter-spacing: -.02em; }
+.album-info { text-wrap: balance; }
 .album-card img {
   width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px;
   background: var(--soft); margin-bottom: 9px;

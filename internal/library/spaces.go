@@ -115,6 +115,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 		al := "A-" + id()
 		created := album{task: task{metadata: metadata{PK: sp, SK: al}, Space: sp, State: stateHot}, Album: al, Name: name}
 		created.touch()
+		created.CaptureDates = &captureDates{}
 		if err = a.save(ctx, checkRevision(ui.Space), created); err != nil {
 			return err
 		}
@@ -158,7 +159,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 	q := r.URL.Query()
 	ui.Sort = q.Get("sort")
 	switch ui.Sort {
-	case "oldest", "name", "name-desc":
+	case "oldest", "name", "name-desc", "captured", "captured-asc":
 		ui.Path += "&sort=" + ui.Sort
 	default:
 		ui.Sort = "updated"
@@ -174,7 +175,17 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 		}
 		cursor = next
 	}
-	ui.sortAndPageAlbums(q.Get("after"))
+	// Only date ordering needs ranges outside the requested page.
+	byCapture := ui.Sort == "captured" || ui.Sort == "captured-asc"
+	if !byCapture {
+		ui.sortAndPageAlbums(q.Get("after"))
+	}
+	if err := a.loadAlbumDates(ctx, ui.Albums); err != nil {
+		return err
+	}
+	if byCapture {
+		ui.sortAndPageAlbums(q.Get("after"))
+	}
 	return a.localizedPage(w, r, ui)
 }
 

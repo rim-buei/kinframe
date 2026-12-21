@@ -38,9 +38,14 @@ previews and thumbnails, including items in trash until deletion completes.
 ## Organize an album
 
 Choose **New album**, enter a title and select **Create album**. Albums
-appear in **Recently updated** order. Use **Sort by** to reverse the order
-or sort by name. Albums without a recorded update appear last in either
-date order until edited.
+appear in **Recently updated** order. Use **Sort by** to sort by update
+time, name or date taken.
+
+Each album card shows the first and last days represented by its photos
+and videos. A single day appears once. **Date taken (newest first)** uses
+the last day, and **Date taken (oldest first)** uses the first day.
+Empty albums appear last in both orders. Moving items, correcting dates,
+or sending items to the trash changes the range on the next visit.
 
 Inside an album, photos and videos appear together, newest first. Day
 headings appear only when the album spans multiple dates. kinframe uses

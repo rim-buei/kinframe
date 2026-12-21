@@ -16,7 +16,7 @@ locals {
   permissions = {
     web = [
       { Action = ["secretsmanager:GetSecretValue"], Resource = [data.aws_secretsmanager_secret.login.arn] },
-      { Action = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:ConditionCheckItem"], Resource = [local.table] },
+      { Action = ["dynamodb:GetItem", "dynamodb:Query", "dynamodb:PutItem", "dynamodb:UpdateItem", "dynamodb:DeleteItem", "dynamodb:ConditionCheckItem"], Resource = [local.table] },
       { Action = ["sqs:SendMessage"], Resource = [aws_sqs_queue.tasks.arn] },
       { Action = ["s3:PutObject"], Resource = ["${local.bucket}/incoming/*"] },
       { Action = ["s3:GetObject"], Resource = ["${local.bucket}/spaces/*", "${local.bucket}/exports/*"] }

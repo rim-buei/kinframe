@@ -33,25 +33,84 @@ func TestAlbumOrder(t *testing.T) {
 func TestAlbumOrderAcrossPages(t *testing.T) {
 	var rows []album
 	for i := range 100 {
-		rows = append(rows, album{task: task{metadata: metadata{SK: fmt.Sprintf("A-%03d", i)}, State: stateHot}, Name: "Same", UpdatedAt: int64(i/2 + 1)})
+		day := fmt.Sprintf("%04d-01-01", 2000+i/2)
+		rows = append(rows, album{
+			task: task{metadata: metadata{SK: fmt.Sprintf("A-%03d", i)}, State: stateHot},
+			Name: "Same", UpdatedAt: int64(i/2 + 1), CaptureDates: &captureDates{day, day},
+		})
 	}
-	seen := map[string]bool{}
-	var after string
-	for _, count := range []int{48, 48, 4} {
-		ui := screen{Sort: "updated", Albums: slices.Clone(rows)}
-		ui.sortAndPageAlbums(after)
-		if len(ui.Albums) != count {
-			t.Fatalf("page size %d", len(ui.Albums))
-		}
-		for _, al := range ui.Albums {
-			if seen[al.SK] || int(al.UpdatedAt) != 50-len(seen)/2 {
-				t.Fatal(al)
+	for _, order := range []string{"updated", "captured", "captured-asc"} {
+		seen := map[string]bool{}
+		var after string
+		for _, count := range []int{48, 48, 4} {
+			ui := screen{Sort: order, Albums: slices.Clone(rows)}
+			ui.sortAndPageAlbums(after)
+			if len(ui.Albums) != count {
+				t.Fatalf("page size %d", len(ui.Albums))
 			}
-			seen[al.SK] = true
+			for _, al := range ui.Albums {
+				want := 50 - len(seen)/2
+				if order == "captured-asc" {
+					want = len(seen)/2 + 1
+				}
+				if seen[al.SK] || int(al.UpdatedAt) != want {
+					t.Fatal(order, al)
+				}
+				seen[al.SK] = true
+			}
+			after = ui.Next
 		}
-		after = ui.Next
+		if after != "" {
+			t.Fatal("unexpected next page")
+		}
 	}
-	if after != "" {
-		t.Fatal("unexpected next page")
+}
+
+func TestCaptureDates(t *testing.T) {
+	var dates captureDates
+	for _, m := range []mediaItem{
+		{task: task{State: stateTrash}, Captured: "2019-01-01 00:00:00"},
+		{task: task{State: stateFailed}, Captured: "2030-01-01 00:00:00"},
+		{task: task{State: stateReady}, Kind: "video", Captured: "2022-12-31 15:00:00", CapturedOverride: "2024-01-04T00:01:00+09:00"},
+		{task: task{State: stateReady, metadata: metadata{SK: "M-1704067200000-x"}}},
+		{task: task{State: stateReady}},
+	} {
+		dates.add(m)
+	}
+	if dates.First != "2024-01-01" || dates.Last != "2024-01-04" {
+		t.Fatal(dates)
+	}
+	for _, tc := range []struct{ last, en, ja string }{
+		{"2024-01-01", "Jan 1, 2024", "2024年1月1日"},
+		{"2024-01-04", "Jan 1–4, 2024", "2024年1月1日〜4日"},
+		{"2024-02-05", "Jan 1 – Feb 5, 2024", "2024年1月1日〜2月5日"},
+		{"2025-02-05", "Jan 1, 2024 – Feb 5, 2025", "2024年1月1日〜2025年2月5日"},
+	} {
+		dates.Last = tc.last
+		if dates.Label("en") != tc.en || dates.Label("ja") != tc.ja {
+			t.Error(dates.Label("en"), dates.Label("ja"))
+		}
+	}
+}
+
+func TestAlbumCaptureOrder(t *testing.T) {
+	rows := []album{
+		{Name: "Empty", CaptureDates: &captureDates{}},
+		{Name: "Span", CaptureDates: &captureDates{"2023-01-01", "2026-01-01"}},
+		{Name: "Beta", CaptureDates: &captureDates{"2024-01-01", "2024-01-01"}},
+		{Name: "Alpha", CaptureDates: &captureDates{"2024-01-01", "2024-01-01"}},
+		{Name: "Winter", CaptureDates: &captureDates{"2025-01-01", "2025-01-01"}},
+	}
+	for order, want := range map[string][]string{
+		"captured":     {"Span", "Winter", "Alpha", "Beta", "Empty"},
+		"captured-asc": {"Span", "Alpha", "Beta", "Winter", "Empty"},
+	} {
+		ui := screen{Sort: order, Albums: slices.Clone(rows)}
+		ui.sortAndPageAlbums("")
+		for i, name := range want {
+			if ui.Albums[i].Name != name {
+				t.Errorf("%s[%d] = %s", order, i, ui.Albums[i].Name)
+			}
+		}
 	}
 }

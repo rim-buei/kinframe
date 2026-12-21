@@ -238,6 +238,21 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("usage after duplicate import", usage)
 	}
 	checkStatus(stateReady)
+	albumDates := func(sk string) captureDates {
+		t.Helper()
+		body := request(space+"&sort=captured", "", "owner", 200).Body.String()
+		row, err := get[album](ctx, &a, m.Space, sk)
+		check(err)
+		if row.CaptureDates == nil || !strings.Contains(body, row.CaptureDates.Label("en")) {
+			t.Fatalf("missing album dates for %s", sk)
+		}
+		return *row.CaptureDates
+	}
+	var originalDates captureDates
+	originalDates.add(m)
+	if got := albumDates(al); got != originalDates || got.First == "" {
+		t.Fatal("dates after upload", got)
+	}
 	if m.State != "ready" || len(m.SHA256) != 64 {
 		t.Fatal(m)
 	}
@@ -272,6 +287,9 @@ func TestCloudWorkflow(t *testing.T) {
 	const setDate = "action=edit-date&mode=set&dateTime=2020-01-02+13:00:05"
 	request(albumURL, setDate+"&item=M-first&rev=1&item=M-first&rev=1", "owner", 400)
 	request(albumURL, setDate+"&item=M-first&rev=1&item=M-second&rev=1", "owner", 303)
+	if got := albumDates(al); got.First != min("2020-01-02", originalDates.First) || got.Last != max("2020-01-02", originalDates.Last) {
+		t.Fatal("dates after correction", got)
+	}
 	request(albumURL, "action=edit-date&mode=reset&item=M-first&rev=2&item=M-second&rev=1", "owner", 409)
 	gotDate, err := get[mediaItem](ctx, &a, al, first.SK)
 	check(err)
@@ -415,7 +433,7 @@ func TestCloudWorkflow(t *testing.T) {
 		request(albumURL, fmt.Sprintf("action=edit-date&mode=reset&item=%s&rev=%d", signed.ID, changed.Rev), "owner", 303)
 		unchangedAlbum, err := get[album](ctx, &a, m.Space, al)
 		check(err)
-		if unchangedAlbum.Rev != albumRow.Rev || unchangedAlbum.LastMediaChangeAt != albumRow.LastMediaChangeAt {
+		if unchangedAlbum.Rev != albumRow.Rev+2 || unchangedAlbum.UpdatedAt != albumRow.UpdatedAt || unchangedAlbum.LastMediaChangeAt != albumRow.LastMediaChangeAt {
 			t.Fatal("changed album activity")
 		}
 		if albumRow.State != stateGlacier || albumRow.ArchiveClass != tc.class {
@@ -475,6 +493,8 @@ func TestCloudWorkflow(t *testing.T) {
 		}
 	}
 	checkFirst("", "Winter")
+	checkFirst("&sort=captured", "Summer")
+	checkFirst("&sort=captured-asc", "Summer")
 	checkFirst("&sort=name", "Summer")
 	request(albumURL, "action=rename&name=Summer2", "owner", 303)
 	checkFirst("", "Summer2")
@@ -491,6 +511,10 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("missing move destination beyond page one")
 	}
 	request(albumURL, "action=move&item="+signed.ID+"&target="+to, "owner", 303)
+	checkFirst("&sort=captured", "Winter")
+	if albumDates(al) != (captureDates{}) || albumDates(to) != originalDates {
+		t.Fatal("dates after move")
+	}
 	public(shared+"&view=shared-cover", 404)
 	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 404)
 	request(target+"&file="+signed.ID+"&view=original", "", "owner", 302)
@@ -498,7 +522,13 @@ func TestCloudWorkflow(t *testing.T) {
 	request(target, "action=set-cover&item="+signed.ID, "owner", 303)
 	for _, action := range []string{"trash", "undo", "trash", "purge"} {
 		request(target, "action="+action+"&item="+signed.ID, "owner", 303)
+		if action == "undo" && albumDates(to) != originalDates {
+			t.Fatal("dates after restore")
+		}
 		if action == "trash" {
+			if albumDates(to) != (captureDates{}) {
+				t.Fatal("trashed media still contributes to album dates")
+			}
 			request(target+"&file="+signed.ID+"&view=download", "", "owner", 403)
 			request(target+"&view=cover", "", "owner", 200)
 			if strings.Contains(request(target, "", "owner", 200).Body.String(), "trip.jpg") {

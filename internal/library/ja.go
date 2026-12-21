@@ -74,6 +74,8 @@ var japanese = map[string]string{
 
 	"Could not load this preview.": "プレビューを読み込めませんでした。",
 	"Cover":                        "カバー",
+	"Date taken (newest first)":    "撮影日が新しい順",
+	"Date taken (oldest first)":    "撮影日が古い順",
 	"Create album":                 "アルバムを作成",
 
 	"Create space":           "スペースを作成",

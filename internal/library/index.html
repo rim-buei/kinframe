@@ -366,6 +366,8 @@
     <select id="album-sort" name="sort">
       <option value="updated">{{t "Recently updated"}}</option>
       <option value="oldest" {{if eq .Sort "oldest"}}selected{{end}}>{{t "Least recently updated"}}</option>
+      <option value="captured" {{if eq .Sort "captured"}}selected{{end}}>{{t "Date taken (newest first)"}}</option>
+      <option value="captured-asc" {{if eq .Sort "captured-asc"}}selected{{end}}>{{t "Date taken (oldest first)"}}</option>
       <option value="name" {{if eq .Sort "name"}}selected{{end}}>{{t "Name A–Z"}}</option>
       <option value="name-desc" {{if eq .Sort "name-desc"}}selected{{end}}>{{t "Name Z–A"}}</option>
     </select>
@@ -376,6 +378,7 @@
     <a class="album-card" href="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
       <img loading="lazy" alt="" src="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
       <strong>{{.Name}}</strong>
+      {{with .CaptureDates.Label lang}}<span class="album-info">{{.}}</span>{{end}}
       {{if ne .State "hot"}}<span class="state">{{if eq .State "glacier"}}{{.ArchiveOption.Name}}{{else}}{{t .State}}{{end}}</span>{{end}}
     </a>
     {{end}}{{end}}

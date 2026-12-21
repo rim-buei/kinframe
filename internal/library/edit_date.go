@@ -51,7 +51,8 @@ func (a *app) editDate(w http.ResponseWriter, r *http.Request, ui screen) error 
 	if err := adjustDates(rows, r.PostFormValue("mode"), r.PostFormValue("dateTime")); err != nil {
 		return err
 	}
-	writes := []item{checkRevision(ui.Space), checkRevision(ui.Album)}
+	ui.Album.CaptureDates = nil
+	writes := []item{checkRevision(ui.Space), ui.Album}
 	for _, m := range rows {
 		writes = append(writes, m)
 	}

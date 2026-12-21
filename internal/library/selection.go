@@ -30,6 +30,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 	al.touch()
 	if action == "move" || action == "trash" {
 		al.LastMediaChangeAt = now()
+		al.CaptureDates = nil
 	}
 	writes := []item{checkRevision(ui.Space), &al}
 	target := r.PostFormValue("target")
@@ -45,6 +46,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 			return denied
 		}
 		dest.touch()
+		dest.CaptureDates = nil
 		dest.LastMediaChangeAt = now()
 		writes = append(writes, dest)
 	}

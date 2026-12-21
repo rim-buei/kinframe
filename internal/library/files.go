@@ -169,6 +169,7 @@ func (a *app) changeMedia(w http.ResponseWriter, r *http.Request, ui screen, act
 			m.schedule(0)
 		} else {
 			m.finish(stateReady)
+			al.CaptureDates = nil
 		}
 	default:
 		return invalid

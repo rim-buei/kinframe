@@ -21,6 +21,22 @@ func (ui *screen) sortAndPageAlbums(after string) {
 			}
 			return -1
 		}
+		if (ui.Sort == "captured" || ui.Sort == "captured-asc") && !a.hidden() {
+			x, y := a.CaptureDates, b.CaptureDates
+			emptyX, emptyY := x == nil || x.First == "", y == nil || y.First == ""
+			if emptyX && !emptyY {
+				return 1
+			}
+			if emptyY && !emptyX {
+				return -1
+			}
+			if !emptyX && ui.Sort == "captured" && x.Last != y.Last {
+				return strings.Compare(y.Last, x.Last)
+			}
+			if !emptyX && ui.Sort == "captured-asc" && x.First != y.First {
+				return strings.Compare(x.First, y.First)
+			}
+		}
 		if ui.Sort == "updated" || ui.Sort == "oldest" {
 			// Existing albums have no timestamp until their first edit.
 			if a.UpdatedAt != b.UpdatedAt {
