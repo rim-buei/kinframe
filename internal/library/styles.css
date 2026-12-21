@@ -42,8 +42,7 @@ button, .btn, .primary, .outline, .login-actions a {
 :is(button, .primary, .btn):hover { background: #36373b; text-decoration: none; }
 .ghost, .outline, .login-actions a { color: var(--ink); background: white; border-color: #d7d9dc; }
 .ghost:hover, .outline:hover, .login-actions a:hover { background: var(--soft); text-decoration: none; }
-.primary::before { content: "+"; font-size: 21px; font-weight: 400; line-height: 1; }
-[open] > .primary::before { transform: rotate(45deg); }
+[open] > .primary .icon-plus { transform: rotate(45deg); }
 [open] > .outline { background: var(--soft); border-color: var(--ink); }
 .danger { color: var(--danger); background: white; border-color: #eed2d2; }
 .danger:hover { background: #fff5f5; }
@@ -77,16 +76,18 @@ main.wrap { padding-block: clamp(30px, 4vw, 60px) 80px; }
 .brand:hover { text-decoration: none; }
 .account { position: relative; min-width: 0; }
 .account summary { display: flex; align-items: center; gap: 8px; font-size: 14px; max-width: 100%; }
+.icon-library { position: absolute; pointer-events: none; }
 .action-icon {
   width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
 }
-.account svg { flex: none; }
-.account summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 24ch; }
-.account summary::after, .space-list a::after {
-  content: ""; width: 6px; height: 6px; flex: none; border: solid var(--muted);
-  border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: 0 4px 3px;
+.icon-chevron, .space-list .icon-next { color: var(--muted); }
+[open] > summary .icon-chevron { transform: rotate(180deg); }
+summary:has(> .action-icon) { list-style: none; }
+:is(.archive-picker, #save-files, [data-skipped], [data-delete]) > summary {
+  display: inline-flex; align-items: center; gap: 8px;
 }
+.account summary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 24ch; }
 .menu {
   position: absolute; top: 100%; right: 0; z-index: 5;
   width: 180px; background: white; padding: 5px;
@@ -101,7 +102,6 @@ main.wrap { padding-block: clamp(30px, 4vw, 60px) 80px; }
 .menu :is(a,button):hover { background: var(--soft); text-decoration: none; }
 .back, .trail { font-size: 14px; color: var(--muted); margin-bottom: 18px; }
 .back { display: inline-flex; align-items: center; gap: 9px; }
-.back::before { content: "←"; font-size: 18px; line-height: 1; }
 .trail { justify-content: space-between; }
 .trail .back { margin: 0; }
 .heading {
@@ -134,9 +134,8 @@ main.wrap { padding-block: clamp(30px, 4vw, 60px) 80px; }
 .space-list { list-style: none; border-top: 1px solid var(--line); }
 .space-list a { display: flex; align-items: center; gap: 16px; padding: 24px 6px; border-bottom: 1px solid var(--line); }
 .space-list a:hover { background: var(--soft); text-decoration: none; }
-.space-list svg { flex: none; }
+.space-list .icon-folder { width: 24px; height: 24px; }
 .space-list strong { font-size: 17px; flex: 1; }
-.space-list a::after { transform: rotate(-45deg); }
 .role-tag { text-transform: capitalize; }
 .removed { padding-block: 20px; border-bottom: 1px solid var(--line); }
 .empty-trash { margin-block: 18px; }
@@ -223,6 +222,8 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
   position: absolute; left: 8px; bottom: 8px; color: white; background: #111b;
   padding: 4px 8px; border-radius: 5px; font-size: 12px; pointer-events: none;
 }
+.video-tile span { display: inline-flex; align-items: center; gap: 3px; }
+.video-tile .icon-play { width: 1em; height: 1em; }
 .media-item figcaption > strong { top: 8px; bottom: auto; }
 .media-item figcaption > time { opacity: 0; }
 .media-item:not(:has(.video-tile)):hover figcaption > time { opacity: 1; }
@@ -234,7 +235,7 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
   box-shadow: 0 1px 6px #0002;
 }
 .photo-actions .menu { margin-top: 4px; max-width: calc(100vw - 40px); }
-.photo-actions [data-save-item] { display: flex; justify-content: flex-start; }
+.photo-actions .menu button { display: flex; justify-content: flex-start; }
 .photo-actions .menu time, .photo-actions .menu strong { display: block; padding: 5px 10px; font-size: 12px; }
 .media-item:nth-child(5n+1) .menu { right: auto; left: 0; }
 .selectable .media-item > a, .pick {
@@ -282,7 +283,8 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
 }
 .pager { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; font-size: 14px; }
 .pager { padding: 22px 0; }
-.pager a { padding: 10px 0; }
+.pager a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 0; }
+.pager[aria-live] [rel=next] .icon-forward { transform: rotate(90deg); }
 html:has(.viewer[open]) { overflow: hidden; }
 .viewer {
   background: white; border: 0; color: var(--ink); padding: 12px 20px;
@@ -453,9 +455,10 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
 }
 .settings-panel h2 { margin: 0; }
 .settings-panel [data-settings-close] {
-  font-size: 24px; font-weight: 400; padding: 0; width: 44px; min-height: 44px;
+  padding: 0; width: 44px; min-height: 44px;
   color: var(--muted); background: transparent; border: none; margin-right: -10px;
 }
+.settings-panel .icon-close { width: 22px; height: 22px; }
 .settings-panel [data-settings-close]:hover { background: var(--soft); }
 .settings-panel h3, .rename label { font-size: 15px; font-weight: 600; margin: 0; }
 .rename .stack { margin-top: 8px; }
@@ -478,8 +481,6 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
   font-weight: 600; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line);
 }
 .archive-picker summary { list-style: none; font-size: 14px; margin-top: 4px; }
-.archive-picker summary::before { content: "›"; display: inline-block; margin-right: 8px; }
-.archive-picker[open] summary::before { transform: rotate(90deg); }
 @media (max-width: 760px) {
   .settings-dialog {
     width: 100%; max-width: 100%; max-height: 90dvh;
@@ -503,21 +504,8 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
   display: flex; align-items: center; justify-content: space-between; width: 100%;
   font-weight: 600; padding: 0; min-height: 36px; list-style: none;
 }
-.auto-archive summary::after {
-  content: ""; width: 7px; height: 7px; margin-right: 5px;
-  border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
-}
-.auto-archive [open] summary::after { transform: rotate(225deg); }
-.auto-archive label { position: relative; display: block; font-size: 14px; margin-top: 12px; font-weight: 500; }
-.auto-archive select {
-  appearance: none; display: block; width: 100%; margin-top: 4px;
-  font-size: 16px; font-weight: 400; padding-right: 30px;
-}
-.auto-archive label::after {
-  content: ""; position: absolute; right: 14px; bottom: 19px;
-  width: 6px; height: 6px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg); pointer-events: none;
-}
+.auto-archive label { display: block; font-size: 14px; margin-top: 12px; font-weight: 500; }
+.auto-archive select { display: block; width: 100%; margin-top: 4px; font-size: 16px; font-weight: 400; }
 .auto-archive .rule-status { margin-top: 2px; }
 .auto-archive [open] + .rule-status,
 .auto-archive form:not(:has([value=custom]:checked)) .custom-rule,
@@ -544,9 +532,7 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
 .member-line, .member-actions { display: flex; align-items: center; gap: 14px; }
 .member-line { width: 100%; padding: 17px 0; list-style: none; }
 .member-line .role-tag { margin-left: auto; font-size: 13px; font-weight: 500; }
-.member-line::after { content: ""; width: 7px; height: 7px; flex: none; margin-right: 5px; }
-summary.member-line::after { border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-[open] > .member-line::after { transform: rotate(225deg); }
+div.member-line { padding-right: 32px; }
 summary.member-line:hover strong { text-decoration: underline; }
 .member-actions { flex-wrap: wrap; justify-content: space-between; padding-bottom: 18px; }
 #members select { text-transform: capitalize; height: 42px; }

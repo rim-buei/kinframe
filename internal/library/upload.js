@@ -19,7 +19,7 @@
   function showSkipped(skipped) {
     details.hidden = !skipped.length;
     details.open = false;
-    details.querySelector("summary").textContent = skipped.length + localize(" skipped", "件をスキップ");
+    details.querySelector("summary span").textContent = skipped.length + localize(" skipped", "件をスキップ");
     details.querySelector("ul").replaceChildren(...skipped.map(text => {
       const li = document.createElement("li");
       li.textContent = text;

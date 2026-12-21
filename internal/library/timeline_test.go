@@ -53,7 +53,10 @@ func TestTimelineFragment(t *testing.T) {
 		if !strings.Contains(body, `href="/photos/?space=S-home&amp;album=A-home&amp;file=`) {
 			t.Fatal("lost deployment prefix", batch)
 		}
-		if batch == 1 && (strings.Count(body, `class="media-day"`) != 2 || !strings.Contains(body, "動画を保存")) {
+		if strings.Contains(body, `class="icon-library"`) != (batch == 0) || !strings.Contains(body, `href="#icon-more"`) {
+			t.Fatal("timeline batches must reuse the main page's icons", batch)
+		}
+		if batch == 1 && (!strings.Contains(body, `href="#icon-play"`) || strings.Count(body, `class="media-day"`) != 2 || !strings.Contains(body, "動画を保存")) {
 			t.Fatal("missing day boundary or localized video action")
 		}
 		if batch == 2 && !strings.Contains(body, `class="removed" data-key="M-0000"`) {

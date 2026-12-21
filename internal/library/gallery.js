@@ -176,6 +176,7 @@ const timeline = (() => {
   const next = document.querySelector('.pager a[rel="next"]');
   if (!grid?.dataset.after || !next) return;
   const pager = next.parentElement;
+  const nextLabel = next.querySelector("span");
   const seen = new Set([...document.querySelectorAll("[data-key]")].map(node => node.dataset.key));
   const observer = "IntersectionObserver" in window && new IntersectionObserver(entries => {
     if (entries.some(entry => entry.isIntersecting)) load();
@@ -221,14 +222,14 @@ const timeline = (() => {
     if (pending) return pending;
     if (!grid.dataset.after) return Promise.resolve(false);
     if (observer) observer.unobserve(pager);
-    next.textContent = localize("Loading…", "読み込み中…");
+    nextLabel.textContent = localize("Loading…", "読み込み中…");
     pending = append().then(() => {
-      next.textContent = localize("Load more", "さらに読み込む");
+      nextLabel.textContent = localize("Load more", "さらに読み込む");
       if (grid.dataset.after && observer) observer.observe(pager);
       return true;
     }).catch(() => {
       // Keep the existing grid and selection. Retry only on an explicit click.
-      next.textContent = localize("Could not load more. Retry", "読み込めませんでした。再試行");
+      nextLabel.textContent = localize("Could not load more. Retry", "読み込めませんでした。再試行");
       return false;
     }).finally(() => { pending = null; });
     return pending;
@@ -238,7 +239,7 @@ const timeline = (() => {
     event.preventDefault();
     load();
   });
-  next.textContent = localize("Load more", "さらに読み込む");
+  nextLabel.textContent = localize("Load more", "さらに読み込む");
   pager.setAttribute("aria-live", "polite");
   if (observer) observer.observe(pager);
   return {load, hasMore: () => !!grid.dataset.after};

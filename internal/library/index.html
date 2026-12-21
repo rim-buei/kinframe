@@ -1,9 +1,36 @@
 {{define "expiry"}}{{t "This view expires on"}} <time data-expiry datetime="{{.Format "2006-01-02T15:04:05Z07:00"}}">{{.Format "2006-01-02 15:04:05 UTC"}}</time>{{end -}}
 
-{{define "link-icon"}}<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2"/></svg>{{end -}}
-{{define "trash-icon"}}<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg>{{end -}}
-{{define "save-icon"}}<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6 8 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H10ZM12 9v7m-3-3 3 3 3-3"/></svg>{{end -}}
-{{define "share-icon"}}<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M7 10H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>{{end -}}
+{{define "icon"}}<svg class="action-icon icon-{{.}}" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-{{.}}"/></svg>{{end -}}
+
+{{define "icons"}}
+<svg class="icon-library" width="0" height="0" aria-hidden="true">
+  <defs>
+    <g id="icon-link"><path d="m9 15 6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2"/></g>
+    <g id="icon-trash"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></g>
+    <g id="icon-save"><path d="M10 6 8 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H10ZM12 9v7m-3-3 3 3 3-3"/></g>
+    <g id="icon-share"><path d="M12 15V3m-4 4 4-4 4 4M7 10H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></g>
+    <g id="icon-account"><circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></g>
+    <g id="icon-folder"><path d="M2 5h8l2 2h10v13H2z"/></g>
+    <g id="icon-settings"><path d="M10 2h4l.6 2.4 2.4 1.4 2.4-.7 2 3.5-1.8 1.8v3.2l1.8 1.8-2 3.5-2.4-.7-2.4 1.4L14 22h-4l-.6-2.4L7 18.2l-2.4.7-2-3.5 1.8-1.8v-3.2L2.6 8.6l2-3.5 2.4.7 2.4-1.4Z"/><circle cx="12" cy="12" r="3.4"/></g>
+    <g id="icon-close"><path d="m5 5 14 14M19 5 5 19"/></g>
+    <g id="icon-more" fill="currentColor" stroke="none"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></g>
+    <g id="icon-move"><path d="M3 5h7l2 2h9v13H3ZM8 13h8m-3-3 3 3-3 3"/></g>
+    <g id="icon-calendar"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3"/></g>
+    <g id="icon-info"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.25"/></g>
+    <g id="icon-previous"><path d="m15 5-7 7 7 7"/></g>
+    <g id="icon-next"><path d="m9 5 7 7-7 7"/></g>
+    <g id="icon-plus"><path d="M12 4v16M4 12h16"/></g>
+    <g id="icon-back"><path d="M20 12H4m7-7-7 7 7 7"/></g>
+    <g id="icon-forward"><path d="M4 12h16m-7-7 7 7-7 7"/></g>
+    <g id="icon-chevron"><path d="m6 9 6 6 6-6"/></g>
+    <g id="icon-play"><path fill="currentColor" stroke="none" d="M6 4a1 1 0 0 1 1.5-.87l13 8a1 1 0 0 1 0 1.74l-13 8A1 1 0 0 1 6 20Z"/></g>
+    <g id="icon-cover"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="15.5" cy="9" r="1.5"/><path d="m3 16 5-5 9 9"/></g>
+    <g id="icon-reset"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></g>
+    <g id="icon-recover"><path d="m9 5-6 6 6 6M3 11h12a6 6 0 0 1 6 6v2"/></g>
+    <g id="icon-download"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></g>
+  </defs>
+</svg>{{end -}}
+
 {{define "logo"}}
   <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round">
     <path d="M4 7v15a2 2 0 0 0 2 2h15"/>
@@ -21,10 +48,9 @@
     {{template "brand" .}}
     <details class="account">
       <summary aria-label="{{t "Account menu"}}">
-        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7">
-          <circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
-        </svg>
+        {{template "icon" "account"}}
         <span>{{.User.Name}}</span>
+        {{template "icon" "chevron"}}
       </summary>
       <div class="menu">
         <form method="post" class="language">
@@ -92,6 +118,7 @@
   </main>
 {{else}}
 <body>
+{{template "icons"}}
 {{template "header" .}}
 <div id="notice" role="status" aria-atomic="true"></div>
 <dialog id="confirmation" aria-labelledby="confirmation-title" aria-describedby="confirmation-message">
@@ -107,7 +134,7 @@
 </dialog>
 <main class="wrap {{if .Album.SK}}album{{else if .Space.SK}}space{{else}}spaces{{end}}" data-browse="{{.BrowseKey}}">
   {{if .LinksView}}
-    <a class="back" href="{{.Prefix}}/?space={{.Space.SK}}&amp;album={{.Album.SK}}">{{.Album.Name}}</a>
+    <a class="back" href="{{.Prefix}}/?space={{.Space.SK}}&amp;album={{.Album.SK}}">{{template "icon" "back"}}{{.Album.Name}}</a>
     <h1>{{t "Selection links"}}</h1>
     <p class="meta">{{t "New links expire after 14 days. Revoking a selection leaves album access and the album cover setting unchanged."}}</p>
     {{range .Links}}
@@ -127,7 +154,7 @@
       <h1>{{t "Your spaces"}}</h1>
       {{if .Admin}}
       <details class="create">
-        <summary class="primary">{{t "New space"}}</summary>
+        <summary class="primary">{{template "icon" "plus"}}{{t "New space"}}</summary>
         <form method="post" class="stack">
           <input required name="name" aria-label="{{t "Space name"}}" placeholder="{{t "Space name"}}">
           <button name="action" value="space">{{t "Create space"}}</button>
@@ -138,13 +165,13 @@
     <ul class="space-list">
       {{range .Spaces}}
       <li><a href="{{$.Prefix}}/?space={{.SK}}">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 5h8l2 2h10v13H2z"/></svg>
-        <strong>{{.Name}}</strong><span class="role-tag">{{t .Role}}</span>
+        {{template "icon" "folder"}}
+        <strong>{{.Name}}</strong><span class="role-tag">{{t .Role}}</span>{{template "icon" "next"}}
       </a></li>
       {{else}}<li class="empty">{{t "No spaces yet."}} {{if not .Admin}}{{t "Use an invitation link to join a space."}}{{end}}</li>{{end}}
     </ul>
   {{end}}
-  {{if .Next}}<nav class="pager"><a rel="next" href="{{.Path}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}">{{t "Next page →"}}</a></nav>{{end}}
+  {{if .Next}}<nav class="pager"><a rel="next" href="{{.Path}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}"><span>{{t "Next page"}}</span>{{template "icon" "forward"}}</a></nav>{{end}}
 </main>
 {{end}}
 </body>
@@ -153,16 +180,13 @@
 {{define "settings"}}
 <details data-settings>
   <summary class="outline settings-trigger">
-    <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M10 2h4l.6 2.4 2.4 1.4 2.4-.7 2 3.5-1.8 1.8v3.2l1.8 1.8-2 3.5-2.4-.7-2.4 1.4L14 22h-4l-.6-2.4L7 18.2l-2.4.7-2-3.5 1.8-1.8v-3.2L2.6 8.6l2-3.5 2.4.7 2.4-1.4Z"/>
-      <circle cx="12" cy="12" r="3.4"/>
-    </svg>
+    {{template "icon" "settings"}}
     {{t "Settings"}}
   </summary>
   <div class="settings-panel">
     <header>
       <h2 id="settings-title">{{if .Album.SK}}{{t "Album settings"}}{{else}}{{t "Space settings"}}{{end}}</h2>
-      <button type="button" hidden autofocus aria-label="{{t "Close"}}" data-settings-close>×</button>
+      <button type="button" hidden autofocus aria-label="{{t "Close"}}" data-settings-close>{{template "icon" "close"}}</button>
     </header>
     {{if .Album.SK}}{{template "album-settings" .}}{{else}}{{template "space-settings" .}}{{end}}
   </div>
@@ -175,7 +199,7 @@
 {{$effective := .Policy}}{{if $inherit}}{{$effective = .SpacePolicy}}{{end}}
 <section class="auto-archive">
   <details>
-    <summary>{{t "Auto-archive"}}</summary>
+    <summary>{{t "Auto-archive"}}{{template "icon" "chevron"}}</summary>
     <form method="post">
       <p class="meta">{{t "The countdown starts when you enable or change the rule. Adding, moving, removing or restoring media restarts it."}}</p>
       <label>{{t "Rule"}}
@@ -238,7 +262,7 @@
 {{define "unset-cover"}}
 <form method="post">
   <input type="hidden" name="item" value="{{.}}">
-  <button class="ghost" name="action" value="unset-cover">{{t "Reset cover"}}</button>
+  <button class="ghost" name="action" value="unset-cover">{{template "icon" "reset"}}{{t "Reset cover"}}</button>
 </form>
 {{end}}
 
@@ -268,7 +292,7 @@
   {{if $hot}}
   <p class="meta">S3 Standard</p>
   <details class="archive-picker">
-    <summary>{{t "Archive now"}}</summary>
+    <summary>{{t "Archive now"}}{{template "icon" "chevron"}}</summary>
     <form class="archive-options" method="post" data-confirm="{{t "Archive originals? Restore the album before adding more photos."}}">
       <fieldset>
         <legend>{{t "Archive originals in Glacier"}}</legend>
@@ -300,7 +324,7 @@
 {{end}}
 {{if or $hot (eq .Album.State "glacier")}}
 <form class="album-removal" method="post" data-confirm="{{.Album.Name}} — {{t "Move this album and its contents to trash?"}} {{t "The album and its contents will be permanently deleted after 30 days."}}">
-  <button class="danger" name="action" value="album-trash">{{t "Move album to trash"}}</button>
+  <button class="danger" name="action" value="album-trash">{{template "icon" "trash"}}{{t "Move album to trash"}}</button>
   <p class="meta">{{t "The album and its contents will be permanently deleted after 30 days."}}</p>
 </form>
 {{end}}
@@ -311,7 +335,7 @@
   <h1>{{.Space.Name}}</h1>
   {{if .Edit}}
   <details class="create" name="space-tools">
-    <summary class="primary">{{t "New album"}}</summary>
+    <summary class="primary">{{template "icon" "plus"}}{{t "New album"}}</summary>
     <form method="post" class="stack">
       <input required name="name" aria-label="{{t "Album title"}}" placeholder="{{t "Album title"}}">
       <button name="action" value="album">{{t "Create album"}}</button>
@@ -362,7 +386,7 @@
     {{range .Members}}
     {{if ne .User $.User.User}}
     <details name="member">
-      <summary class="member-line"><strong>{{.Name}}</strong><span class="role-tag">{{t .Role}}</span></summary>
+      <summary class="member-line"><strong>{{.Name}}</strong><span class="role-tag">{{t .Role}}</span>{{template "icon" "chevron"}}</summary>
       <div class="member-actions">
         <form method="post" class="stack">
           <input type="hidden" name="user" value="{{.User}}">
@@ -415,11 +439,11 @@
   <article class="removed">
     <strong>{{.Name}}</strong> · {{if eq .State "album-trash"}}{{t "Trash"}}{{else}}{{t "Deletion failed"}}{{end}}
     {{if eq .State "album-trash"}}
-    <form method="post" action="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}"><button class="ghost" name="action" value="album-undo">{{t "Recover album"}}</button></form>
+    <form method="post" action="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}"><button class="ghost" name="action" value="album-undo">{{template "icon" "recover"}}{{t "Recover album"}}</button></form>
     {{end}}
     {{if $.Manage}}
     <details class="danger-zone" data-delete data-title="{{.Name}}">
-      <summary>{{t "Delete forever"}}</summary><p>{{t "Permanent deletion cannot be undone."}}</p>
+      <summary>{{template "icon" "trash"}}{{t "Delete forever"}}</summary><p>{{t "Permanent deletion cannot be undone."}}</p>
       <form method="post" class="stack" action="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
         <input required name="confirm" aria-label="{{t "Confirm album title"}}" placeholder="{{t "Type the album title"}}">
         <button class="danger" name="action" value="album-purge">{{t "Delete album forever"}}</button>
@@ -438,11 +462,11 @@
 {{$dates := .CanEditDates}}
 <div class="trail">
   {{if .Selection}}
-  <a class="back" href="{{.Path}}">{{t "View full album"}}</a>
+  <a class="back" href="{{.Path}}">{{template "icon" "back"}}{{t "View full album"}}</a>
   {{else}}
-  <a class="back" data-back-space href="{{$.Prefix}}/?space={{.Space.SK}}">{{.Space.Name}}</a>
+  <a class="back" data-back-space href="{{$.Prefix}}/?space={{.Space.SK}}">{{template "icon" "back"}}{{.Space.Name}}</a>
   {{end}}
-  <button type="button" class="ghost" aria-expanded="false" aria-controls="share" data-share-toggle hidden>{{template "share-icon"}}{{if .Selection}}{{t "Share selection"}}{{else}}{{t "Share album"}}{{end}}</button>
+  <button type="button" class="ghost" aria-expanded="false" aria-controls="share" data-share-toggle hidden>{{template "icon" "share"}}{{if .Selection}}{{t "Share selection"}}{{else}}{{t "Share album"}}{{end}}</button>
 </div>
 <section id="share" class="flash" hidden>
   {{if .PreviewKey}}
@@ -452,7 +476,7 @@
   <p>{{t "No thumbnail is available yet. Only space members can view this link."}}</p>
   {{end}}
   {{if .Selection}}<p class="link-expiry">{{template "expiry" .SelectionExpiry}}</p>{{end}}
-  <button type="button" data-share="{{.Path}}{{if .Selection}}&amp;set={{.Selection}}{{end}}{{if .PreviewKey}}&amp;preview={{.PreviewKey}}{{end}}">{{template "link-icon"}}{{t "Share link"}}</button>
+  <button type="button" data-share="{{.Path}}{{if .Selection}}&amp;set={{.Selection}}{{end}}{{if .PreviewKey}}&amp;preview={{.PreviewKey}}{{end}}">{{template "icon" "link"}}{{t "Share link"}}</button>
   {{if .Manage}}<a class="ghost" href="{{.Path}}&amp;view=links">{{t "Manage selection links"}}</a>{{end}}
   <div data-share-result role="status" hidden></div>
 </section>
@@ -471,12 +495,12 @@
   </div>
   {{if and .Edit $hot}}
   <details class="upload" name="album-tools">
-    <summary class="primary">{{t "Upload"}}</summary>
+    <summary class="primary">{{template "icon" "plus"}}{{t "Upload"}}</summary>
     <form id="upload" class="upload-panel stack" data-limit-mib="{{.MaxUploadMiB}}" data-album="{{.Path}}">
       <input type="file" aria-describedby="upload-help" aria-label="{{t "Photos, videos and ZIP files"}}" multiple required accept="image/*,video/*,.zip,application/zip,application/x-zip-compressed">
       <button>{{t "Upload"}}</button>
       <p id="upload-help">{{if eq lang "ja"}}写真・動画は1件最大 {{.MaxUploadMiB}} MiB。ZIP は最大 2 GiB。{{else}}Up to {{.MaxUploadMiB}} MiB per photo or video, 2 GiB per ZIP.{{end}}</p>
-      <details data-skipped hidden><summary></summary><ul></ul></details>
+      <details data-skipped hidden><summary><span></span>{{template "icon" "chevron"}}</summary><ul></ul></details>
       <progress hidden aria-label="{{t "Batch progress"}}"></progress>
       <output aria-live="polite"></output>
       <a class="outline" href="{{.Path}}" hidden>{{t "View album"}}</a>
@@ -489,10 +513,10 @@
   {{template "settings" .}}
   {{end}}
   {{if .Edit}}
-  <a class="gallery-trash" href="{{.Path}}&amp;view=trash">{{template "trash-icon"}}{{t "Trash"}}</a>
+  <a class="gallery-trash" href="{{.Path}}&amp;view=trash">{{template "icon" "trash"}}{{t "Trash"}}</a>
   {{end}}
 </div>
-{{if .ExportURL}}<a class="zip-export btn" href="{{.ExportURL}}">{{t "Download ZIP"}}</a>
+{{if .ExportURL}}<a class="zip-export btn" href="{{.ExportURL}}">{{template "icon" "download"}}{{t "Download ZIP"}}</a>
 {{else if eq .ExportState "export"}}<p class="zip-export flash">{{t "Preparing ZIP"}} · <a href="">{{t "Refresh"}}</a></p>
 {{else if .ExportState}}<p class="zip-export flash flash-err">{{t "Export failed"}}</p>{{end}}
 {{if .Busy}}<p class="flash">{{t "Processing"}} · <a href="{{.Path}}">{{t "Refresh status"}}</a></p>{{end}}
@@ -500,31 +524,31 @@
 {{if and (or $readable $dates) .Media}}
 <form method="post" id="selection" class="stack" data-limit="{{selectionLimit}}" data-total="{{.MediaTotal}}">
   <button type="reset" class="ghost" data-exit aria-label="{{t "Cancel"}}">
-    <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    {{template "icon" "close"}}
   </button>
   <output></output>
   {{if $readable}}
-    {{if not .Selection}}<button name="action" value="share-selection" title="{{t "Share selection"}}">{{template "share-icon"}}<span>{{t "Share selection"}}</span></button>{{end}}
-    <button class="ghost" type="button" data-save hidden title="{{t "Save files"}}">{{template "save-icon"}}<span>{{t "Save files"}}</span></button>
-    <button class="ghost" name="action" value="zip" data-limit="{{exportLimit}}" hidden title="{{t "Download ZIP"}}">{{template "save-icon"}}<span>{{t "Download ZIP"}}</span></button>
+    {{if not .Selection}}<button name="action" value="share-selection" title="{{t "Share selection"}}">{{template "icon" "share"}}<span>{{t "Share selection"}}</span></button>{{end}}
+    <button class="ghost" type="button" data-save hidden title="{{t "Save files"}}">{{template "icon" "save"}}<span>{{t "Save files"}}</span></button>
+    <button class="ghost" name="action" value="zip" data-limit="{{exportLimit}}" hidden title="{{t "Download ZIP"}}">{{template "icon" "download"}}<span>{{t "Download ZIP"}}</span></button>
   {{end}}
   <button type="button" class="ghost" data-actions aria-expanded="false" aria-controls="selection-actions" aria-label="{{t "More actions"}}">
-    <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path stroke-width="4" d="M4 12h.01M12 12h.01M20 12h.01"/></svg>
+    {{template "icon" "more"}}
   </button>
   <div id="selection-actions">
     <label hidden><input type="checkbox" data-all> {{t "Select all"}}</label>
     {{if and .Edit $hot .Targets}}
     <button type="button" class="ghost" data-move aria-haspopup="dialog">
-      <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 2h9v13H3ZM8 13h8m-3-3 3 3-3 3"/></svg>
+      {{template "icon" "move"}}
       {{t "Move to album"}}
     </button>
     {{end}}
     {{if $dates}}<button type="button" class="ghost" data-edit-date hidden>
-      <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h3"/></svg>
+      {{template "icon" "calendar"}}
       {{t "Edit date & time"}}
     </button>{{end}}
     {{if and .Edit $hot}}
-    <button class="danger" name="action" value="trash">{{template "trash-icon"}}{{t "Move to trash"}}</button>
+    <button class="danger" name="action" value="trash">{{template "icon" "trash"}}{{t "Move to trash"}}</button>
     {{end}}
   </div>
   {{if and .Edit $hot .Targets}}
@@ -551,11 +575,11 @@
   <p role="status"></p>
   <progress hidden aria-label="{{t "Download progress"}}"></progress>
   <div class="stack">
-    <button data-primary hidden>{{template "share-icon"}}<span></span></button>
+    <button data-primary hidden>{{template "icon" "share"}}<span></span></button>
     <button class="ghost" data-dismiss>{{t "Cancel"}}</button>
   </div>
   <p class="meta" data-save-help></p>
-  <details><summary>{{t "Save individually"}}</summary>
+  <details><summary>{{t "Save individually"}}{{template "icon" "chevron"}}</summary>
     <p class="meta">{{t "Open a photo and press and hold it for saving options. Save to Downloads uses your browser’s download folder."}}</p>
     <ul></ul>
   </details>
@@ -591,15 +615,15 @@
 </dialog>
 {{end}}
 {{template "media-grid" .}}
-  {{if .Selection}}<div class="pager"><a class="outline" href="{{.Path}}">{{t "View full album"}} →</a></div>{{end}}
+  {{if .Selection}}<div class="pager"><a class="outline" href="{{.Path}}">{{t "View full album"}}{{template "icon" "forward"}}</a></div>{{end}}
   <dialog class="viewer" aria-label="{{t "Media viewer"}}">
     <div class="viewer-bar">
       <span aria-live="polite"></span>
       <button type="button" data-info aria-label="{{t "Info"}}" title="{{t "Info"}}" aria-expanded="false" aria-controls="photo-info">
-        <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.25"/></svg>
+        {{template "icon" "info"}}
       </button>
       <button type="button" data-close autofocus aria-label="{{t "Close"}}">
-        <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14M19 5 5 19"/></svg>
+        {{template "icon" "close"}}
       </button>
     </div>
     <div class="viewer-body">
@@ -614,17 +638,17 @@
         {{if and $hot .Edit (not .Selection)}}
         <form method="post" data-viewer-trash>
           <input type="hidden" name="item">
-          <button class="danger" name="action" value="trash">{{template "trash-icon"}}{{t "Move to trash"}}</button>
+          <button class="danger" name="action" value="trash">{{template "icon" "trash"}}{{t "Move to trash"}}</button>
         </form>
         {{end}}
       </aside>
     </div>
     <div class="viewer-bar">
-      <button type="button" data-step="-1" aria-label="{{t "← Previous"}}"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button type="button" data-step="-1" aria-label="{{t "Previous"}}">{{template "icon" "previous"}}</button>
       {{if $readable}}
-      <button type="button" data-save-current hidden>{{template "save-icon"}}<span>{{t "Save image"}}</span></button>
+      <button type="button" data-save-current hidden>{{template "icon" "save"}}<span>{{t "Save image"}}</span></button>
       {{end}}
-      <button type="button" data-step="1" aria-label="{{t "Next →"}}"><svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button type="button" data-step="1" aria-label="{{t "Next"}}">{{template "icon" "next"}}</button>
     </div>
   </dialog>
 {{template "media-status" .}}
@@ -656,17 +680,17 @@
       {{if $readable}}data-original="{{$.Path}}&amp;file={{.SK}}&amp;view=original"{{end}}
       {{end}}>
       <img loading="lazy" alt="{{.Name}}" src="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb">
-      {{if eq .Kind "video"}}<span>{{if $readable}}{{t "▶ Video"}}{{else}}{{t "Video preview"}}{{end}}</span>{{end}}
+      {{if eq .Kind "video"}}<span>{{if $readable}}{{template "icon" "play"}}{{t "Video"}}{{else}}{{t "Video preview"}}{{end}}</span>{{end}}
     </a>
     <figcaption>
       {{if eq .SK $.Album.Cover}}<strong>{{t "Cover"}}</strong>{{end}}
       {{if .DisplayCapture}}<time>{{.DisplayCapture}}</time>{{end}}
       <details class="photo-actions" name="photo-actions">
-        <summary aria-label="{{t "Options for"}} {{.Name}}">•••</summary>
+        <summary aria-label="{{t "Options for"}} {{.Name}}">{{template "icon" "more"}}</summary>
         <div class="menu">
           <strong>{{.Name}}</strong>{{if .DisplayCapture}}<time>{{.DisplayCapture}}</time>{{end}}
           {{if $readable}}
-          <button type="button" data-save-item hidden>{{template "save-icon"}}{{if eq .Kind "video"}}{{t "Save video"}}{{else}}{{t "Save image"}}{{end}}</button>
+          <button type="button" data-save-item hidden>{{template "icon" "save"}}{{if eq .Kind "video"}}{{t "Save video"}}{{else}}{{t "Save image"}}{{end}}</button>
           {{end}}
           {{if and $hot $.Edit}}
           {{if eq .SK $.Album.Cover}}
@@ -674,7 +698,7 @@
           {{else}}
           <form method="post">
             <input type="hidden" name="item" value="{{.SK}}">
-            <button name="action" value="set-cover">{{t "Set as cover"}}</button>
+            <button name="action" value="set-cover">{{template "icon" "cover"}}{{t "Set as cover"}}</button>
           </form>
           {{end}}
           {{end}}
@@ -701,7 +725,7 @@
 {{end}}
 
 {{define "trash"}}
-<a class="back" href="{{.Path}}">{{.Album.Name}}</a>
+<a class="back" href="{{.Path}}">{{template "icon" "back"}}{{.Album.Name}}</a>
 <h1>{{t "Trash"}}</h1>
 <p class="meta">{{t "Photos and videos are permanently deleted after 30 days."}}</p>
 {{if .TrashJob.Work}}
@@ -709,7 +733,7 @@
 {{else if .CanEmptyTrash}}
 {{if eq .TrashJob.State "failed"}}<p class="flash flash-err" role="alert">{{t "Could not finish emptying trash. Please try again."}}</p>{{end}}
 <details class="empty-trash" data-delete data-subject="{{.Album.Name}}">
-  <summary class="outline danger">{{template "trash-icon"}}{{t "Empty trash"}}</summary>
+  <summary class="outline danger">{{template "icon" "trash"}}{{t "Empty trash"}}</summary>
   <form method="post">
     <p>{{t "Permanently delete all photos and videos in this album’s trash, including other pages?"}} {{t "Permanent deletion cannot be undone."}}</p>
     <input type="hidden" name="confirm" value="{{.Album.Rev}}">
@@ -726,9 +750,9 @@
         <small>{{t "Processing"}}</small>
       {{else if eq .State "trash"}}
         {{if eq $.Album.State "hot"}}
-          <button class="ghost" name="action" value="undo">{{t "Recover"}}</button>
+          <button class="ghost" name="action" value="undo">{{template "icon" "recover"}}{{t "Recover"}}</button>
           {{if $.Manage}}
-          <details data-delete data-subject="{{.Name}}"><summary>{{t "Delete forever"}}</summary><p>{{t "Permanent deletion cannot be undone."}}</p>
+          <details data-delete data-subject="{{.Name}}"><summary>{{template "icon" "trash"}}{{t "Delete forever"}}</summary><p>{{t "Permanent deletion cannot be undone."}}</p>
             <button class="danger" name="action" value="purge">{{t "Delete forever"}}</button>
           </details>
           {{end}}

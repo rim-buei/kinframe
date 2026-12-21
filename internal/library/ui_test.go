@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/png"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -383,6 +384,30 @@ func TestRedirectReceipt(t *testing.T) {
 		if err != nil || target.Path != "/photos/" || target.Fragment != "members" ||
 			target.Query().Get("space") != "S-test" || target.Query().Get("receipt") != tc.want || target.Query().Has("view") {
 			t.Fatalf("unexpected redirect for %v: %v (%v)", tc, target, err)
+		}
+	}
+}
+
+func TestActionIcons(t *testing.T) {
+	var defs bytes.Buffer
+	if err := page.ExecuteTemplate(&defs, "icons", nil); err != nil {
+		t.Fatal(err)
+	}
+	names := regexp.MustCompile(`{{template "icon" "([^"]+)"}}`).FindAllStringSubmatch(markup, -1)
+	if len(names) == 0 {
+		t.Fatal("no icon references found")
+	}
+	for _, match := range names {
+		id := "icon-" + match[1]
+		if strings.Count(defs.String(), `id="`+id+`"`) != 1 {
+			t.Errorf("missing or duplicate definition of %s", id)
+		}
+		var svg bytes.Buffer
+		if err := page.ExecuteTemplate(&svg, "icon", match[1]); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(svg.String(), `href="#`+id+`"`) || !strings.Contains(svg.String(), `aria-hidden="true"`) {
+			t.Errorf("unexpected icon markup: %s", svg.String())
 		}
 	}
 }
