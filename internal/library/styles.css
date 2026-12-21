@@ -183,6 +183,19 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
 #selection output { color: var(--muted); }
 #selection-actions { margin-left: auto; }
 #selection-actions select { max-width: min(100%, 250px); }
+#selection:has([data-exit]:not([hidden])) {
+  position: fixed; inset: 0 0 auto; z-index: 6;
+  background: white; border-radius: 0; box-shadow: 0 2px 12px #0002;
+  max-height: 75dvh; overflow: auto; padding: 8px 12px;
+}
+#selection [data-exit] { font-size: 24px; width: 42px; padding: 0; border: none; }
+#selection [data-actions] { display: none; }
+@media (max-width: 1150px) {
+  #selection:has([data-exit]:not([hidden])) { gap: 6px; font-size: 13px; padding: 6px; }
+  #selection [data-actions] { display: inline-flex; margin-left: auto; padding-inline: 10px; }
+  #selection [data-actions][aria-expanded=false]:not([hidden]) + #selection-actions { display: none; }
+  #selection-actions { width: 100%; }
+}
 .media-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 6px; }
 .media-item { position: relative; min-width: 0; }
 .media-item > a, .video-tile { display: block; background: var(--soft); aspect-ratio: 1; border-radius: 5px; overflow: hidden; }
@@ -205,14 +218,31 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
 .photo-actions [data-save-item] { display: flex; justify-content: flex-start; }
 .photo-actions .menu time, .photo-actions .menu strong { display: block; padding: 5px 10px; font-size: 12px; }
 .media-item:nth-child(5n+1) .menu { right: auto; left: 0; }
-.pick { display: none; }
-.album:has(.select-mode[open]) .pick {
-  position: absolute; inset: 0; z-index: 1; display: block;
-  border-radius: 5px; padding: 10px; background: #1111;
+.selectable .media-item > a, .pick {
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
-.pick input { width: 23px; height: 23px; filter: drop-shadow(0 1px 3px #1115); }
-.pick:has(:checked) { outline: 3px solid var(--ink); outline-offset: -3px; }
-.pick:has(:checked) + a img { transform: scale(.91); }
+.pick {
+  display: none; position: absolute; inset: 0 auto auto 0; z-index: 1;
+  padding: 10px; border-radius: 5px;
+}
+@media (any-hover: hover) {
+  .selectable .media-item:hover .pick { display: block; }
+  .selectable .media-item:hover figcaption > strong { display: none; }
+}
+.album:has(.select-mode[open]) .pick { display: block; inset: 0; }
+.pick input[type=checkbox] {
+  appearance: none; width: 24px; height: 24px; margin: 0;
+  border-radius: 50%; border: 2px solid white; background: #1115;
+  box-shadow: 0 1px 5px #0005;
+}
+.pick input[type=checkbox]:checked { background: var(--ink); }
+.pick input:checked::after {
+  content: ""; display: block; margin: 2px 0 0 7px; width: 5px; height: 11px;
+  border: solid white; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.pick.preview { background: #467ad64d; }
+.pick:has(:checked) + a { background: #d9e7fd; }
+.pick:has(:checked) + a img { transform: scale(.91); border-radius: 5px; }
 .pick:focus-within { outline: 3px solid #467ad6; }
 .album:has(.select-mode[open]) :is(.photo-actions, .media-item figcaption > strong) { display: none; }
 @media (hover: hover) {
@@ -260,7 +290,7 @@ html:has(.viewer[open]) { overflow: hidden; }
   .media-item:nth-child(4n+1) .menu { right: auto; left: 0; }
 }
 @media (max-width: 760px) {
-  #selection output { margin-left: auto; }
+  #selection output { margin-right: auto; }
   #selection-actions {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch; width: 100%; gap: 8px;
@@ -512,6 +542,8 @@ summary.member-line:hover strong { text-decoration: underline; }
 .media-day { grid-column: 1 / -1; margin: 20px 0 6px; font-size: 16px; }
 .media-day:first-child { margin-top: 0; }
 .media-day time { color: inherit; font: inherit; }
+.media-day label { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.media-day label span { font-size: 12px; font-weight: 400; color: var(--muted); }
 
 #date-editor form { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
 #date-editor label { display: flex; align-items: center; gap: 8px; cursor: pointer; }

@@ -246,24 +246,171 @@ document.addEventListener("submit", event => {
   if (!mode) return;
   const items = [...document.querySelectorAll(".pick input")];
   mode.hidden = !items.length;
-  const all = mode.querySelector("[data-all]");
-  all.parentElement.hidden = false;
-  function update() {
-    const count = items.filter(item => item.checked).length;
-    all.checked = count === items.length;
-    all.indeterminate = count > 0 && !all.checked;
-    mode.querySelector("output").textContent = count + localize(" selected", "件選択中");
-    for (const button of mode.querySelectorAll("button")) button.disabled = !count;
+  if (mode.hidden) return;
+  const grid = document.querySelector(".media-grid");
+  grid.classList.add("selectable");
+  const form = mode.querySelector("form");
+  const exit = form.querySelector("[data-exit]");
+  const actions = form.querySelector("[data-actions]");
+  const all = form.querySelector("[data-all]");
+  exit.hidden = actions.hidden = all.parentElement.hidden = false;
+  const groups = new Map([[all, items]]);
+  // Use the rendered headings so page boundaries and edited dates match the grid.
+  for (const heading of grid.querySelectorAll(".media-day")) {
+    const members = [];
+    for (let tile = heading.nextElementSibling; tile?.matches(".media-item"); tile = tile.nextElementSibling) {
+      members.push(tile.querySelector(".pick input"));
+    }
+    const label = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    const count = document.createElement("span");
+    count.textContent = localize(members.length + " on this page", "このページの" + members.length + "件");
+    label.append(box, heading.querySelector("time"), count);
+    heading.append(label);
+    groups.set(box, members);
   }
-  all.onchange = () => {
-    for (const item of items) item.checked = all.checked;
-    update();
-  };
-  for (const item of items) item.onchange = update;
-  mode.addEventListener("toggle", () => {
-    if (mode.open) return;
+
+  let anchor = -1;
+  let hover = -1;
+  function preview(shift) {
+    const show = shift && anchor >= 0 && hover >= 0;
+    items.forEach((item, i) => item.parentElement.classList.toggle("preview",
+      show && i >= Math.min(anchor, hover) && i <= Math.max(anchor, hover)));
+  }
+  function update() {
+    for (const [box, members] of groups) {
+      const count = members.filter(item => item.checked).length;
+      box.checked = count === members.length;
+      box.indeterminate = count > 0 && !box.checked;
+    }
+    const count = items.filter(item => item.checked).length;
+    form.querySelector("output").textContent = count + localize(" selected", "件選択中");
+    for (const button of form.querySelectorAll("#selection-actions button, [data-actions]")) button.disabled = !count;
+    actions.setAttribute("aria-expanded", "false");
+    preview(false);
+    mode.open = count > 0;
+    if (!count) anchor = -1;
+  }
+  function cancel() {
     for (const item of items) item.checked = false;
     update();
+  }
+  exit.onclick = cancel;
+  actions.onclick = () => actions.setAttribute("aria-expanded", String(actions.getAttribute("aria-expanded") !== "true"));
+  mode.addEventListener("toggle", () => {
+    for (const link of grid.querySelectorAll(".media-item > a")) link.inert = mode.open;
+    if (!mode.open) cancel();
+  });
+  for (const [box, members] of groups) {
+    box.onchange = () => {
+      for (const item of members) item.checked = box.checked;
+      anchor = box.checked ? items.indexOf(members.at(-1)) : -1;
+      update();
+    };
+  }
+
+  function selectRange(start, end, previous) {
+    items.forEach((item, i) => {
+      item.checked = previous[i] || (i >= Math.min(start, end) && i <= Math.max(start, end));
+    });
+    update();
+  }
+  items.forEach((item, i) => {
+    const label = item.parentElement;
+    label.onmouseenter = event => {
+      hover = i;
+      if (event.shiftKey) preview(true);
+    };
+    label.onmouseleave = () => {
+      hover = -1;
+      preview(false);
+    };
+    label.onclick = event => {
+      if (event.shiftKey && anchor >= 0) {
+        // A label click normally dispatches another click on its checkbox.
+        if (event.target !== item) event.preventDefault();
+        selectRange(anchor, i, items.map(input => input.checked));
+        anchor = i;
+      } else if (event.target === item) {
+        if (item.checked) anchor = i;
+        else if (anchor === i) anchor = items.findLastIndex(input => input.checked);
+        update();
+      }
+    };
+  });
+  document.addEventListener("keydown", event => {
+    if (!mode.open || document.querySelector("dialog[open]")) return;
+    if (event.key === "Escape") cancel();
+    if (event.key === "Shift") preview(true);
+  });
+  document.addEventListener("keyup", event => {
+    if (event.key === "Shift") preview(false);
+  });
+
+  // Leave native scrolling alone until the hold succeeds. Keep a snapshot
+  // so dragging back over a range preserves earlier, unrelated selections.
+  let press;
+  function stopPress() {
+    if (!press) return;
+    clearTimeout(press.timer);
+    cancelAnimationFrame(press.frame);
+    press = null;
+  }
+  function drag() {
+    const {x, y, start, previous} = press;
+    const top = form.getBoundingClientRect().bottom;
+    const tile = document.elementFromPoint(x, Math.max(top + 1, y))?.closest(".media-item");
+    const end = items.indexOf(tile?.querySelector(".pick input"));
+    if (end >= 0 && end !== anchor) {
+      anchor = end;
+      selectRange(start, end, previous);
+    }
+    const speed = y < top + 36 ? -10 : y > innerHeight - 36 ? 10 : 0;
+    if (speed) {
+      const before = window.scrollY;
+      window.scrollBy(0, speed);
+      if (window.scrollY !== before) press.frame = requestAnimationFrame(drag);
+    }
+  }
+  grid.addEventListener("touchstart", event => {
+    stopPress();
+    const tile = event.target.closest(".media-item");
+    if (!tile || event.touches.length !== 1 || event.target.closest("figcaption")) return;
+    const {clientX: x, clientY: y} = event.touches[0];
+    const start = items.indexOf(tile.querySelector(".pick input"));
+    press = {x, y, start};
+    press.timer = setTimeout(() => {
+      press.previous = items.map(item => item.checked);
+      anchor = start;
+      selectRange(start, start, press.previous);
+    }, 450);
+  }, {passive: true});
+  grid.addEventListener("touchmove", event => {
+    if (!press) return;
+    if (event.touches.length !== 1 || !event.cancelable) return stopPress();
+    const {clientX: x, clientY: y} = event.touches[0];
+    if (!press.previous) {
+      if (Math.hypot(x - press.x, y - press.y) > 8) stopPress();
+      return;
+    }
+    event.preventDefault();
+    cancelAnimationFrame(press.frame);
+    press.x = x;
+    press.y = y;
+    drag();
+  }, {passive: false});
+  grid.addEventListener("touchend", event => {
+    if (press?.previous && event.cancelable) event.preventDefault();
+    stopPress();
+  }, {passive: false});
+  grid.addEventListener("touchcancel", stopPress);
+  grid.addEventListener("contextmenu", event => {
+    if (press) event.preventDefault();
+  });
+  window.addEventListener("blur", () => {
+    stopPress();
+    preview(false);
   });
   update();
 })();

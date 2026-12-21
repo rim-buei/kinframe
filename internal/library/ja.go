@@ -65,6 +65,7 @@ var japanese = map[string]string{
 	"Batch progress":  "アップロードの進捗",
 	"Browser default": "ブラウザに従う",
 	"Cancel":          "キャンセル",
+	"Actions":         "操作",
 
 	"Close":                "閉じる",
 	"Confirm album title":  "アルバム名の確認",
@@ -148,7 +149,7 @@ var japanese = map[string]string{
 	"Save or send files":                                       "ファイルを保存・送信",
 	"Save video":                                               "動画を保存",
 	"Save":                                                     "保存",
-	"Select page":                                              "このページをすべて選択",
+	"Select page":                                              "ページ内全選択",
 	"Select":                                                   "選択",
 	"Selection links":                                          "選択した項目の共有リンク",
 	"Set as cover":                                             "カバーに設定",

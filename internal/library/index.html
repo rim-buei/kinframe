@@ -474,8 +474,10 @@
       <span class="select-end">{{t "Cancel"}}</span>
     </summary>
     <form method="post" id="selection" class="stack">
-      <label hidden><input type="checkbox" data-all> {{t "Select page"}}</label>
+      <button hidden type="button" class="ghost" data-exit aria-label="{{t "Cancel"}}">×</button>
       <output></output>
+      <label hidden><input type="checkbox" data-all> {{t "Select page"}}</label>
+      <button hidden type="button" class="ghost" data-actions aria-expanded="false" aria-controls="selection-actions">{{t "Actions"}}</button>
       <div id="selection-actions">
         {{if $readable}}
         {{if not .Selection}}<button name="action" value="share-selection">{{template "link-icon"}}{{t "Share link"}}</button>{{end}}

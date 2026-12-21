@@ -27,6 +27,7 @@ func TestGalleryPermissions(t *testing.T) {
 		edit, manage bool
 	}{
 		{"viewer", stateHot, false, false}, {"editor", stateHot, true, false}, {"admin", stateHot, true, true}, {"admin", stateGlacier, true, true},
+		{"viewer", stateGlacier, false, false},
 	} {
 		t.Run(tc.role+"-"+tc.state, func(t *testing.T) {
 			ui.Edit, ui.Manage, ui.Album.State = tc.edit, tc.manage, tc.state
@@ -38,8 +39,16 @@ func TestGalleryPermissions(t *testing.T) {
 				t.Error("trash link should follow pagination")
 			}
 			hot := tc.state == stateHot
+			wantPicks := 0
+			if hot || tc.edit {
+				wantPicks = 2
+			}
+			if picks := strings.Count(out.String(), `form="selection"`); picks != wantPicks {
+				t.Errorf("got %d selectable items, want %d", picks, wantPicks)
+			}
 			settings := (hot && tc.edit) || tc.manage
 			for token, want := range map[string]bool{
+				`data-exit`: hot || tc.edit, `data-actions`: hot || tc.edit, `data-all`: hot || tc.edit,
 				`data-viewer-trash`: hot && tc.edit, `data-zoom`: false, `data-info`: true,
 				`data-settings>`: settings, `value="rename"`: hot && tc.edit, `value="album-trash"`: settings,
 				`class="gallery-trash"`: tc.edit, `class="select-start"`: hot || tc.edit, `class="select-end"`: hot || tc.edit, `data-edit-date`: tc.edit, ">Photos and videos": false,
