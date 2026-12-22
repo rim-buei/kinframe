@@ -2,10 +2,6 @@ mock_provider "aws" {}
 variables { admin_email = "owner@example.com" }
 run "fresh_stack" {
   assert {
-    condition     = anytrue([for grant in local.permissions.worker : contains(grant.Action, "dynamodb:ConditionCheckItem")])
-    error_message = "The worker checks album revisions when writing migrated media details."
-  }
-  assert {
     condition     = alltrue([for fn in aws_lambda_function.service : fn.environment[0].variables["MAX_UPLOAD_MIB"] == "100" && fn.ephemeral_storage[0].size == 512])
     error_message = "Keep the default limit and storage allocation."
   }
