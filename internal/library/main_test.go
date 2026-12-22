@@ -104,7 +104,7 @@ func TestCloudWorkflow(t *testing.T) {
 	}
 	localized := request(albumURL, "", guest, 200).Body.String()
 	fragment := request(albumURL+"&view=timeline&after=20250101000000-M-first", "", guest, 200).Body.String()
-	if !strings.Contains(fragment, `class="media-grid"`) || !strings.Contains(fragment, "このページに写真や動画はありません。") || strings.Contains(fragment, "<html") {
+	if !strings.Contains(fragment, `class="media-grid"`) || !strings.Contains(fragment, "表示できる写真や動画はありません。") || strings.Contains(fragment, "<html") {
 		t.Fatal("expected a localized grid fragment")
 	}
 	for _, label := range []string{`<html lang="ja">`, `lang="ja" selected`, "アルバムを共有", "言語", "Summer"} {
