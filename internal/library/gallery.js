@@ -816,19 +816,35 @@ const timeline = (() => {
   const sort = document.querySelector("#album-sort");
   const grid = document.querySelector(".media-grid");
   const query = new URLSearchParams(location.search);
-  if (!scope || (!grid && !sort) || query.has("set") || query.has("preview")) return;
+  if (!scope) return;
 
   const prefix = "kinframe:" + location.pathname + ":" + scope + ":";
   const album = query.get("album");
   const after = query.get("after") || "";
   const order = sort?.querySelector("option[selected]")?.value || "captured";
-  const key = sort ? "list:" + order + ":" + after : "album:" + album + ":" + after;
+  const view = query.get("view");
+  const sublist = view === "links" || view === "trash";
+  const key = sort ? "list:" + order + ":" + after : (sublist ? view : "album") + ":" + album + ":" + after;
   function read(name) {
     try { return JSON.parse(sessionStorage.getItem(prefix + name)); } catch { return null; }
   }
   function write(name, value) {
     try { sessionStorage.setItem(prefix + name, JSON.stringify(value)); } catch { /* Storage may be disabled. */ }
   }
+
+  // The links cursor contains another selection's token. Keep it out of
+  // the preview URL, even when someone copies the address bar directly.
+  const backLinks = document.querySelector("[data-back-links]");
+  if (backLinks) {
+    const cursor = read("return-links:" + album);
+    if (cursor) {
+      const url = new URL(backLinks.href);
+      url.searchParams.set("after", cursor);
+      backLinks.href = url.href;
+    }
+  }
+  if (query.has("set") || query.has("preview") || (!grid && !sort && !sublist)) return;
+  if (view === "links") write("return-links:" + album, after);
 
   // The list is paged, so remember its cursor as well as the selected order.
   let preferred;
@@ -839,7 +855,7 @@ const timeline = (() => {
       preferred = card.dataset.key;
       write("return:" + preferred, {order, after});
     });
-  } else {
+  } else if (grid) {
     const back = document.querySelector("[data-back-space]");
     const origin = read("return:" + album);
     if (back && origin?.order) {

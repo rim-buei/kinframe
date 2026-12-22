@@ -61,6 +61,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		return a.localizedPage(w, r, ui)
 	}
 	if q.Has("set") {
+		ui.FromLinks = ui.Manage && q.Get("from") == "links"
 		ui.Selection = q.Get("set")
 		if !previewToken.MatchString(ui.Selection) || ui.Trash {
 			return missing

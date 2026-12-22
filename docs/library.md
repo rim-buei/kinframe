@@ -151,7 +151,9 @@ panel and selection link list show the expiry in your device’s time zone.
 Without JavaScript the time is shown in UTC. Older selections created
 without an expiry expire on 2 January 2027 at 08:42:19 UTC. Owners and
 admins can open **Share album → Manage selection links** on the full album to
-review active links and revoke individual selections. Revoking a selection
+review active links and revoke individual selections. When previewing a link
+from that list, choose **Selection links** to return to the same page in
+the same tab. Revoking a selection
 also stops its preview URL.
 
 **Share link** automatically includes a public thumbnail when available.
@@ -229,7 +231,8 @@ can apply even when restoring.
 - **Move to trash** removes items from the gallery. Open
   **Trash** at the top of the album page to recover them. Restore archived originals
   before managing individual items in trash. After you recover an item,
-  the trash stays open so you can recover more.
+  the same trash page stays open so you can recover more. Choose **First page**
+  to return to the start of a paginated list.
 - In an active album, owners and admins can choose **Trash → Empty trash →
   Delete all items forever**. This permanently deletes items across all pages of
   that album’s trash. Items moved to trash later are excluded. Deletion

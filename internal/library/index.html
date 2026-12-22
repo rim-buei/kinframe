@@ -134,12 +134,12 @@
 </dialog>
 <main class="wrap {{if .Album.SK}}album{{else if .Space.SK}}space{{else}}spaces{{end}}" data-browse="{{.BrowseKey}}">
   {{if .LinksView}}
-    <a class="back" href="{{.Prefix}}/?space={{.Space.SK}}&amp;album={{.Album.SK}}">{{template "icon" "back"}}{{.Album.Name}}</a>
+    <a class="back" href="{{.Prefix}}/?space={{.Space.SK}}&amp;album={{.Album.SK}}#share">{{template "icon" "back"}}{{.Album.Name}}</a>
     <h1>{{t "Selection links"}}</h1>
     <p class="meta">{{t "New links expire after 14 days. Revoking a selection leaves album access and the album cover setting unchanged."}}</p>
     {{range .Links}}
     <article class="removed">
-      <a href="{{$.Prefix}}/?space={{$.Space.SK}}&amp;album={{$.Album.SK}}&amp;set={{.Token}}">{{t "View selection"}} · {{len .Items}} {{t "selected"}} · {{printf "%.8s" .Token}}</a>
+      <a href="{{$.Prefix}}/?space={{$.Space.SK}}&amp;album={{$.Album.SK}}&amp;set={{.Token}}&amp;from=links">{{t "View selection"}} · {{len .Items}} {{t "selected"}} · {{printf "%.8s" .Token}}</a>
       <small>{{template "expiry" .Expiry}}</small>
       <form method="post" data-confirm="{{t "Revoke this selection link?"}}">
         <input type="hidden" name="token" value="{{.Token}}">
@@ -168,10 +168,16 @@
         {{template "icon" "folder"}}
         <strong>{{.Name}}</strong><span class="role-tag">{{t .Role}}</span>{{template "icon" "next"}}
       </a></li>
-      {{else}}<li class="empty">{{t "No spaces yet."}} {{if not .Admin}}{{t "Use an invitation link to join a space."}}{{end}}</li>{{end}}
+      {{else}}<li class="empty">{{if .After}}{{t "No spaces on this page."}}{{else}}{{t "No spaces yet."}} {{if not .Admin}}{{t "Use an invitation link to join a space."}}{{end}}{{end}}</li>{{end}}
     </ul>
   {{end}}
-  {{if .Next}}<nav class="pager"><a rel="next" href="{{.Path}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}"><span>{{t "Next page"}}</span>{{template "icon" "forward"}}</a></nav>{{end}}
+  {{$first := and .After (or (not .Album.SK) .Trash .LinksView)}}
+  {{if or .Next $first}}
+  <nav class="pager">
+    {{if $first}}<a rel="first" href="{{.Path}}{{if .Trash}}&amp;view=trash{{end}}">{{template "icon" "back"}}{{t "First page"}}</a>{{end}}
+    {{if .Next}}<a rel="next" href="{{.Path}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}"><span>{{t "Next page"}}</span>{{template "icon" "forward"}}</a>{{end}}
+  </nav>
+  {{end}}
 </main>
 {{end}}
 </body>
@@ -424,7 +430,7 @@
     </select>
     <noscript><button>{{t "Apply"}}</button></noscript>
   </form>
-  <div class="album-grid" data-empty="{{t "No albums here yet."}}">
+  <div class="album-grid" data-empty="{{if .After}}{{t "No albums on this page."}}{{else}}{{t "No albums here yet."}}{{end}}">
     {{range .Albums}}{{if not (hidden .)}}
     <a class="album-card" data-key="{{.SK}}" href="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
       <img loading="lazy" alt="" src="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
@@ -461,7 +467,9 @@
 {{$readable := .Album.OriginalsAvailable}}
 {{$dates := .CanEditDates}}
 <div class="trail">
-  {{if .Selection}}
+  {{if .FromLinks}}
+  <a class="back" data-back-links href="{{.Path}}&amp;view=links">{{template "icon" "back"}}{{t "Selection links"}}</a>
+  {{else if .Selection}}
   <a class="back" href="{{.Path}}">{{template "icon" "back"}}{{t "View full album"}}</a>
   {{else}}
   <a class="back" data-back-space href="{{$.Prefix}}/?space={{.Space.SK}}">{{template "icon" "back"}}{{.Space.Name}}</a>
@@ -764,6 +772,6 @@
     </form>
   </article>
 {{else}}
-  <p class="empty">{{if .Next}}{{t "No deleted items here. Check the next page."}}{{else}}{{t "No deleted items."}}{{end}}</p>
+  <p class="empty">{{if or .Next .After}}{{t "No deleted items on this page."}}{{else}}{{t "No deleted items."}}{{end}}</p>
 {{end}}
 {{end}}

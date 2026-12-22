@@ -57,5 +57,5 @@ func (a *app) revokeSelection(w http.ResponseWriter, r *http.Request, ui screen)
 	if err := a.save(r.Context(), checkRevision(ui.Space), checkRevision(ui.Album), link); err != nil {
 		return err
 	}
-	return a.redirect(w, r, ui.Path+"&view=links")
+	return a.redirect(w, r, ui.listPage("links"))
 }

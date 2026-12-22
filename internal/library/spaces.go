@@ -65,7 +65,7 @@ func (a *app) spacesPage(w http.ResponseWriter, r *http.Request, ui screen, acti
 		return denied
 	}
 	ui.Spaces, ui.Next, err = list[membership](ctx, a, uid, "S-", r.URL.Query().Get("after"))
-	ui.Path = "/?"
+	ui.Path = "/?spaces=1"
 	if err != nil {
 		return err
 	}

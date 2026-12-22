@@ -25,7 +25,8 @@ type screen struct {
 	SelectionExpiry           time.Time
 	PreviewItem, PreviewKey   string
 	CoverOutsideSelection     bool
-	LinksView                 bool
+	LinksView, FromLinks      bool
+	After                     string
 	TimelineOnly              bool
 	Links                     []sharedSelection
 	Prefix                    string
@@ -142,6 +143,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {
 	if len(name) > 240 {
 		return invalid
 	}
+	ui.After = q.Get("after")
 	sp, al := q.Get("space"), q.Get("album")
 	if sp == "" {
 		if r.Method == "GET" && r.URL.RawQuery == "" {
@@ -174,6 +176,15 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {
 		return a.spacePage(w, r, *ui, action, name)
 	}
 	return a.albumPage(w, r, *ui, al, action, name)
+}
+
+// Keep the current list cursor separate from the canonical album and share URLs.
+func (ui screen) listPage(view string) string {
+	path := ui.Path + "&view=" + view
+	if ui.After != "" {
+		path += "&after=" + url.QueryEscape(ui.After)
+	}
+	return path
 }
 
 var receiptID = regexp.MustCompile("^" + uuidPattern + "$")

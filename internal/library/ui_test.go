@@ -411,3 +411,51 @@ func TestActionIcons(t *testing.T) {
 		}
 	}
 }
+
+func TestListNavigation(t *testing.T) {
+	a := app{prefix: "/photos"}
+	const albumPath = "/?space=S-family&album=A-trip"
+	const base = "/photos/?space=S-family&amp;album=A-trip"
+	ui := screen{
+		User: session{User: "U-me"}, Space: membership{metadata: metadata{SK: "S-family"}},
+		Album: album{task: task{metadata: metadata{SK: "A-trip"}, State: stateHot}}, Path: albumPath, After: "M-earlier", Trash: true,
+	}
+	render := func() string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		if err := a.renderPage(w, ui); err != nil {
+			t.Fatal(err)
+		}
+		return w.Body.String()
+	}
+	if ui.listPage("trash") != albumPath+"&view=trash&after=M-earlier" ||
+		!strings.Contains(render(), `rel="first" href="`+base+`&amp;view=trash"`) {
+		t.Fatal("missing trash cursor or first page link on an empty last page")
+	}
+	ui.Trash, ui.LinksView, ui.After = false, true, "L-earlier"
+	ui.Links = []sharedSelection{{metadata: metadata{SK: "L-picked"}, Items: []string{"M-photo"}}}
+	if ui.listPage("links") != albumPath+"&view=links&after=L-earlier" {
+		t.Fatal("lost cursor when revoking a link")
+	}
+	ui.Path += "&view=links"
+	body := render()
+	for _, marker := range []string{
+		`rel="first" href="` + base + `&amp;view=links"`,
+		`href="` + base + `#share"`,
+		`href="` + base + `&amp;set=picked&amp;from=links"`,
+	} {
+		if !strings.Contains(body, marker) {
+			t.Error("missing", marker)
+		}
+	}
+	ui.Path, ui.LinksView, ui.Selection = albumPath, false, "picked"
+	for _, fromLinks := range []bool{true, false} {
+		ui.FromLinks = fromLinks
+		body = render()
+		if strings.Contains(body, `data-back-links`) != ui.FromLinks ||
+			!strings.Contains(body, `data-share="`+base+`&amp;set=picked"`) ||
+			strings.Contains(body, "L-earlier") || strings.Contains(body, `rel="first"`) {
+			t.Fatal("incorrect preview navigation or shared URL")
+		}
+	}
+}
