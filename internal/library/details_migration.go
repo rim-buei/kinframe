@@ -17,13 +17,13 @@ const detailMigration = "media-details-v1"
 
 type detailJob struct {
 	task
-	Album, Media string
+	Album, Media         string
+	RevisionCheckEnabled bool
 }
 
 // Checkpoint each scan page atomically with its jobs. DueWork handles
 // interrupted jobs and missed notifications. Failed jobs stay visible.
 func (a *app) queueDetails(ctx context.Context) error {
-
 	p, err := get[migrationProgress](ctx, a, "migration", detailMigration)
 	if errors.Is(err, missing) {
 		p = migrationProgress{metadata: metadata{PK: "migration", SK: detailMigration}}
@@ -31,7 +31,7 @@ func (a *app) queueDetails(ctx context.Context) error {
 		return err
 	}
 	if p.Done {
-		return nil
+		return a.recoverDetailJobs(ctx, p)
 	}
 	in := &dynamodb.ScanInput{TableName: &a.table, ConsistentRead: aws.Bool(true),
 		FilterExpression:          aws.String("begins_with(PK,:album) AND begins_with(SK,:media) AND #state = :ready AND attribute_not_exists(Details)"),
@@ -62,7 +62,7 @@ func (a *app) queueDetails(ctx context.Context) error {
 	}
 	writes := []item{p}
 	for _, r := range rows {
-		job := detailJob{task: task{metadata: metadata{PK: detailMigration, SK: r.PK + "_" + r.SK}, State: "probe"}, Album: r.PK, Media: r.SK}
+		job := detailJob{task: task{metadata: metadata{PK: detailMigration, SK: r.PK + "_" + r.SK}, State: "probe"}, Album: r.PK, Media: r.SK, RevisionCheckEnabled: true}
 		job.schedule(0)
 		writes = append(writes, job)
 	}
@@ -71,6 +71,42 @@ func (a *app) queueDetails(ctx context.Context) error {
 	}
 	for _, job := range writes[1:] {
 		a.notify(ctx, job)
+	}
+	return nil
+}
+
+// Only jobs created before the worker had ConditionCheckItem need recovery.
+// Revisit pending jobs on later sweeps in case an old lease fails after deploy.
+func (a *app) recoverDetailJobs(ctx context.Context, p migrationProgress) error {
+	jobs, next, err := list[detailJob](ctx, a, detailMigration, "A-", p.LastSK)
+	if err != nil {
+		return err
+	}
+	var writes []item
+	for _, job := range jobs {
+		if job.RevisionCheckEnabled || job.State != stateFailed {
+			continue
+		}
+		job.RevisionCheckEnabled = true
+		job.State = "probe"
+		job.Attempts = 0
+		job.schedule(0)
+		writes = append(writes, job)
+	}
+	if next != p.LastSK {
+		p.LastSK = next
+		writes = append(writes, p)
+	}
+	if len(writes) == 0 {
+		return nil
+	}
+	if err := a.save(ctx, writes...); err != nil {
+		return err
+	}
+	for _, row := range writes {
+		if job, ok := row.(detailJob); ok {
+			a.notify(ctx, job)
+		}
 	}
 	return nil
 }

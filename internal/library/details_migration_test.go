@@ -51,6 +51,30 @@ func testDetailMigration(t *testing.T, a *app) {
 	if !progress.Done {
 		t.Fatal("migration scan did not finish")
 	}
+	// Simulate a job exhausted before the IAM fix, then a second failure.
+	key := photo.PK + "_" + photo.SK
+	job, err := get[detailJob](ctx, a, detailMigration, key)
+	check(err)
+	job.RevisionCheckEnabled = false
+	job.finish(stateFailed)
+	check(a.save(ctx, job))
+	check(a.queueDetails(ctx))
+	job, err = get[detailJob](ctx, a, detailMigration, key)
+	check(err)
+	if !job.RevisionCheckEnabled || job.State != "probe" || job.Work != workPending {
+		t.Fatal(job)
+	}
+	job.finish(stateFailed)
+	check(a.save(ctx, job))
+	check(a.queueDetails(ctx))
+	job, err = get[detailJob](ctx, a, detailMigration, key)
+	check(err)
+	if job.State != stateFailed {
+		t.Fatal("unexpected second retry")
+	}
+	job.State = "probe"
+	job.schedule(0)
+	check(a.save(ctx, job))
 	for _, v := range items {
 		sk := v.PK + "_" + v.SK
 		_, err = get[detailJob](ctx, a, detailMigration, sk)

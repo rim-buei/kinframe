@@ -207,3 +207,11 @@ Wait for `true` (scan complete) and `0` (no outstanding jobs). If jobs remain,
 remove `--select COUNT --query Count` to inspect job state and attempts.
 Resolve failed jobs before retiring the worker handler. Retain the completion
 marker so subsequent deployments do not repeat the scan.
+
+If the first deployment omitted `dynamodb:ConditionCheckItem` on the worker,
+apply the corrected stack. Keep the progress marker and all outstanding jobs.
+The normal queue retries pending `probe` jobs. After the scan finishes, each
+five-minute sweep also checks up to 48 jobs and requeues failures from the
+original release once. Completed jobs are absent and are not recreated.
+If the count stalls, inspect `State`, `Attempts` and `Due` (Unix seconds).
+A job still marked `failed` with `RevisionCheckEnabled=true` needs investigation.
