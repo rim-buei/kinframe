@@ -6,20 +6,21 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 )
 
-// VideoTimestamp probes only the already downloaded file. Missing or malformed
+// videoInfo probes only the already downloaded file. Missing or malformed
 // tags must not turn a playable video into a failed import.
-func VideoTimestamp(ctx context.Context, input *os.File) (string, error) {
+func videoInfo(ctx context.Context, input *os.File, details *Details) (string, error) {
 	if _, err := input.Seek(0, 0); err != nil {
 		return "", err
 	}
 	timeout, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(timeout, "ffprobe", "-v", "error", "-protocol_whitelist", "fd", "-format_whitelist", videoFormats,
-		"-select_streams", "V:0", "-show_entries", "format_tags=com.apple.quicktime.creationdate,creation_time:stream_tags=creation_time", "-of", "json", "fd:")
+		"-select_streams", "V:0", "-show_entries", "format_tags=com.apple.quicktime.creationdate,creation_time,com.apple.quicktime.make,com.apple.quicktime.model,make,model:format=duration:stream=width,height:stream_side_data=rotation:stream_tags=creation_time", "-of", "json", "fd:")
 	cmd.Stdin = input
 	cmd.Env = []string{"LANG=C"}
 	out, err := cmd.StdoutPipe()
@@ -43,7 +44,12 @@ func VideoTimestamp(ctx context.Context, input *os.File) (string, error) {
 	if wait != nil {
 		return "", nil
 	}
-	type section struct{ Tags map[string]string }
+	type section struct {
+		Tags          map[string]string
+		Width, Height int
+		Duration      string
+		Side          []struct{ Rotation int } `json:"side_data_list"`
+	}
 	var info struct {
 		Format  section
 		Streams []section
@@ -51,9 +57,27 @@ func VideoTimestamp(ctx context.Context, input *os.File) (string, error) {
 	if json.Unmarshal(raw, &info) != nil {
 		return "", nil
 	}
+	tags := info.Format.Tags
+	tag := func(key string) string {
+		if v := tags["com.apple.quicktime."+key]; v != "" {
+			return v
+		}
+		return tags[key]
+	}
+	details.Camera = camera(tag("make"), tag("model"))
+	if n, err := strconv.ParseFloat(info.Format.Duration, 64); err == nil && n >= 1 && n < 1e9 {
+		details.Seconds = int(n)
+	}
 	var stream string
 	if len(info.Streams) > 0 {
-		stream = info.Streams[0].Tags["creation_time"]
+		v := info.Streams[0]
+		details.Width, details.Height = v.Width, v.Height
+		for _, side := range v.Side {
+			if side.Rotation%180 != 0 {
+				details.Width, details.Height = v.Height, v.Width
+			}
+		}
+		stream = v.Tags["creation_time"]
 	}
 	return videoDate(info.Format.Tags, stream), nil
 }

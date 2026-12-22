@@ -680,6 +680,7 @@
   <figure class="media-item" data-key="{{.SK}}">
     {{if or $readable $dates}}<label class="pick"><input {{if $dates}}data-clock="{{.DateInput}}" data-rev="{{.Rev}}" {{if .CapturedOverride}}data-edited{{end}} {{if not .DisplayCapture}}data-upload-time{{end}}{{end}} data-size="{{.Size}}" data-name="{{.Name}}" aria-label="{{t "Select"}} {{.Name}}" type="checkbox" name="item" value="{{.SK}}" form="selection"></label>{{end}}
     <a data-filename="{{.Name}}" data-kind="{{.Kind}}" data-format="{{.MIME}}" data-filesize="{{formatSize .Size}}"
+      {{with .Details}}data-device="{{.Camera}}" data-lens="{{.Lens}}" data-exposure="{{.Exposure}}" data-width="{{.Width}}" data-height="{{.Height}}" data-seconds="{{.Seconds}}"{{end}}
       data-captured="{{.DisplayCapture}}" {{if .CapturedOverride}}data-camera="{{.Captured}}"{{end}}
       {{if not .UploadedAt.IsZero}}data-uploaded="{{.UploadedAt.Format "2006-01-02T15:04:05.000Z"}}"{{end}}
       {{if eq .Kind "video"}}class="video-tile"{{end}}

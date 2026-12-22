@@ -51,7 +51,7 @@ func TestVideoTimestamp(t *testing.T) {
 		t.Skip("requires FFmpeg")
 	}
 	path := t.TempDir() + "/camera.mov"
-	cmd := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:size=64x64:duration=1", "-c:v", "mpeg4", "-metadata", "creation_time=2025-05-01T16:30:00Z", "-metadata", "com.apple.quicktime.creationdate=2025-05-02T01:30:00+0900", "-movflags", "use_metadata_tags", path)
+	cmd := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=red:size=64x64:duration=1", "-c:v", "mpeg4", "-metadata", "creation_time=2025-05-01T16:30:00Z", "-metadata", "com.apple.quicktime.creationdate=2025-05-02T01:30:00+0900", "-metadata", "com.apple.quicktime.make=Apple", "-metadata", "com.apple.quicktime.model=iPhone 16", "-movflags", "use_metadata_tags", path)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
@@ -60,7 +60,11 @@ func TestVideoTimestamp(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	got, err := VideoTimestamp(t.Context(), f)
+	var info Details
+	got, err := videoInfo(t.Context(), f, &info)
+	if info.Camera != "Apple iPhone 16" || info.Width != 64 || info.Height != 64 || info.Seconds != 1 {
+		t.Fatal(info)
+	}
 	if err != nil || got != "2025-05-02T01:30:00+09:00" {
 		t.Fatal(got, err)
 	}

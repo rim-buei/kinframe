@@ -278,7 +278,7 @@ func (a *app) ingest(ctx context.Context, r *mediaItem) error {
 	if n != r.Size {
 		return invalid
 	}
-	th, pr, mime, date, err := media.ProcessFile(ctx, f, n, media.Kind(r.Kind), r.MIME)
+	th, pr, mime, info, err := media.ProcessFile(ctx, f, n, media.Kind(r.Kind), r.MIME)
 	if err != nil {
 		return err
 	}
@@ -297,7 +297,8 @@ func (a *app) ingest(ctx context.Context, r *mediaItem) error {
 	r.Accounted = true
 	r.PreviewBytes = int64(len(th.JPEG) + len(pr.JPEG))
 	r.MIME = mime
-	r.Captured = date
+	r.Captured = info.Captured
+	r.Details = &info.Details
 	r.SHA256 = fmt.Sprintf("%x", sum.Sum(nil))
 	r.finish(stateReady)
 	return nil

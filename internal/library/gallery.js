@@ -294,19 +294,23 @@ const timeline = (() => {
       detail(localize("Album order", "アルバムの並び順"),
         localize("Uses upload time", "アップロード日時を使用") + " · " + data.uploaded.slice(0, 19).replace("T", " ") + " UTC");
     }
+    if (data.device) detail(localize("Camera", "撮影機種"), data.device);
+    if (data.lens) detail(localize("Lens", "レンズ"), data.lens);
+    if (data.exposure) detail(localize("Camera settings", "撮影条件"), data.exposure);
     if (data.uploaded) detail(localize("Uploaded (local time)", "アップロード日時（端末の時刻）"),
       new Date(data.uploaded).toLocaleString(document.documentElement.lang, {dateStyle:"medium", timeStyle:"long"}));
     const kind = data.kind === "video" ? localize("Video", "動画") : localize("Photo", "写真");
     const format = data.format?.split("/")[1]?.toUpperCase();
     detail(localize("File type", "種類"), [kind, format === "OCTET-STREAM" ? "" : format].filter(Boolean).join(" · "));
     detail(localize("Original size", "原本サイズ"), data.filesize);
-    if (!video.hidden && video.readyState >= 1 && video.src === links[current].href) {
-      if (video.videoWidth) detail(localize("Resolution", "解像度"), video.videoWidth + " × " + video.videoHeight);
-      if (Number.isFinite(video.duration)) {
-        const seconds = Math.floor(video.duration);
-        const pad = n => String(n).padStart(2, "0");
-        detail(localize("Duration", "再生時間"), Math.floor(seconds / 3600) + ":" + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60));
-      }
+    const loaded = !video.hidden && video.readyState >= 1 && video.src === links[current].href;
+    const width = Number(data.width) || (loaded && video.videoWidth);
+    const height = Number(data.height) || (loaded && video.videoHeight);
+    if (width && height) detail(localize("Resolution", "解像度"), width + " × " + height);
+    const seconds = Number(data.seconds) || (loaded && Math.floor(video.duration));
+    if (Number.isFinite(seconds)) {
+      const pad = n => String(n).padStart(2, "0");
+      detail(localize("Duration", "再生時間"), Math.floor(seconds / 3600) + ":" + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60));
     }
     detail(localize("Album", "アルバム"), panel.dataset.album);
     detail(localize("Storage class", "保存クラス"), panel.dataset.storage);

@@ -1,6 +1,8 @@
 // Package library implements the kinframe HTTP API and asynchronous workflows.
 package library
 
+import "github.com/rim-buei/kinframe/internal/media"
+
 // Embedded fields keep DynamoDB attribute names flat across all item types.
 type metadata struct {
 	PK, SK  string
@@ -69,6 +71,7 @@ type album struct {
 }
 
 type mediaItem struct {
+	Details *media.Details `dynamodbav:",omitempty"`
 	task
 	TrashRev                                        int64 `dynamodbav:",omitempty"`
 	Album, User, Name, Kind, MIME, Captured, SHA256 string

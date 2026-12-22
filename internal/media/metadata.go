@@ -16,19 +16,24 @@ const (
 	KindVideo Kind = "video"
 )
 
+type Metadata struct {
+	Captured string
+	Details  Details
+}
+
 // ProcessFile runs one bounded import per worker invocation.
-func ProcessFile(ctx context.Context, input *os.File, size int64, kind Kind, contentType string) (Derivative, Derivative, string, string, error) {
+func ProcessFile(ctx context.Context, input *os.File, size int64, kind Kind, contentType string) (Derivative, Derivative, string, Metadata, error) {
 	var thumb, preview Derivative
-	var captured string
+	var info Metadata
 	if ctx.Err() != nil {
-		return thumb, preview, "", "", ctx.Err()
+		return thumb, preview, "", info, ctx.Err()
 	}
 	switch kind {
 	case KindPhoto:
 		// The image and EXIF readers use slices. Keep the original file-backed.
 		raw, err := syscall.Mmap(int(input.Fd()), 0, int(size), syscall.PROT_READ, syscall.MAP_PRIVATE)
 		if err != nil {
-			return thumb, preview, "", "", err
+			return thumb, preview, "", info, err
 		}
 		defer syscall.Munmap(raw)
 		photo := raw
@@ -41,14 +46,15 @@ func ProcessFile(ctx context.Context, input *os.File, size int64, kind Kind, con
 			contentType = typ
 			photo, err = decodeHEIF(ctx, raw)
 			if err != nil {
-				return thumb, preview, "", "", err
+				return thumb, preview, "", info, err
 			}
 		}
 		_, _, th, pr, err := BuildImageDerivatives(photo)
 		if err != nil {
-			return thumb, preview, "", "", err
+			return thumb, preview, "", info, err
 		}
-		captured = captureTimestamp(photo)
+		info.Captured = captureTimestamp(photo)
+		info.Details = photoDetails(photo)
 		thumb, preview = th, pr
 	case KindVideo:
 		contentType = strings.ToLower(strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0]))
@@ -59,15 +65,15 @@ func ProcessFile(ctx context.Context, input *os.File, size int64, kind Kind, con
 		}
 		th, pr, err := videoFileDerivatives(ctx, input)
 		if err != nil {
-			return thumb, preview, "", "", err
+			return thumb, preview, "", info, err
 		}
-		captured, err = VideoTimestamp(ctx, input)
+		info.Captured, err = videoInfo(ctx, input, &info.Details)
 		if err != nil {
-			return thumb, preview, "", "", err
+			return thumb, preview, "", info, err
 		}
 		thumb, preview = th, pr
 	default:
-		return thumb, preview, "", "", fmt.Errorf("invalid media kind %q", kind)
+		return thumb, preview, "", info, fmt.Errorf("invalid media kind %q", kind)
 	}
-	return thumb, preview, contentType, captured, nil
+	return thumb, preview, contentType, info, nil
 }
