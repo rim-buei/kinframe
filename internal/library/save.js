@@ -232,12 +232,15 @@
   start.onclick = () => open(document.querySelectorAll(".pick input:checked"));
   onMedia(batch => {
     for (const button of batch.querySelectorAll("[data-save-item]")) {
+      // The mobile sheet temporarily moves the button outside its figure.
+      const figure = button.closest("figure");
+      const menu = button.closest("details");
       button.hidden = false;
       button.onclick = () => {
-        const menu = button.closest("details");
+        button.closest("dialog")?.close();
         menu.open = false;
         menu.querySelector("summary").focus({preventScroll: true});
-        open([button.closest("figure").querySelector(".pick input")]);
+        open([figure.querySelector(".pick input")]);
       };
     }
   });

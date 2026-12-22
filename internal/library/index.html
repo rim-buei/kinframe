@@ -623,6 +623,9 @@
 </dialog>
 {{end}}
 {{template "media-grid" .}}
+  <dialog id="photo-sheet">
+    <form method="dialog"><button class="ghost">{{t "Cancel"}}</button></form>
+  </dialog>
   {{if .Selection}}<div class="pager"><a class="outline" href="{{.Path}}">{{t "View full album"}}{{template "icon" "forward"}}</a></div>{{end}}
   <dialog class="viewer" data-total="{{.MediaTotal}}" data-offset="{{.MediaOffset}}" aria-label="{{t "Media viewer"}}">
     <div class="viewer-bar">
@@ -696,7 +699,7 @@
       <details class="photo-actions" name="photo-actions">
         <summary aria-label="{{t "Options for"}} {{.Name}}">{{template "icon" "more"}}</summary>
         <div class="menu">
-          <strong>{{.Name}}</strong>{{if .DisplayCapture}}<time>{{.DisplayCapture}}</time>{{end}}
+          <strong>{{.Name}}</strong>
           {{if $readable}}
           <button type="button" data-save-item hidden>{{template "icon" "save"}}{{if eq .Kind "video"}}{{t "Save video"}}{{else}}{{t "Save image"}}{{end}}</button>
           {{end}}

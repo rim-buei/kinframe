@@ -470,14 +470,55 @@ const timeline = (() => {
 })();
 (() => {
   const openMenus = () => document.querySelectorAll(".account[open], .photo-actions[open]");
+  const sheet = document.querySelector("#photo-sheet");
+  const compact = matchMedia("(max-width: 760px), (pointer: coarse) and (hover: none)");
+  if (sheet) {
+    sheet.onclose = () => {
+      if (!sheet.open) sheet.querySelector(".menu")?.remove();
+    };
+    sheet.onclick = event => {
+      if (event.target !== sheet) return;
+      const rect = sheet.getBoundingClientRect();
+      if (event.clientY < rect.top || event.clientX < rect.left || event.clientX > rect.right) sheet.close();
+    };
+  }
+  function position(menu, panel) {
+    const anchor = menu.querySelector("summary").getBoundingClientRect();
+    const width = document.documentElement.clientWidth;
+    const left = Math.max(8, Math.min(anchor.right - panel.offsetWidth, width - panel.offsetWidth - 8));
+    panel.style.right = (anchor.right - left - panel.offsetWidth) + "px";
+    const below = innerHeight - anchor.bottom - 12;
+    const above = anchor.top - 12;
+    const flip = panel.scrollHeight + 2 > below && above > below;
+    panel.classList.toggle("above", flip);
+    panel.style.maxHeight = (flip ? above : below) + "px";
+  }
+  window.addEventListener("resize", () => {
+    for (const menu of document.querySelectorAll(".photo-actions[open]")) {
+      const panel = menu.querySelector(".menu");
+      if (panel) position(menu, panel);
+    }
+  });
   // Let save.js bind the buttons first. Detach closed panels so WebKit
   // doesn't leave parts of the previous menu painted over the grid.
   document.addEventListener("DOMContentLoaded", () => onMedia(batch => {
     for (const menu of batch.querySelectorAll(".photo-actions")) {
       const panel = menu.querySelector(".menu");
+      const trigger = menu.querySelector("summary");
+      trigger.addEventListener("click", event => {
+        if (!compact.matches || !sheet?.showModal) return;
+        event.preventDefault();
+        sheet.querySelector(".menu")?.remove();
+        sheet.prepend(panel);
+        sheet.setAttribute("aria-label", trigger.getAttribute("aria-label"));
+        trigger.focus({preventScroll: true});
+        sheet.showModal();
+      });
       const sync = () => {
-        if (!menu.open) panel.remove();
-        else if (!panel.isConnected) menu.append(panel);
+        if (menu.open) {
+          menu.append(panel);
+          position(menu, panel);
+        } else if (panel.parentElement === menu) panel.remove();
       };
       menu.addEventListener("toggle", sync);
       sync();
