@@ -44,6 +44,7 @@ func TestCloudWorkflow(t *testing.T) {
 	client := s3.NewFromConfig(cfg, func(o *s3.Options) { o.UsePathStyle = true })
 	obj := storage.NewS3Store(client, "family")
 	a := app{db: dynamodb.NewFromConfig(cfg), objects: obj, signer: s3.NewPresignClient(client), queue: sqs.NewFromConfig(cfg), queueURL: os.Getenv("MOTO_QUEUE"), table: "library", bucket: "family", origin: "https://family.example"}
+	testDetailMigration(t, &a)
 	owner := googleLogin(t, &a, "ok", "")
 	check(a.save(ctx, session{metadata: metadata{PK: "session", SK: digest("guest")}, User: "U-guest"}))
 	request := func(path, body, who string, status int, extra ...*http.Cookie) *httptest.ResponseRecorder {
