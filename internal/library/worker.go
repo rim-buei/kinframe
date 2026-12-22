@@ -38,10 +38,7 @@ func (a *app) sweep(ctx context.Context) error {
 			return err
 		}
 	}
-	if err := a.collectLegacyLinks(ctx, now()); err != nil {
-		return err
-	}
-	return a.queueDetails(ctx)
+	return a.collectLegacyLinks(ctx, now())
 }
 
 func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
@@ -57,8 +54,6 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 		}
 		var err error
 		switch {
-		case pk == detailMigration && !upload:
-			err = runTask(ctx, a, pk, sk, false, a.detailStep)
 		case sk == emptyTrashKey && !upload:
 			err = runTask(ctx, a, pk, sk, false, a.emptyTrashPage)
 		case sk == autoArchiveKey && !upload:

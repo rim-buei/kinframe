@@ -180,38 +180,3 @@ targets on the replacement resources. Review the Terraform plan against
 the replacement identifiers. Keep the old resources and state available
 until the new environment passes the acceptance checks and rollback is
 no longer needed. Cutover is manual.
-
-### One-time camera and media details migration
-
-After deployment, the five-minute sweep queues up to 99 existing items per
-scan page. Each job reads one ready original from an active, unarchived album.
-This incurs S3 reads, Lambda and DynamoDB usage. Retries may repeat a read.
-Neither originals nor edited capture dates are changed. Missing tags stay
-blank. Archived items, trash and items moved before processing are skipped.
-Keep the upload limit high enough for existing originals during migration.
-
-Run from the repository root using the deployment's AWS region and account.
-
-```bash
-table=$(terraform -chdir=deploy/terraform output -raw table)
-aws dynamodb get-item --consistent-read --table-name "$table" \
-  --key '{"PK":{"S":"migration"},"SK":{"S":"media-details-v1"}}' \
-  --query 'Item.Done.BOOL'
-aws dynamodb query --consistent-read --table-name "$table" \
-  --key-condition-expression 'PK = :pk' \
-  --expression-attribute-values '{":pk":{"S":"media-details-v1"}}' \
-  --select COUNT --query Count
-```
-
-Wait for `true` (scan complete) and `0` (no outstanding jobs). If jobs remain,
-remove `--select COUNT --query Count` to inspect job state and attempts.
-Resolve failed jobs before retiring the worker handler. Retain the completion
-marker so subsequent deployments do not repeat the scan.
-
-If the first deployment omitted `dynamodb:ConditionCheckItem` on the worker,
-apply the corrected stack. Keep the progress marker and all outstanding jobs.
-The normal queue retries pending `probe` jobs. After the scan finishes, each
-five-minute sweep also checks up to 48 jobs and requeues failures from the
-original release once. Completed jobs are absent and are not recreated.
-If the count stalls, inspect `State`, `Attempts` and `Due` (Unix seconds).
-A job still marked `failed` with `RevisionCheckEnabled=true` needs investigation.
