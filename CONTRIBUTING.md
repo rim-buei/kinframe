@@ -11,7 +11,7 @@ invitation links, account IDs and credentials from screenshots and logs.
 
 ## Test a change
 
-Run the checks that cover your change from the repository root.
+Use Go 1.27 or later. Run the checks that cover your change from the repository root.
 
 ```sh
 go test -race ./...

@@ -15,13 +15,9 @@ concurrency:
 
 jobs:
   go:
-    name: Go ${{ matrix.go }}
+    name: Go 1.27.x
     runs-on: ubuntu-26.04-arm
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        go: ['1.26.x', '1.27.x']
     env:
       GOTOOLCHAIN: local
     steps:
@@ -30,12 +26,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: ${{ matrix.go }}
+          go-version: '1.27.x'
       - run: go version
       - run: go mod download
       - run: go mod verify
       - name: Check module files and formatting
-        if: matrix.go == '1.27.x'
         run: |
           go mod tidy -diff
           git ls-files -z '*.go' | xargs -0 gofmt -l -w
