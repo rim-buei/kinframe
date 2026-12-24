@@ -97,7 +97,7 @@ const zipMedia = (() => {
       try {
         path = filename(bytes, flags).replaceAll("\\", "/");
       } catch {
-        skipped.push("#" + (i + 1) + localize(" · Invalid filename", " · ファイル名を読み取れません"));
+        skipped.push({path: "#" + (i + 1), reason: localize("Invalid filename", "ファイル名を読み取れません")});
         continue;
       }
       const parts = path.split("/");
@@ -115,7 +115,7 @@ const zipMedia = (() => {
         reason = localize("Browser cannot decompress this file", "このブラウザでは展開できません");
       }
       if (reason) {
-        skipped.push(path + " · " + reason);
+        skipped.push({path, reason});
         continue;
       }
       const entry = {name, type, size, path, offset, packed, method, crc};

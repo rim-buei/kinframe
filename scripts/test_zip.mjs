@@ -5,8 +5,14 @@ import vm from "node:vm";
 import {deflateRawSync} from "node:zlib";
 
 const source = name => readFileSync(new URL("../internal/library/" + name, import.meta.url), "utf8");
+function output() {
+  return {replaceChildren(...parts) {
+    this.parts = parts;
+    this.textContent = parts.map(part => part.textContent ?? part).join("");
+  }};
+}
 const context = vm.createContext({File, TextDecoder, TextEncoder, Response, TransformStream,
-  DecompressionStream, localize: en => en});
+  DecompressionStream, localize: en => en, nameNode: textContent => ({textContent, translate:false})});
 const readZip = vm.runInContext(source("zip.js") + "\nzipMedia", context);
 
 // Small ZIP32 fixtures, including the data descriptors written by Go's ZIP exporter.
@@ -77,7 +83,7 @@ test("reject broken archives and guard declared and actual sizes", async () => {
 test("mixed selection retries only the failed transfer and never sends the ZIP", async () => {
   const nodes = {input:{files:[zip({name:"a.jpg"}, {name:"b.mp4",method:8}),
     new File(["x"],"c.png",{type:"image/png"})]}, button:{textContent:"Upload"}, progress:{},
-    output:{}, a:{}, "[data-skipped]":{querySelector:()=>({replaceChildren(){}})}};
+    output:output(), a:{}, "[data-skipped]":{querySelector:()=>({replaceChildren(){}})}};
   const form = {dataset:{limitMib:"100", album:"/?album=test"},querySelector:selector=>nodes[selector]};
   const sent = [], states = {};
   let redirects = 0;
@@ -107,11 +113,11 @@ test("mixed selection retries only the failed transfer and never sends the ZIP",
 
 test("partial imports report corrupt and skipped entries without uploading them", async () => {
   const nodes = {input:{files:[zip({name:"bad.jpg",crc:0}, {name:"huge.mp4",size:2**21},
-    {name:"good.jpg"})]}, button:{textContent:"Upload"}, progress:{}, output:{}, a:{},
+    {name:"good.jpg"})]}, button:{textContent:"Upload"}, progress:{}, output:output(), a:{},
     "[data-skipped]":{querySelector:()=>({replaceChildren(){}})}};
   const form = {dataset:{limitMib:"1", album:"/?album=test"},querySelector:selector=>nodes[selector]};
   const sent = [];
-  Object.assign(context, {URLSearchParams, FormData, document:{createElement:()=>({}),querySelector:()=>form},
+  Object.assign(context, {URLSearchParams, FormData, document:{createElement:()=>({append(){}}),querySelector:()=>form},
     location:{replace:()=>assert.fail("result should stay visible")}, setTimeout:fn=>fn(),
     fetch:async (url,init)=>{
       if (!init) return {ok:true,json:async()=>({original:"ready"})};
@@ -128,5 +134,6 @@ test("partial imports report corrupt and skipped entries without uploading them"
   assert.deepEqual(sent,["good.jpg"]);
   assert.match(nodes.output.textContent,/1 imported/);
   assert.match(nodes.output.textContent,/bad.jpg/);
+  assert.ok(nodes.output.parts.some(part => part.translate === false && part.textContent.includes("bad.jpg")));
   assert.equal(nodes.a.hidden,false);
 });

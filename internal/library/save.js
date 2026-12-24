@@ -50,8 +50,8 @@
     primary.hidden = false;
   }
 
-  function individual(message) {
-    status.textContent = message;
+  function individual(...message) {
+    status.replaceChildren(...message);
     details.open = true;
     dismiss.textContent = localize("Close", "閉じる");
   }
@@ -68,6 +68,7 @@
       download.href = downloadURL(item.url);
       download.textContent = localize("Save to Downloads", "ダウンロードに保存");
       const name = document.createElement("div");
+      name.translate = false;
       name.textContent = item.name;
       row.append(name, link, download);
       list.append(row);
@@ -123,7 +124,7 @@
       while (files.length < group.length) {
         const index = files.length;
         const item = group[index];
-        status.textContent = range + `${localize("Preparing", "準備中")} ${index + 1}${localize(" of ", " / ")}${group.length} · ${(done / 1e6).toFixed(1)} / ${(bytes / 1e6).toFixed(1)} MB · ${item.name}`;
+        status.replaceChildren(range, `${localize("Preparing", "準備中")} ${index + 1}${localize(" of ", " / ")}${group.length} · ${(done / 1e6).toFixed(1)} / ${(bytes / 1e6).toFixed(1)} MB · `, nameNode(item.name));
         try {
           const response = await fetch(item.url, {signal});
           if (!response.ok || !/^(image|video)\//.test(response.headers.get("content-type"))) {
@@ -148,7 +149,8 @@
         } catch {
           if (signal.aborted) return;
           progress.hidden = true;
-          individual(range + localize(`Could not prepare ${item.name}. Retry or open the originals below.`, `${item.name} を準備できませんでした。再試行するか、以下から原本を開いてください。`));
+          individual(range, localize("Could not prepare ", ""), nameNode(item.name),
+            localize(". Retry or open the originals below.", " を準備できませんでした。再試行するか、以下から原本を開いてください。"));
           action(localize("Retry", "再試行"), prepare);
           return;
         }

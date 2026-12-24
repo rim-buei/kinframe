@@ -20,9 +20,9 @@
     details.hidden = !skipped.length;
     details.open = false;
     details.querySelector("summary span").textContent = skipped.length + localize(" skipped", "件をスキップ");
-    details.querySelector("ul").replaceChildren(...skipped.map(text => {
+    details.querySelector("ul").replaceChildren(...skipped.map(({path, reason}) => {
       const li = document.createElement("li");
-      li.textContent = text;
+      li.append(nameNode(path), " · ", reason);
       return li;
     }));
   }
@@ -69,7 +69,7 @@
         const before = pending.size;
         for (const [id, file] of pending) {
           if (!Object.hasOwn(states, id) || states[id] === "uploading") continue;
-          if (states[id] !== "ready") failed.push(file.path || file.name);
+          if (states[id] !== "ready") failed.push([nameNode(file.path || file.name)]);
           pending.delete(id);
         }
         progress.value = total - pending.size;
@@ -98,7 +98,7 @@
     for (const file of selected) {
       if (/\.zip$/i.test(file.name) || ["application/zip", "application/x-zip-compressed"].includes(file.type)) {
         hasArchive = true;
-        status.textContent = localize("Reading ZIP… ", "ZIP を確認中… ") + file.name;
+        status.replaceChildren(localize("Reading ZIP… ", "ZIP を確認中… "), nameNode(file.name));
         try {
           const zip = await zipMedia(file, limit);
           if (token !== selection) return;
@@ -106,13 +106,13 @@
             entry.path = file.name + " / " + entry.path;
             files.push(entry);
           }
-          for (const reason of zip.skipped) skipped.push(file.name + " / " + reason);
+          for (const {path, reason} of zip.skipped) skipped.push({path: file.name + " / " + path, reason});
         } catch (error) {
           if (token !== selection) return;
-          skipped.push(file.name + " · " + error.message);
+          skipped.push({path: file.name, reason: error.message});
         }
       } else if (file.size > limit) {
-        skipped.push(file.name + localize(" · Over size limit", " · サイズ超過"));
+        skipped.push({path: file.name, reason: localize("Over size limit", "サイズ超過")});
       } else {
         files.push(file);
       }
@@ -142,19 +142,19 @@
     const pending = new Map();
     const priorFailures = failed.length;
     for (const [i, item] of files.entries()) {
-      const label = (i + 1) + localize(" of ", " / ") + files.length + " · " + item.name;
+      const label = (i + 1) + localize(" of ", " / ") + files.length + " · ";
       let file = item;
       if (item.extract) {
-        status.textContent = localize("Extracting ", "展開中 ") + label;
+        status.replaceChildren(localize("Extracting ", "展開中 ") + label, nameNode(item.name));
         try {
           file = await item.extract();
         } catch {
-          failed.push(item.path + localize(" (extraction)", "（展開）"));
+          failed.push([nameNode(item.path), localize(" (extraction)", "（展開）")]);
           progress.value = i + 1;
           continue;
         }
       }
-      status.textContent = localize("Uploading ", "アップロード中 ") + label;
+      status.replaceChildren(localize("Uploading ", "アップロード中 ") + label, nameNode(item.name));
       try {
         pending.set(await upload(file), item);
       } catch {
@@ -174,10 +174,16 @@
     link.hidden = false;
     input.disabled = button.disabled = false;
     const messages = [completed + localize(" imported", "件を取り込みました")];
-    if (processing) messages.push(processing + localize(" still processing. No need to upload again.", "件を処理中です。再アップロードは不要です。"));
-    if (failed.length) messages.push(localize("Import failed: ", "取り込み失敗：") + failed.join(", "));
-    if (queue.length) messages.push(localize("Upload failed: ", "アップロードに失敗しました：") + queue.map(file => file.path || file.name).join(", "));
-    status.textContent = messages.join("\n");
+    if (processing) messages.push("\n", processing + localize(" still processing. No need to upload again.", "件を処理中です。再アップロードは不要です。"));
+    if (failed.length) {
+      messages.push("\n", localize("Import failed: ", "取り込み失敗："));
+      failed.forEach((parts, i) => messages.push(i ? ", " : "", ...parts));
+    }
+    if (queue.length) {
+      messages.push("\n", localize("Upload failed: ", "アップロードに失敗しました："));
+      queue.forEach((file, i) => messages.push(i ? ", " : "", nameNode(file.path || file.name)));
+    }
+    status.replaceChildren(...messages);
     button.textContent = queue.length ? localize("Retry failed (", "失敗した項目を再試行 (") + queue.length + ")" : uploadLabel;
     if (!queue.length) input.value = "";
   };

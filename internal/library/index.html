@@ -49,7 +49,7 @@
     <details class="account">
       <summary aria-label="{{t "Account menu"}}">
         {{template "icon" "account"}}
-        <span>{{.User.Name}}</span>
+        <span translate="no">{{.User.Name}}</span>
         {{template "icon" "chevron"}}
       </summary>
       <div class="menu">
@@ -75,7 +75,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{if .Trash}}{{t "Trash"}} · {{.Album.Name}}{{else if .LinksView}}{{t "Selection links"}} · {{.Album.Name}}{{else if and .Album.SK .Selection}}{{t "Shared selection"}} · {{.Album.Name}}{{else if .SharedAlbum}}{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}}{{else if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}{{t "Invitation"}}{{else if .User.User}}{{t "Your spaces"}}{{else}}{{t "Sign in"}}{{end}} · kinframe</title>
+  <title{{if or .Album.SK .Space.SK}} translate="no"{{end}}>{{if .Trash}}{{t "Trash"}} · {{.Album.Name}}{{else if .LinksView}}{{t "Selection links"}} · {{.Album.Name}}{{else if and .Album.SK .Selection}}{{t "Shared selection"}} · {{.Album.Name}}{{else if .SharedAlbum}}{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}}{{else if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}{{t "Invitation"}}{{else if .User.User}}{{t "Your spaces"}}{{else}}{{t "Sign in"}}{{end}} · kinframe</title>
   {{if .SharedAlbum}}
   <meta name="robots" content="noindex, noarchive">
   <meta property="og:type" content="website">
@@ -99,7 +99,7 @@
     {{template "brand" .}}
     {{if .User.User}}
       <h1>{{t "Space invitation"}}</h1>
-      <p>{{t "Signed in as"}} {{.User.Name}}</p>
+      <p>{{t "Signed in as"}} <span translate="no">{{.User.Name}}</span></p>
       <form method="post"><button class="btn btn-block" name="action" value="accept">{{t "Accept invitation"}}</button></form>
       <form method="post" action="{{$.Prefix}}/"><button class="ghost btn-block" name="action" value="logout">{{t "Sign out"}}</button></form>
     {{else}}
@@ -134,7 +134,7 @@
 </dialog>
 <main class="wrap {{if .Album.SK}}album{{else if .Space.SK}}space{{else}}spaces{{end}}" data-browse="{{.BrowseKey}}">
   {{if .LinksView}}
-    <a class="back" href="{{.Prefix}}/?space={{.Space.SK}}&amp;album={{.Album.SK}}#share">{{template "icon" "back"}}{{.Album.Name}}</a>
+    <a class="back" translate="no" href="{{.Prefix}}/?space={{.Space.SK}}&amp;album={{.Album.SK}}#share">{{template "icon" "back"}}{{.Album.Name}}</a>
     <h1>{{t "Selection links"}}</h1>
     <p class="meta">{{t "New links expire after 14 days. Revoking a selection leaves album access and the album cover setting unchanged."}}</p>
     {{range .Links}}
@@ -166,7 +166,7 @@
       {{range .Spaces}}
       <li><a href="{{$.Prefix}}/?space={{.SK}}">
         {{template "icon" "folder"}}
-        <strong>{{.Name}}</strong><span class="role-tag">{{t .Role}}</span>{{template "icon" "next"}}
+        <strong translate="no">{{.Name}}</strong><span class="role-tag">{{t .Role}}</span>{{template "icon" "next"}}
       </a></li>
       {{else}}<li class="empty">{{if .After}}{{t "No spaces on this page."}}{{else}}{{t "No spaces yet."}} {{if not .Admin}}{{t "Use an invitation link to join a space."}}{{end}}{{end}}</li>{{end}}
     </ul>
@@ -241,7 +241,7 @@
 <form class="rename" method="post">
   <label for="space-name">{{t "Space name"}}</label>
   <div class="stack">
-    <input id="space-name" name="name" required value="{{.Space.Name}}">
+    <input id="space-name" name="name" translate="no" required value="{{.Space.Name}}">
     <button name="action" value="rename-space">{{t "Save"}}</button>
   </div>
 </form>
@@ -278,7 +278,7 @@
 <form class="rename" method="post">
   <label for="album-title">{{t "Album title"}}</label>
   <div class="stack">
-    <input id="album-title" name="name" required value="{{.Album.Name}}">
+    <input id="album-title" name="name" translate="no" required value="{{.Album.Name}}">
     <button name="action" value="rename">{{t "Save"}}</button>
   </div>
 </form>
@@ -293,7 +293,7 @@
 {{template "usage" .}}
 {{if .Manage}}
 <section>
-  {{if not $hot}}<p class="meta">{{.Album.Name}}</p>{{end}}
+  {{if not $hot}}<p class="meta" translate="no">{{.Album.Name}}</p>{{end}}
   <h3>{{t "Storage class"}}</h3>
   {{if $hot}}
   <p class="meta">S3 Standard</p>
@@ -329,7 +329,7 @@
 {{if or $hot (eq .Album.State "glacier")}}{{template "auto-archive" .}}{{end}}
 {{end}}
 {{if or $hot (eq .Album.State "glacier")}}
-<form class="album-removal" method="post" data-confirm="{{.Album.Name}} — {{t "Move this album and its contents to trash?"}} {{t "The album and its contents will be permanently deleted after 30 days."}}">
+<form class="album-removal" method="post" data-subject="{{.Album.Name}}" data-confirm="{{t "Move this album and its contents to trash?"}} {{t "The album and its contents will be permanently deleted after 30 days."}}">
   <button class="danger" name="action" value="album-trash">{{template "icon" "trash"}}{{t "Move album to trash"}}</button>
   <p class="meta">{{t "The album and its contents will be permanently deleted after 30 days."}}</p>
 </form>
@@ -338,7 +338,7 @@
 
 {{define "space"}}
 <div class="heading">
-  <h1>{{.Space.Name}}</h1>
+  <h1 translate="no">{{.Space.Name}}</h1>
   {{if .Edit}}
   <details class="create" name="space-tools">
     <summary class="primary">{{template "icon" "plus"}}{{t "New album"}}</summary>
@@ -388,11 +388,11 @@
   {{if eq .Space.Role "owner"}}
   <div class="roster">
     <h2>{{t "People with access"}}</h2>
-    <div class="member-line"><strong>{{.User.Name}} <small>({{t "You"}})</small></strong><span class="role-tag">{{t "owner"}}</span></div>
+    <div class="member-line"><strong><span translate="no">{{.User.Name}}</span> <small>({{t "You"}})</small></strong><span class="role-tag">{{t "owner"}}</span></div>
     {{range .Members}}
     {{if ne .User $.User.User}}
     <details name="member">
-      <summary class="member-line"><strong>{{.Name}}</strong><span class="role-tag">{{t .Role}}</span>{{template "icon" "chevron"}}</summary>
+      <summary class="member-line"><strong translate="no">{{.Name}}</strong><span class="role-tag">{{t .Role}}</span>{{template "icon" "chevron"}}</summary>
       <div class="member-actions">
         <form method="post" class="stack">
           <input type="hidden" name="user" value="{{.User}}">
@@ -403,7 +403,7 @@
           </select>
           <button class="ghost" name="action" value="membership">{{t "Save role"}}</button>
         </form>
-        <form method="post" data-confirm="{{.Name}} — {{t "Remove this member from the space? They will lose access to all albums."}}">
+        <form method="post" data-subject="{{.Name}}" data-confirm="{{t "Remove this member from the space? They will lose access to all albums."}}">
           <input type="hidden" name="user" value="{{.User}}">
           <input type="hidden" name="role" value="remove">
           <button class="danger" name="action" value="membership">{{t "Remove member"}}</button>
@@ -434,7 +434,7 @@
     {{range .Albums}}{{if not (hidden .)}}
     <a class="album-card" data-key="{{.SK}}" href="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
       <img loading="lazy" alt="" src="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
-      <strong>{{.Name}}</strong>
+      <strong translate="no">{{.Name}}</strong>
       {{with .CaptureDates.Label lang}}<span class="album-info">{{.}}</span>{{end}}
       {{if ne .State "hot"}}<span class="state">{{if eq .State "glacier"}}{{.ArchiveOption.Name}}{{else}}{{t .State}}{{end}}</span>{{end}}
     </a>
@@ -443,7 +443,7 @@
   {{if .Edit}}
   {{range .Albums}}{{if or (eq .State "album-trash") (eq .State "delete-failed")}}
   <article class="removed">
-    <strong>{{.Name}}</strong> · {{if eq .State "album-trash"}}{{t "Trash"}}{{else}}{{t "Deletion failed"}}{{end}}
+    <strong translate="no">{{.Name}}</strong> · {{if eq .State "album-trash"}}{{t "Trash"}}{{else}}{{t "Deletion failed"}}{{end}}
     {{if eq .State "album-trash"}}
     <form method="post" action="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}"><button class="ghost" name="action" value="album-undo">{{template "icon" "recover"}}{{t "Recover album"}}</button></form>
     {{end}}
@@ -472,7 +472,7 @@
   {{else if .Selection}}
   <a class="back" href="{{.Path}}">{{template "icon" "back"}}{{t "View full album"}}</a>
   {{else}}
-  <a class="back" data-back-space href="{{$.Prefix}}/?space={{.Space.SK}}">{{template "icon" "back"}}{{.Space.Name}}</a>
+  <a class="back" translate="no" data-back-space href="{{$.Prefix}}/?space={{.Space.SK}}">{{template "icon" "back"}}{{.Space.Name}}</a>
   {{end}}
   <button type="button" class="ghost" aria-expanded="false" aria-controls="share" data-share-toggle hidden>{{template "icon" "share"}}{{if .Selection}}{{t "Share selection"}}{{else}}{{t "Share album"}}{{end}}</button>
 </div>
@@ -492,7 +492,7 @@
 <div class="heading">
   <div class="title-block">
     {{if .Selection}}<span class="selection-label">{{t "Shared selection"}}</span>{{end}}
-    <h1>{{.Album.Name}}</h1>
+    <h1 translate="no">{{.Album.Name}}</h1>
     {{if .Selection}}
     <p class="meta">{{if .Media}}{{if eq lang "ja"}}このアルバムから共有された{{len .Media}}件のみ表示しています。{{else}}Showing only the {{len .Media}} {{if eq (len .Media) 1}}item{{else}}items{{end}} shared from this album.{{end}}{{else}}{{t "The shared items are no longer available."}}{{end}}</p>
     <p class="meta link-expiry">{{template "expiry" .SelectionExpiry}}</p>
@@ -565,7 +565,7 @@
     <label>{{t "Destination album"}}
       <select name="target" required disabled autofocus>
         <option value="">{{t "Choose an album"}}</option>
-        {{range .Targets}}<option value="{{.SK}}">{{.Name}}</option>{{end}}
+        {{range .Targets}}<option translate="no" value="{{.SK}}">{{.Name}}</option>{{end}}
       </select>
     </label>
     <div class="stack">
@@ -645,7 +645,7 @@
       </div>
       <aside class="photo-info" id="photo-info" aria-label="{{t "Info"}}" hidden tabindex="0"
         data-album="{{.Album.Name}}" data-storage="{{if $hot}}S3 Standard{{else if eq .Album.State "glacier"}}{{.Album.ArchiveOption.Name}}{{end}}">
-        <h2></h2><dl></dl>
+        <h2 translate="no"></h2><dl></dl>
         {{if and $hot .Edit (not .Selection)}}
         <form method="post" data-viewer-trash>
           <input type="hidden" name="item">
@@ -691,7 +691,7 @@
       data-photo href="{{$.Path}}&amp;file={{.SK}}&amp;view=preview"
       {{if $readable}}data-original="{{$.Path}}&amp;file={{.SK}}&amp;view=original"{{end}}
       {{end}}>
-      <img loading="lazy" alt="{{.Name}}" src="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb">
+      <img loading="lazy" translate="no" alt="{{.Name}}" src="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb">
       {{if eq .Kind "video"}}<span>{{if $readable}}{{template "icon" "play"}}{{t "Video"}}{{else}}{{t "Video preview"}}{{end}}</span>{{end}}
     </a>
     <figcaption>
@@ -700,7 +700,7 @@
       <details class="photo-actions" name="photo-actions">
         <summary aria-label="{{t "Options for"}} {{.Name}}">{{template "icon" "more"}}</summary>
         <div class="menu">
-          <strong>{{.Name}}</strong>
+          <strong translate="no">{{.Name}}</strong>
           {{if $readable}}
           <button type="button" data-save-item hidden>{{template "icon" "save"}}{{if eq .Kind "video"}}{{t "Save video"}}{{else}}{{t "Save image"}}{{end}}</button>
           {{end}}
@@ -726,9 +726,9 @@
 {{if .Edit}}
 {{range .Media}}
   {{if or (eq .State "uploading") (eq .State "failed")}}
-  <article class="removed" data-key="{{.SK}}">{{.Name}} · {{t .State}}
+  <article class="removed" data-key="{{.SK}}"><span translate="no">{{.Name}}</span> · {{t .State}}
     {{if and $.Manage (ne .State "uploading")}}
-    <form method="post"><input type="hidden" name="item" value="{{.SK}}"><button class="danger" name="action" value="cleanup" data-confirm="{{.Name}} — {{t "Permanent deletion cannot be undone."}}">{{t "Remove failed item"}}</button></form>
+    <form method="post"><input type="hidden" name="item" value="{{.SK}}"><button class="danger" name="action" value="cleanup" data-subject="{{.Name}}" data-confirm="{{t "Permanent deletion cannot be undone."}}">{{t "Remove failed item"}}</button></form>
     {{end}}
   </article>
   {{end}}
@@ -737,7 +737,7 @@
 {{end}}
 
 {{define "trash"}}
-<a class="back" href="{{.Path}}">{{template "icon" "back"}}{{.Album.Name}}</a>
+<a class="back" translate="no" href="{{.Path}}">{{template "icon" "back"}}{{.Album.Name}}</a>
 <h1>{{t "Trash"}}</h1>
 <p class="meta">{{t "Photos and videos are permanently deleted after 30 days."}}</p>
 {{if .TrashJob.Work}}
@@ -755,7 +755,7 @@
 {{end}}
 {{range .Media}}
   <article class="removed">
-    <strong>{{.Name}}</strong>
+    <strong translate="no">{{.Name}}</strong>
     <form method="post" class="stack">
       <input type="hidden" name="item" value="{{.SK}}">
       {{if and $.TrashJob.Work ($.TrashJob.Includes .)}}
@@ -771,7 +771,7 @@
         {{else}}<small>{{t "Restore the album to manage this item."}}</small>{{end}}
       {{else if eq .State "purge-failed"}}
         <small>{{t "Deletion failed"}}</small>
-        {{if $.Manage}}<button class="danger" name="action" value="cleanup" data-confirm="{{.Name}} — {{t "Permanent deletion cannot be undone."}}">{{t "Retry deletion"}}</button>{{end}}
+        {{if $.Manage}}<button class="danger" name="action" value="cleanup" data-subject="{{.Name}}" data-confirm="{{t "Permanent deletion cannot be undone."}}">{{t "Retry deletion"}}</button>{{end}}
       {{end}}
     </form>
   </article>

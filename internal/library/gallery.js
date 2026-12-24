@@ -3,6 +3,14 @@ function localize(english, japanese) {
   return document.documentElement.lang === "ja" ? japanese : english;
 }
 
+// Keep user-provided text separate from the surrounding translatable UI.
+function nameNode(value) {
+  const span = document.createElement("span");
+  span.translate = false;
+  span.textContent = value;
+  return span;
+}
+
 for (const element of document.querySelectorAll("time[data-expiry], time[data-archive-date]")) {
   element.textContent = new Date(element.dateTime).toLocaleString(document.documentElement.lang, {
     year: "numeric", month: "short", day: "numeric",
@@ -21,12 +29,14 @@ for (const element of document.querySelectorAll("time[data-expiry], time[data-ar
   let approved;
   dialog.querySelector(".ghost").onclick = () => dialog.close();
 
-  function ask(button, message, album) {
+  function ask(button, message, subject, album) {
     if (dialog.open) return;
     const form = button.form;
     const label = button.textContent.trim();
     dialog.querySelector("h2").textContent = label;
-    dialog.querySelector("p").textContent = message;
+    const description = dialog.querySelector("p");
+    description.textContent = message;
+    if (subject) description.prepend(nameNode(subject), "\n\n");
     title.parentElement.hidden = album === undefined;
     title.value = "";
     title.oninput = () => { accept.disabled = album !== undefined && title.value !== album; };
@@ -55,7 +65,7 @@ for (const element of document.querySelectorAll("time[data-expiry], time[data-ar
       summary.onclick = event => {
         event.preventDefault();
         const {subject, title} = section.dataset;
-        ask(section.querySelector("button"), (title ?? subject) + "\n\n" + section.querySelector("p").textContent, title);
+        ask(section.querySelector("button"), section.querySelector("p").textContent, title ?? subject, title);
       };
     }
   }
@@ -74,9 +84,10 @@ for (const element of document.querySelectorAll("time[data-expiry], time[data-ar
     if (!message) return;
     const option = form.querySelector('input[name="archive-class"]:checked');
     if (option) message = option.dataset.className + "\n\n" + message;
-    if (!supported && window.confirm(message)) return;
+    const subject = button.dataset.subject ?? form.dataset.subject;
+    if (!supported && window.confirm(subject ? subject + "\n\n" + message : message)) return;
     event.preventDefault();
-    if (supported) ask(button, message);
+    if (supported) ask(button, message, subject);
   });
 })();
 
@@ -273,7 +284,7 @@ const timeline = (() => {
     const dt = document.createElement("dt");
     const dd = document.createElement("dd");
     dt.textContent = label;
-    dd.textContent = value;
+    dd.append(value);
     list.append(dt, dd);
   }
 
@@ -312,7 +323,7 @@ const timeline = (() => {
       const pad = n => String(n).padStart(2, "0");
       detail(localize("Duration", "再生時間"), Math.floor(seconds / 3600) + ":" + pad(Math.floor(seconds / 60) % 60) + ":" + pad(seconds % 60));
     }
-    detail(localize("Album", "アルバム"), panel.dataset.album);
+    detail(localize("Album", "アルバム"), nameNode(panel.dataset.album));
     detail(localize("Storage class", "保存クラス"), panel.dataset.storage);
   }
   video.addEventListener("loadedmetadata", () => { if (!panel.hidden) showDetails(); });
@@ -392,7 +403,8 @@ const timeline = (() => {
     video.hidden = !movie;
     if (trash) {
       trash.querySelector("input").value = link.closest("figure").querySelector(".pick input").value;
-      trash.dataset.confirm = link.dataset.filename + "\n\n" +
+      trash.dataset.subject = link.dataset.filename;
+      trash.dataset.confirm =
         localize("Move this item to trash? You can recover it for 30 days.", "ゴミ箱に移動しますか？30日間は復元できます。");
     }
     if (!panel.hidden) toggleInfo(true);
@@ -1077,8 +1089,8 @@ if (inviteResult) {
     }
     first = selected.map(item => item.dataset.clock).sort()[0];
     multiple = selected.length > 1;
-    form.querySelector("[data-date-summary]").textContent = multiple
-      ? selected.length + localize(" selected", "件選択中") : selected[0].dataset.name;
+    form.querySelector("[data-date-summary]").replaceChildren(multiple
+      ? selected.length + localize(" selected", "件選択中") : nameNode(selected[0].dataset.name));
     form.querySelector("[data-fallback]").hidden = !selected.some(item => item.hasAttribute("data-upload-time"));
     const edited = selected.some(item => item.hasAttribute("data-edited"));
     form.querySelector("[data-shift]").hidden = !multiple;

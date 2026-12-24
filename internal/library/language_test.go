@@ -34,3 +34,23 @@ func TestJapaneseMessages(t *testing.T) {
 		}
 	}
 }
+
+func TestNamesKeepTheirOriginalLanguage(t *testing.T) {
+	ui := screen{
+		User:  session{User: "U-owner", Name: "Summer"},
+		Space: membership{metadata: metadata{SK: "S-home"}, Name: "Family"},
+		Album: album{task: task{metadata: metadata{SK: "A-trip"}, State: stateHot}, Name: "Holiday"},
+		Media: []mediaItem{{task: task{metadata: metadata{SK: "M-photo"}, State: stateReady}, Name: "House.jpg"}},
+	}
+	for lang, share := range map[string]string{"en": "Share album", "ja": "アルバムを共有"} {
+		var out strings.Builder
+		if err := localizedTemplate(lang).Execute(&out, ui); err != nil {
+			t.Fatal(err)
+		}
+		for _, token := range []string{`<span translate="no">Summer</span>`, `<h1 translate="no">Holiday</h1>`, `<a class="back" translate="no" data-back-space`, `Family</a>`, `<strong translate="no">House.jpg</strong>`, share} {
+			if !strings.Contains(out.String(), token) {
+				t.Errorf("%s missing %q", lang, token)
+			}
+		}
+	}
+}

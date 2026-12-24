@@ -526,7 +526,7 @@ func TestCloudWorkflow(t *testing.T) {
 		body := request(space+query, "", "owner", 200).Body.String()
 		_, grid, ok := strings.Cut(body, `class="album-grid"`)
 		first, _, _ := strings.Cut(grid, "</a>")
-		if !ok || !strings.Contains(first, "<strong>"+title+"</strong>") {
+		if !ok || !strings.Contains(first, `<strong translate="no">`+title+"</strong>") {
 			t.Errorf("expected %s first for %s", title, query)
 		}
 	}
