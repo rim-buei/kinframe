@@ -28,6 +28,12 @@ type guard struct{ metadata }
 func checkRevision(row item) guard { return guard{row.meta()} }
 
 func writeConflict(err error) bool {
+	return transactionConflict(err, true)
+}
+
+// A failed condition requires fresh reads. Only pure transaction contention
+// can be retried with the same revision and usage delta.
+func transactionConflict(err error, includeConditions bool) bool {
 	var cancelled *d.TransactionCanceledException
 	if !errors.As(err, &cancelled) {
 		return false
@@ -35,7 +41,12 @@ func writeConflict(err error) bool {
 	conflict := false
 	for _, reason := range cancelled.CancellationReasons {
 		switch aws.ToString(reason.Code) {
-		case "ConditionalCheckFailed", "TransactionConflict":
+		case "ConditionalCheckFailed":
+			if !includeConditions {
+				return false
+			}
+			conflict = true
+		case "TransactionConflict":
 			conflict = true
 		case "", "None":
 		default:

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"math/rand/v2"
 	"os"
 	"strings"
 	"time"
@@ -193,7 +194,9 @@ func runTask[T item, P interface {
 		err = a.save(ctx, row)
 	} else {
 		delta := spaceUsage{Size: after.Size - before.Size, PreviewBytes: after.PreviewBytes - before.PreviewBytes, Photos: after.Photos - before.Photos, Videos: after.Videos - before.Videos}
-		err = a.commit(ctx, r.Space, delta, row)
+		err = retryUsageCommit(ctx, r.SK, func() error {
+			return a.commit(ctx, r.Space, delta, row)
+		})
 	}
 	if err != nil {
 		return err
@@ -205,6 +208,38 @@ func runTask[T item, P interface {
 		return a.send(ctx, row)
 	}
 	return nil
+}
+
+// Concurrent imports share the space counter and often the same album.
+// Retry only the atomic write, keeping the completed S3 work and task lease.
+func retryUsageCommit(ctx context.Context, sk string, commit func() error) error {
+	const maxRetries = 7
+	for retries := 0; ; retries++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		err := commit()
+		if err == nil {
+			if retries > 0 {
+				log.Printf("usage_commit_recovered item=%s retries=%d", sk, retries)
+			}
+			return nil
+		}
+		if !transactionConflict(err, false) {
+			return err
+		}
+		if retries == maxRetries {
+			log.Printf("usage_commit_conflict item=%s retries=%d", sk, retries)
+			return err
+		}
+		// Full jitter, with less than 2.54 seconds of total backoff.
+		delay := rand.N((20 * time.Millisecond) << retries)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(delay):
+		}
+	}
 }
 
 func usageOf(row item) spaceUsage {

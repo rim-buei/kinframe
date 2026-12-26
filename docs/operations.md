@@ -62,9 +62,18 @@ Lambda logs (30 days), the table and the queue before retrying.
 | Worker logs `task_exhausted` | Find the item ID in the log. Verify state and storage before retrying via the UI. Redrive alone cannot restart terminal rows. |
 | AWS Backup job fails, expires or aborts | Inspect the job and service role. Take an on-demand backup after correcting the cause and verify completion. |
 
+Concurrent uploads update the same space counters and album. If DynamoDB
+cancels a usage transaction solely due to contention, the worker retries
+the write up to seven times with randomized backoff. These retries reuse
+the processed media and count as one task attempt. Look for
+`usage_commit_recovered` on success or `usage_commit_conflict` when all
+retries fail. A failed revision check requires a fresh read.
+
 The worker leases a revision for six minutes. The five-minute sweep
-requeues up to 100 due jobs each time. A transient failure is retried after at
-least two minutes. Five consecutive failed or abandoned attempts end that
+requeues up to 100 due jobs each time. A transient processing error schedules
+another attempt after at least two minutes. If the final write fails, the
+original lease remains in place and the entire step can run again after
+it expires. Five consecutive failed or abandoned attempts end that
 step. Successful pages and pending Glacier retrievals reset the counter.
 SQS delivery failures have a separate five-receive limit. Never edit
 `Rev`, usage counters or leases manually to force completion.
@@ -74,6 +83,22 @@ A terminal import failure queues immediate deletion of the staged copy,
 original and derivatives. The failed entry remains visible to editors after
 cleanup. If deletion exhausts its own retry budget, use **Trash → Retry
 deletion**. Older failed entries still require **Remove failed item**.
+
+To check an affected album, set `album` to the `A-...` value in its URL.
+Run from `deploy/terraform` with the deployment credentials. This reads
+the album's media rows without returning filenames.
+
+```sh
+table=$(terraform output -raw table)
+aws dynamodb query --consistent-read --table-name "$table" \
+  --key-condition-expression 'PK = :album AND begins_with(SK, :prefix)' \
+  --expression-attribute-values "{\":album\":{\"S\":\"$album\"},\":prefix\":{\"S\":\"M-\"}}" \
+  --query 'Items[].[SK.S,State.S,Attempts.N,Due.N]' --output text
+```
+
+Match the affected media IDs against the output. A completed upload is
+`ready`. An `uploading` row may be waiting for its next attempt (`Due` is
+Unix time in seconds). Check `failed` and `purge-failed` rows separately.
 
 ## Selection link migration
 
