@@ -410,6 +410,14 @@ html:has(#save-files[open], #date-editor[open], #move-items[open], #confirmation
 
 
 .album-order { justify-content: flex-end; margin-bottom: 20px; font-size: 14px; }
+.album-search { position: relative; flex: 1 1 220px; max-width: 420px; margin-right: auto; }
+.album-search .icon-search { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.album-search #album-search { width: 100%; padding-left: 38px; font-size: 16px; }
+#search-status:empty { display: none; }
+#search-status { margin-bottom: 12px; }
+@media (max-width: 640px) {
+  .album-search { flex-basis: 100%; max-width: none; }
+}
 .album-order label { color: var(--muted); }
 .album-order select { min-width: 0; max-width: 100%; }
 

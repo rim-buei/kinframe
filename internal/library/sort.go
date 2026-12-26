@@ -3,6 +3,7 @@ package library
 import (
 	"cmp"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -29,6 +30,18 @@ func (ui *screen) applyAlbumSort(a *app, w http.ResponseWriter, r *http.Request)
 	default:
 		ui.Sort = "captured"
 	}
+}
+
+// Filter only after computing space usage, but before loading dates or paging.
+func (ui *screen) filterAlbums() {
+	if ui.AlbumQuery == "" {
+		return
+	}
+	ui.Path += "&q=" + url.QueryEscape(ui.AlbumQuery)
+	query := strings.ToLower(ui.AlbumQuery)
+	ui.Albums = slices.DeleteFunc(ui.Albums, func(al album) bool {
+		return al.hidden() || !strings.Contains(strings.ToLower(al.Name), query)
+	})
 }
 
 // Sort the entire space before slicing. DynamoDB orders albums by random ID.

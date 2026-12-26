@@ -50,6 +50,8 @@ var japanese = map[string]string{
 	"Internal Server Error": "サーバーでエラーが発生しました。",
 	"This item changed. Refresh the page and try again.": "この項目は変更されました。ページを更新してもう一度お試しください。",
 
+	"Search albums by name":           "アルバム名で検索",
+	"No matching albums.":             "一致するアルバムはありません。",
 	"No albums here yet.":             "アルバムはまだありません。",
 	"No photos or videos to display.": "表示できる写真や動画はありません。",
 	"Accept invitation":               "招待を承認",

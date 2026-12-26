@@ -137,9 +137,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 	}
 	q := r.URL.Query()
 	ui.AlbumsOnly = r.Method == "GET" && q.Get("view") == "albums"
-	if ui.AlbumsOnly && q.Get("after") == "" {
-		return invalid
-	}
+	ui.AlbumQuery = strings.TrimSpace(q.Get("q"))
 	if !ui.AlbumsOnly && ui.Space.Role == roleOwner {
 		cursor := ""
 		for {
@@ -178,6 +176,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 			return err
 		}
 	}
+	ui.filterAlbums()
 	// Only date ordering needs ranges outside the requested page.
 	byCapture := ui.Sort == "captured" || ui.Sort == "captured-asc"
 	if !byCapture {

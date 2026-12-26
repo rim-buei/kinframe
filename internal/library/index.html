@@ -5,6 +5,7 @@
 {{define "icons"}}
 <svg class="icon-library" width="0" height="0" aria-hidden="true">
   <defs>
+    <g id="icon-search"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></g>
     <g id="icon-link"><path d="m9 15 6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2"/></g>
     <g id="icon-trash"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></g>
     <g id="icon-save"><path d="M10 6 8 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H10ZM12 9v7m-3-3 3 3 3-3"/></g>
@@ -171,13 +172,7 @@
       {{else}}<li class="empty">{{if .After}}{{t "No spaces on this page."}}{{else}}{{t "No spaces yet."}} {{if not .Admin}}{{t "Use an invitation link to join a space."}}{{end}}{{end}}</li>{{end}}
     </ul>
   {{end}}
-  {{$first := and .After (or (not .Album.SK) .Trash .LinksView)}}
-  {{if or .Next $first}}
-  <nav class="pager">
-    {{if $first}}<a rel="first" href="{{.Path}}{{if .Trash}}&amp;view=trash{{end}}">{{template "icon" "back"}}{{t "First page"}}</a>{{end}}
-    {{if .Next}}<a rel="next" href="{{.Path}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}"><span>{{t "Next page"}}</span>{{template "icon" "forward"}}</a>{{end}}
-  </nav>
-  {{end}}
+  {{template "pager" .}}
 </main>
 {{end}}
 </body>
@@ -419,6 +414,10 @@
 <section id="albums">
   <form method="get" class="album-order stack">
     <input type="hidden" name="space" value="{{.Space.SK}}">
+    <div class="album-search">
+      {{template "icon" "search"}}
+      <input type="search" name="q" id="album-search" value="{{.AlbumQuery}}" autocomplete="off" placeholder="{{t "Search albums by name"}}" aria-label="{{t "Search albums by name"}}">
+    </div>
     <label for="album-sort">{{t "Sort by"}}</label>
     <select id="album-sort" name="sort">
       <option value="captured" {{if eq .Sort "captured"}}selected{{end}}>{{t "Date taken (newest first)"}}</option>
@@ -430,12 +429,13 @@
     </select>
     <noscript><button>{{t "Apply"}}</button></noscript>
   </form>
+  <p id="search-status" class="meta" role="status"></p>
   {{template "album-grid" .}}
 </section>
 {{end}}
 
 {{define "album-grid"}}
-  <div class="album-grid" data-context="{{.BrowseKey}}/{{.Sort}}/{{.Space.Role}}/{{lang}}" data-after="{{.Next}}" data-empty="{{if .After}}{{t "No albums on this page."}}{{else}}{{t "No albums here yet."}}{{end}}">
+  <div class="album-grid" data-query="{{.AlbumQuery}}" data-context="{{.BrowseKey}}/{{.Sort}}/{{.Space.Role}}/{{lang}}" data-after="{{.Next}}" data-empty="{{if .AlbumQuery}}{{t "No matching albums."}}{{else if .After}}{{t "No albums on this page."}}{{else}}{{t "No albums here yet."}}{{end}}">
     {{range .Albums}}{{if not (hidden .)}}
     <a class="album-card" data-key="{{.SK}}" href="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
       <img loading="lazy" alt="" src="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
@@ -464,6 +464,7 @@
   </article>
   {{end}}{{end}}
   {{end}}
+  {{if and .AlbumsOnly (not .After)}}{{template "pager" .}}{{end}}
 {{end}}
 
 {{define "album"}}
@@ -810,4 +811,14 @@
   </figure>
 {{end}}
 </section>
+{{end}}
+
+{{define "pager"}}
+  {{$first := and .After (or (not .Album.SK) .Trash .LinksView)}}
+  {{if or .Next $first}}
+  <nav class="pager">
+    {{if $first}}<a rel="first" href="{{.Path}}{{if .Trash}}&amp;view=trash{{end}}">{{template "icon" "back"}}{{t "First page"}}</a>{{end}}
+    {{if .Next}}<a rel="next" href="{{.Path}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}"><span>{{t "Next page"}}</span>{{template "icon" "forward"}}</a>{{end}}
+  </nav>
+  {{end}}
 {{end}}

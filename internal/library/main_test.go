@@ -547,6 +547,14 @@ func TestCloudWorkflow(t *testing.T) {
 		many = append(many, album{task: task{metadata: metadata{PK: m.Space, SK: fmt.Sprintf("A-zz%03d", i)}, State: stateHot, Space: m.Space}, Name: fmt.Sprintf("Extra %d", i)})
 	}
 	check(a.save(ctx, many...))
+	matches := request(space+"&view=albums&sort=name&q=WiNT", "", "owner", 200).Body.String()
+	if strings.Count(matches, `class="album-card"`) != 1 || !strings.Contains(matches, ">Winter</strong>") || strings.Contains(matches, "<main") {
+		t.Fatal("expected a matching album beyond the first page")
+	}
+	filtered := request(space+"&view=albums&sort=name&q=Extra", "", "owner", 200).Body.String()
+	if !strings.Contains(filtered, `&amp;q=Extra&amp;after=`) || strings.Count(filtered, `class="album-card"`) != 48 {
+		t.Fatal("missing search term in album pagination")
+	}
 	updatedPage := request(space+"&sort=updated", "", "owner", 200).Body.String()
 	if !strings.Contains(updatedPage, `value="updated" selected`) || !strings.Contains(updatedPage, `&amp;sort=updated&amp;after=`) {
 		t.Fatal("update order missing from sort menu or next page")

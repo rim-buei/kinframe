@@ -44,6 +44,10 @@ default to **Date taken (newest first)**. Use **Sort by** to reverse the
 order or sort by update time or name. The browser remembers your choice
 for each account and space for up to 180 days.
 
+Use **Search albums by name** to find active or archived albums in this space.
+Results update as you type and include albums you have not scrolled to yet.
+Matching ignores letter case. Clear the search field to show all albums.
+
 Albums load in groups of 48 as you scroll. Choose **Load more** to fetch
 the next group manually. Use the space name above an album to return to the list.
 In the same tab, kinframe remembers your position in the album list and

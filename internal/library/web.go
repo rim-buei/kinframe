@@ -48,7 +48,7 @@ type screen struct {
 	Media                     []mediaItem
 	Admin, Manage, Edit, Busy bool
 	Link, Invite, Next, Path  string
-	InviteRole                string
+	InviteRole, AlbumQuery    string
 }
 
 func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {

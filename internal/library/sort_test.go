@@ -154,3 +154,27 @@ func TestRememberAlbumSort(t *testing.T) {
 		load("one", "", cookie, "captured")
 	}
 }
+
+func TestAlbumNameFilter(t *testing.T) {
+	ui := screen{Sort: "name", Path: "/?space=S-home", Edit: true, AlbumQuery: "旅行 & fAM"}
+	for i := range 60 {
+		ui.Albums = append(ui.Albums, album{task: task{State: stateHot}, Name: fmt.Sprintf("Birthday %d", i)})
+	}
+	for i := range 49 {
+		ui.Albums = append(ui.Albums, album{task: task{metadata: metadata{SK: fmt.Sprintf("A-%02d", i)}, State: stateHot}, Name: fmt.Sprintf("夏旅行 & Family %02d", i)})
+	}
+	ui.Albums = append(ui.Albums, album{task: task{State: stateAlbumTrash}, Name: "旅行 & Family"})
+	ui.filterAlbums()
+	if len(ui.Albums) != 49 {
+		t.Fatal(len(ui.Albums))
+	}
+	first := ui
+	first.sortAndPageAlbums("")
+	if first.Next != "A-47" || len(first.Albums) != 48 {
+		t.Fatal(first.Next, len(first.Albums))
+	}
+	ui.sortAndPageAlbums(first.Next)
+	if len(ui.Albums) != 1 || ui.Albums[0].SK != "A-48" || ui.Next != "" {
+		t.Fatal(ui.Albums)
+	}
+}

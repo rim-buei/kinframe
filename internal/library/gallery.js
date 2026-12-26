@@ -266,7 +266,8 @@ if ("IntersectionObserver" in window) watchThumbnails();
   setTimeout(refresh, 2000);
 })();
 
-const timeline = (() => {
+function initTimeline() {
+  let disposed = false;
   const albums = document.querySelector(".album-grid");
   const grid = albums || document.querySelector(".media-grid");
   const next = document.querySelector('.pager a[rel="next"]');
@@ -287,6 +288,7 @@ const timeline = (() => {
     if (!response.ok) throw new Error("Timeline unavailable");
     const template = document.createElement("template");
     template.innerHTML = await response.text();
+    if (disposed) return false;
     const fragment = template.content;
     const batch = fragment.querySelector(albums ? ".album-grid" : ".media-grid");
     if (!batch || batch.dataset.context !== grid.dataset.context || batch.dataset.after === grid.dataset.after) {
@@ -322,13 +324,14 @@ const timeline = (() => {
     return true;
   }
   function load() {
+    if (disposed) return Promise.resolve(false);
     if (pending) return pending;
     if (!grid.dataset.after) return Promise.resolve(false);
     if (observer) observer.unobserve(pager);
     nextLabel.textContent = localize("Loading…", "読み込み中…");
     pending = append().then(() => {
       nextLabel.textContent = localize("Load more", "さらに読み込む");
-      if (grid.dataset.after && observer) observer.observe(pager);
+      if (!disposed && grid.dataset.after && observer) observer.observe(pager);
       return true;
     }).catch(() => {
       // Keep the existing grid and selection. Retry only on an explicit click.
@@ -345,7 +348,78 @@ const timeline = (() => {
   nextLabel.textContent = localize("Load more", "さらに読み込む");
   pager.setAttribute("aria-live", "polite");
   if (observer) observer.observe(pager);
-  return {load, hasMore: () => !!grid.dataset.after};
+  return {load, hasMore: () => !!grid.dataset.after, dispose() { disposed = true; observer?.disconnect(); }};
+}
+
+let timeline = initTimeline();
+
+(() => {
+  const input = document.querySelector("#album-search");
+  if (!input) return;
+  const grid = document.querySelector(".album-grid");
+  const status = document.querySelector("#search-status");
+  const sort = document.querySelector("#album-sort");
+  let timer, pending, composing = false;
+
+  async function search() {
+    const term = input.value.trim();
+    if (term === grid.dataset.query) return;
+    const controller = pending = new AbortController();
+    const url = new URL(location.pathname, location.origin);
+    url.searchParams.set("space", input.form.elements.namedItem("space").value);
+    url.searchParams.set("sort", sort.value);
+    if (term) url.searchParams.set("q", term);
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    const loading = setTimeout(() => {
+      if (pending === controller) status.textContent = localize("Searching…", "検索中…");
+    }, 400);
+    try {
+      const response = await fetch(url.href + "&view=albums", {redirect: "error", signal: controller.signal});
+      if (!response.ok) throw new Error();
+      const template = document.createElement("template");
+      template.innerHTML = await response.text();
+      if (pending !== controller) return;
+      const fragment = template.content;
+      const batch = fragment.querySelector(".album-grid");
+      if (!batch || batch.dataset.context !== grid.dataset.context || batch.dataset.query !== term) throw new Error();
+      history.replaceState(history.state, "", url);
+      timeline?.dispose();
+      document.querySelector(".pager")?.remove();
+      for (const node of grid.parentElement.querySelectorAll(".removed")) node.remove();
+      grid.dispatchEvent(new CustomEvent("albums-added", {detail: fragment}));
+      Object.assign(grid.dataset, batch.dataset);
+      grid.replaceChildren(...batch.children);
+      batch.remove();
+      grid.parentElement.append(fragment);
+      timeline = initTimeline();
+      status.textContent = "";
+    } catch {
+      if (pending === controller) status.textContent = localize("Search failed. Press Enter to retry.", "検索できませんでした。Enterで再試行してください。");
+    } finally {
+      clearTimeout(loading);
+      clearTimeout(timeout);
+      if (pending === controller) pending = null;
+    }
+  }
+
+  function schedule(event) {
+    clearTimeout(timer);
+    pending?.abort();
+    pending = null;
+    status.textContent = "";
+    if (!composing && !event.isComposing) timer = setTimeout(search, input.value ? 250 : 0);
+  }
+  input.addEventListener("compositionstart", event => { composing = true; schedule(event); });
+  input.addEventListener("compositionend", event => { composing = false; schedule(event); });
+  input.addEventListener("input", schedule);
+  input.form.addEventListener("submit", event => {
+    if (event.defaultPrevented || sort.value !== sort.querySelector("option[selected]").value) return;
+    event.preventDefault();
+    if (!composing) {
+      clearTimeout(timer);
+      if (!pending) search();
+    }
+  });
 })();
 
 (() => {
@@ -1042,7 +1116,12 @@ const timeline = (() => {
   const order = sort?.querySelector("option[selected]")?.value || "captured";
   const view = query.get("view");
   const sublist = view === "links" || view === "trash";
-  const key = sort ? "list:" + order + ":" + after : (sublist ? view : "album") + ":" + album + ":" + after;
+  const listKey = () => {
+    const params = new URLSearchParams(location.search);
+    const term = params.get("q");
+    return "list:" + order + ":" + (params.get("after") || "") + (term ? ":q:" + term : "");
+  };
+  const key = sort ? null : (sublist ? view : "album") + ":" + album + ":" + after;
   function read(name) {
     try { return JSON.parse(sessionStorage.getItem(prefix + name)); } catch { return null; }
   }
@@ -1080,7 +1159,8 @@ const timeline = (() => {
       const card = event.target.closest(".album-card");
       if (!card) return;
       preferred = card.dataset.key;
-      write("return:" + preferred, {order, after});
+      const params = new URLSearchParams(location.search);
+      write("return:" + preferred, {order, after: params.get("after"), term: params.get("q")});
     });
   } else if (grid) {
     const back = document.querySelector("[data-back-space]");
@@ -1088,6 +1168,7 @@ const timeline = (() => {
     if (back && origin?.order) {
       const url = new URL(back.href);
       url.searchParams.set("sort", origin.order);
+      if (origin.term) url.searchParams.set("q", origin.term);
       if (origin.after) url.searchParams.set("after", origin.after);
       back.href = url.href;
     }
@@ -1105,11 +1186,12 @@ const timeline = (() => {
   };
   window.addEventListener("pagehide", () => {
     if (location.hash === "#members" || query.has("export")) return;
-    if (scrollY <= 0) return write(key, null);
+    const positionKey = sort ? listKey() : key;
+    if (scrollY <= 0) return write(positionKey, null);
     const nodes = [...cards];
     let index = nodes.findIndex(node => node.dataset.key === preferred && visible(node));
     if (index < 0) index = nodes.findIndex(visible);
-    if (index < 0) return write(key, {y: scrollY});
+    if (index < 0) return write(positionKey, {y: scrollY});
     // Neighbours keep the same row in view if an edit removes the anchor.
     const anchors = [index, index + 1, index - 1].map(i => nodes[i]).filter(Boolean)
       .map(node => ({id: node.dataset.key, top: node.getBoundingClientRect().top}));
@@ -1117,13 +1199,13 @@ const timeline = (() => {
     // anchor so the browser won't clamp the restored scroll position.
     let through = index;
     while (through + 1 < nodes.length && visible(nodes[through + 1])) through++;
-    write(key, {through, anchors, y: scrollY});
+    write(positionKey, {through, anchors, y: scrollY});
   });
 
   window.addEventListener("pageshow", async event => {
     if (sort) sort.value = order;
     if (event.persisted || location.hash || query.has("export")) return;
-    const saved = read(key);
+    const saved = read(sort ? listKey() : key);
     if (!saved) return;
     const stop = new AbortController();
     const cancel = () => stop.abort();
