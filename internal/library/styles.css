@@ -134,7 +134,7 @@ summary:has(> .action-icon) { list-style: none; }
 .centered { display: grid; min-height: 100dvh; place-items: center; padding: 24px; }
 .welcome { width: min(100%, 350px); text-align: center; margin-bottom: 8vh; }
 .welcome .brand { font-size: 25px; }
-.welcome .brand svg { width: 33px; height: 33px; }
+.welcome .brand img { width: 33px; height: 33px; }
 .welcome h1 { font-size: 28px; margin-top: 40px; }
 .welcome p:not(.flash) { color: var(--muted); }
 .login-actions, .welcome .btn { margin-top: 30px; }
