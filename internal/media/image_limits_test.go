@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"testing"
 )
@@ -59,5 +60,34 @@ func TestPanoramaAndCancelledDecode(t *testing.T) {
 	cancel()
 	if _, _, _, _, err := ProcessFile(ctx, nil, 0, KindPhoto, ""); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
+	}
+}
+
+func TestPanoramaLimits(t *testing.T) {
+	for _, tc := range []struct {
+		w, h int
+		want error
+	}{
+		{20000, 4000, nil}, {4000, 20001, largeImage}, {32768, 1000, nil}, {32769, 1000, largeImage},
+		{8000, 6501, largeImage}, {11000, 5500, nil}, {11000, 5501, largeImage},
+	} {
+		if err := checkDimensions("jpeg", tc.w, tc.h); err != tc.want {
+			t.Errorf("%dx%d: %v", tc.w, tc.h, err)
+		}
+	}
+}
+
+func TestPanoramaJPEG(t *testing.T) {
+	for _, size := range []image.Point{{16348, 3802}, {16224, 3764}, {15948, 3656}, {15106, 3784}, {3000, 18000}} {
+		t.Run(size.String(), func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := jpeg.Encode(&buf, image.NewYCbCr(image.Rectangle{Max: size}, image.YCbCrSubsampleRatio420), nil); err != nil {
+				t.Fatal(err)
+			}
+			th, pr, mime := processFixture(t, buf.Bytes(), KindPhoto, "image/jpeg")
+			if mime != "image/jpeg" || max(pr.Width, pr.Height) != 1280 || max(th.Width, th.Height) != 320 {
+				t.Fatalf("%v: %dx%d, %dx%d", size, pr.Width, pr.Height, th.Width, th.Height)
+			}
+		})
 	}
 }

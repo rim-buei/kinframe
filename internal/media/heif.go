@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"os/exec"
+	"strconv"
 	"time"
 
 	"github.com/rim-buei/kinframe/internal/validation"
@@ -28,8 +29,9 @@ func heifType(raw []byte) string {
 func decodeHEIF(ctx context.Context, raw []byte) ([]byte, error) {
 	timeout, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(timeout, "magick", "-limit", "thread", "1", "-limit", "width", "16384", "-limit", "height", "16384",
-		"-limit", "memory", "512MiB", "-limit", "map", "0", "-limit", "disk", "0", "heic:-[0]", "-auto-orient", "-quality", "95", "jpeg:-")
+	edge := strconv.Itoa(maxPanoramaEdge)
+	cmd := exec.CommandContext(timeout, "magick", "-limit", "thread", "1", "-limit", "width", edge, "-limit", "height", edge,
+		"-limit", "memory", "1024MiB", "-limit", "map", "0", "-limit", "disk", "0", "heic:-[0]", "-auto-orient", "-quality", "95", "jpeg:-")
 	cmd.Env = []string{"LANG=C"}
 	cmd.Stdin = bytes.NewReader(raw)
 	out, err := cmd.StdoutPipe()

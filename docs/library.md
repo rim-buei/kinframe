@@ -63,6 +63,10 @@ stay in UTC. If capture metadata is missing, the upload time in UTC
 determines the position. Shared selections keep their original order.
 
 - **Upload** accepts multiple photos and videos, up to the limit shown in the upload panel (100 MiB by default). Oversized files are skipped and listed by name.
+  For JPEG and HEIC/HEIF panoramas with a long side at least twice the short
+  side, the limits are 80 megapixels and 32,768 pixels per side. Other photos
+  are limited to 52 megapixels and 16,384 pixels per side. HEIC/HEIF conversion
+  also depends on available decoder memory.
   Keep the page open while files transfer and previews are prepared.
   The album reopens automatically on success. Use **Retry failed** for
   failed transfers. If processing takes over ten minutes, choose **View

@@ -11,10 +11,12 @@ import (
 )
 
 const (
-	maxImagePixels = 52_000_000
-	maxImageEdge   = 16_384
-	invalidImage   = validation.Error("invalid image")
-	largeImage     = validation.Error("image exceeds 52 megapixels or 16384 pixels per side")
+	maxImagePixels    = 52_000_000
+	maxImageEdge      = 16_384
+	maxPanoramaPixels = 80_000_000
+	maxPanoramaEdge   = 32_768
+	invalidImage      = validation.Error("invalid image")
+	largeImage        = validation.Error("image exceeds pixel or edge limit")
 )
 
 func checkImage(raw []byte) error {
@@ -22,13 +24,27 @@ func checkImage(raw []byte) error {
 	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
 		return invalidImage
 	}
-	if cfg.Width > maxImageEdge || cfg.Height > maxImageEdge || cfg.Width > maxImagePixels/cfg.Height {
-		return largeImage
+	if err := checkDimensions(format, cfg.Width, cfg.Height); err != nil {
+		return err
 	}
 	// For extended WebP, DecodeConfig reports the canvas. The decoder also
 	// allocates from the independent VP8 or VP8L frame dimensions.
 	if format == "webp" && !matchingWebPFrame(raw, cfg) {
 		return invalidImage
+	}
+	return nil
+}
+
+func checkDimensions(format string, width, height int) error {
+	// Phone panoramas can exceed 60 MP. HEIF reaches this check as JPEG.
+	// Keep the tighter limits for other decoders and ordinary aspect ratios.
+	pixels, edge := maxImagePixels, maxImageEdge
+	long, short := max(width, height), min(width, height)
+	if format == "jpeg" && long/short >= 2 {
+		pixels, edge = maxPanoramaPixels, maxPanoramaEdge
+	}
+	if long > edge || long > pixels/short {
+		return largeImage
 	}
 	return nil
 }
