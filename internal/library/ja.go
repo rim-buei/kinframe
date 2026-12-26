@@ -208,7 +208,7 @@ var japanese = map[string]string{
 	"deleting":        "削除中",
 	"editor":          "編集者",
 	"failed":          "失敗",
-	"kinframe home":   "kinframe ホーム",
+	"Kinframe home":   "Kinframe ホーム",
 	"owner":           "所有者",
 
 	"restoring": "復元中",

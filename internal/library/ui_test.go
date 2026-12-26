@@ -125,7 +125,7 @@ func TestProxyMount(t *testing.T) {
 	a := app{prefix: "/photos", origin: "https://example.com"}
 	w := httptest.NewRecorder()
 	a.ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
-	for _, s := range []string{`href="/photos/icon-180.png"`, `href="/photos/site.webmanifest"`, `href="/photos/favicon.svg"`, `src="/photos/favicon.svg"`, `href="/photos/styles.css"`, `href="/photos/login?invite=`, `href="/photos/"`} {
+	for _, s := range []string{`href="/photos/icon-180.png"`, `href="/photos/site.webmanifest"`, `href="/photos/favicon.svg"`, `src="/photos/favicon.svg"`, `>Kinframe</a>`, `href="/photos/styles.css"`, `href="/photos/login?invite=`, `href="/photos/"`} {
 		if !strings.Contains(w.Body.String(), s) {
 			t.Errorf("missing %s", s)
 		}
@@ -135,7 +135,7 @@ func TestProxyMount(t *testing.T) {
 	if err := a.renderPage(w, ui); err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{`data-share="/photos/?space=S-family&amp;album=A-trip"`, `src="/photos/gallery.js"`, `src="/photos/favicon.svg"`, `action="/photos/"`} {
+	for _, s := range []string{`data-share="/photos/?space=S-family&amp;album=A-trip"`, `src="/photos/gallery.js"`, `src="/photos/favicon.svg"`, `>Kinframe</a>`, `action="/photos/"`} {
 		if !strings.Contains(w.Body.String(), s) {
 			t.Errorf("missing %s", s)
 		}
