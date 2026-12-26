@@ -124,6 +124,7 @@ var japanese = map[string]string{
 	"New album":     "新規アルバム",
 	"New links expire after 14 days. Revoking a selection leaves album access and the album cover setting unchanged.": "新しいリンクの有効期限は14日間です。リンクを無効にしても、アルバムのアクセス権やカバー設定は変わりません。",
 	"New space":                      "新規スペース",
+	"Back to top":                    "先頭に戻る",
 	"First page":                     "最初のページ",
 	"No albums on this page.":        "このページにアルバムはありません。",
 	"No spaces on this page.":        "このページにスペースはありません。",

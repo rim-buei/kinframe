@@ -97,6 +97,24 @@ for (const element of document.querySelectorAll("time[data-expiry], time[data-ar
   });
 })();
 
+(() => {
+  const button = document.querySelector("#back-to-top");
+  if (!button) return;
+  function update() {
+    const hidden = window.scrollY < Math.min(window.innerHeight * 0.8, 600);
+    if (button.hidden !== hidden) button.hidden = hidden;
+  }
+  window.addEventListener("scroll", update, {passive: true});
+  window.addEventListener("resize", update);
+  window.addEventListener("pageshow", update);
+  update();
+  button.onclick = () => {
+    document.querySelector(".mast").focus({preventScroll: true});
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({top: 0, behavior: reduced ? "instant" : "smooth"});
+  };
+})();
+
 // One live region for transient feedback. Keep errors that require action
 // and ongoing jobs next to their controls.
 const notice = document.querySelector("#notice");

@@ -5,6 +5,7 @@
 {{define "icons"}}
 <svg class="icon-library" width="0" height="0" aria-hidden="true">
   <defs>
+    <g id="icon-up"><path d="M12 20V4M5 11l7-7 7 7"/></g>
     <g id="icon-search"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></g>
     <g id="icon-link"><path d="m9 15 6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2"/></g>
     <g id="icon-trash"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></g>
@@ -44,7 +45,7 @@
   {{template "logo"}}kinframe</a>{{end -}}
 
 {{define "header"}}
-<header class="mast">
+<header class="mast" tabindex="-1">
   <div class="wrap">
     {{template "brand" .}}
     <details class="account">
@@ -174,6 +175,7 @@
   {{end}}
   {{template "pager" .}}
 </main>
+<button type="button" id="back-to-top" hidden aria-label="{{t "Back to top"}}" title="{{t "Back to top"}}">{{template "icon" "up"}}</button>
 {{end}}
 </body>
 </html>

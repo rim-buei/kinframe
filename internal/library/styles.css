@@ -577,6 +577,15 @@ summary.member-line:hover strong { text-decoration: underline; }
 .media-day label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-height: 44px; }
 .media-day label:has(:disabled), .media-day input:disabled { cursor: default; }
 .media-day input:disabled { opacity: .4; }
+#back-to-top {
+  position: fixed; z-index: 3;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  width: 46px; height: 46px; padding: 0; border-radius: 50%;
+  box-shadow: 0 2px 12px #1113, 0 0 0 1px #fff6;
+}
+#back-to-top .action-icon { width: 22px; height: 22px; }
+#notice:not(:empty) ~ #back-to-top { visibility: hidden; }
 #notice:not(:empty) {
   position: fixed; z-index: 7; left: 50%; bottom: max(24px, env(safe-area-inset-bottom));
   transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);

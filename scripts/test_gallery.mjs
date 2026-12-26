@@ -4,14 +4,15 @@ import {test} from "node:test";
 import vm from "node:vm";
 
 const script = readFileSync(new URL("../internal/library/gallery.js", import.meta.url), "utf8");
-function gallery() {
+function gallery({button, reduced = false} = {}) {
   const window = new EventTarget(), grid = new EventTarget(), viewer = new EventTarget();
+  Object.assign(window, {innerHeight: 800, scrollY: 0});
   const timers = [], storage = new Map();
   let intersect, reloads = 0;
   const document = Object.assign(new EventTarget(), {
     documentElement: {lang: "en"},
     querySelectorAll: () => [], getElementsByClassName: () => [],
-    querySelector: name => ({".media-grid": grid, ".viewer": viewer,
+    querySelector: name => ({"#back-to-top": button, ".mast": {focus() {}}, ".media-grid": grid, ".viewer": viewer,
       "main[data-browse]": {dataset: {browse: "scope"}}})[name]
   });
   grid.dataset = {};
@@ -22,7 +23,7 @@ function gallery() {
   const location = new URL("https://example.org/?album=A-one");
   location.reload = () => reloads++;
   vm.runInNewContext(script, {window, document, location, URL, URLSearchParams,
-    navigator: {onLine:true}, matchMedia: () => ({}), IntersectionObserver: window.IntersectionObserver,
+    navigator: {onLine:true}, matchMedia: query => ({matches: reduced && query.includes("prefers-reduced-motion")}), IntersectionObserver: window.IntersectionObserver,
     sessionStorage: {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)},
     setTimeout: fn => timers.push(fn)});
   function append() {
@@ -60,4 +61,20 @@ test("a restored history entry refreshes after a move", () => {
   document.dispatchEvent(new Event("media-moved"));
   restore();
   assert.equal(reloads(), 1);
+});
+
+test("back to top appears after scrolling and respects reduced motion", () => {
+  for (const reduced of [false, true]) {
+    const button = {};
+    const {window} = gallery({button, reduced});
+    assert.equal(button.hidden, true);
+    window.scrollY = 1800;
+    window.dispatchEvent(new Event("scroll"));
+    assert.equal(button.hidden, false);
+    let target;
+    window.scrollTo = options => { target = options; };
+    button.onclick();
+    assert.equal(target.top, 0);
+    assert.equal(target.behavior, reduced ? "instant" : "smooth");
+  }
 });
