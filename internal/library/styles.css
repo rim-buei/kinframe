@@ -17,10 +17,22 @@
   --danger: #ad2828;
   --radius: 8px;
   --gutter: clamp(18px, 5vw, 84px);
-  font: 15px/1.55 system-ui, sans-serif;
+  --text: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", sans-serif;
+  --display: "Avenir Next", "Segoe UI", var(--text);
+  --title-spacing: -.025em;
+  --label-spacing: -.01em;
+  font: 100%/1.55 var(--text);
   color: var(--ink);
   background: var(--paper);
   accent-color: var(--ink);
+}
+/* Give Japanese headings room for full-width glyphs. */
+:root:lang(ja) {
+  --text: "Hiragino Sans", "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", system-ui, sans-serif;
+  --title-spacing: .01em;
+  --label-spacing: .015em;
+  line-height: 1.7;
+  line-break: strict;
 }
 * { box-sizing: border-box; }
 body, h1, h2, h3, p, figure, ul, ol, fieldset { margin: 0; padding: 0; }
@@ -31,7 +43,7 @@ a:hover { text-decoration: underline; text-underline-offset: 4px; }
 dialog { background: var(--panel); color: var(--ink); }
 button, input, select { font: inherit; color: inherit; max-width: 100%; min-width: 0; }
 button, summary, select, input[type=checkbox], input[type=file], label:has(input[type=checkbox]) { cursor: pointer; }
-summary { width: fit-content; padding-block: 10px; font-weight: 550; }
+summary { width: fit-content; padding-block: 10px; font-weight: 600; }
 summary::-webkit-details-marker { display: none; }
 button, .btn, .primary, .outline, .login-actions a {
   display: inline-flex;
@@ -45,7 +57,7 @@ button, .btn, .primary, .outline, .login-actions a {
   background: var(--ink);
   color: var(--paper);
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 600;
   line-height: 1.4;
   list-style: none;
 }
@@ -64,9 +76,11 @@ input:not([type=checkbox],[type=radio]), select {
 }
 input[type=checkbox] { width: 18px; height: 18px; vertical-align: middle; margin: 0 5px 0 0; }
 label input:not([type=checkbox],[type=radio]) { display: block; width: 100%; margin-top: 6px; }
-h1, h2, h3, strong { font-weight: 600; line-height: 1.25; }
-h1 { font-size: clamp(26px, 3vw, 38px); letter-spacing: -.04em; }
-h2 { font-size: 21px; letter-spacing: -.025em; margin: 40px 0 16px; }
+h1, h2, h3, strong { font-weight: 600; line-height: 1.4; }
+h1, h2, h3 { font-family: var(--display); letter-spacing: var(--title-spacing); }
+h1 { font-size: clamp(1.6875rem, 3vw, 2.375rem); line-height: 1.3; }
+h1:lang(en) { font-weight: 700; }
+h2 { font-size: 1.375rem; margin: 40px 0 16px; }
 h3 { font-size: 18px; }
 p { margin-block: 10px; }
 .meta, .muted, .page-lead, .album-info, .role-tag, .archive-hint, small, time, #upload-help {
@@ -82,7 +96,7 @@ p { margin-block: 10px; }
 main.wrap { padding-block: clamp(30px, 4vw, 60px) 80px; }
 .mast { border-bottom: 1px solid var(--line); }
 .mast .wrap { display: flex; justify-content: space-between; align-items: center; gap: 16px; height: 72px; }
-.brand { display: inline-flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 680; letter-spacing: -.055em; }
+.brand { display: inline-flex; align-items: center; gap: 8px; font-family: var(--display); font-size: 1.4375rem; font-weight: 700; letter-spacing: -.035em; line-height: 1.2; }
 .brand:hover { text-decoration: none; }
 .account { position: relative; min-width: 0; }
 .account summary { display: flex; align-items: center; gap: 8px; font-size: 14px; max-width: 100%; }
@@ -152,11 +166,11 @@ summary:has(> .action-icon) { list-style: none; }
 .empty-trash[open] > summary { color: var(--danger); border-color: currentColor; }
 .removed .stack { margin-top: 12px; align-items: end; }
 .removed form { margin-top: 10px; }
-.tabs { gap: clamp(14px, 2.4vw, 30px); font-size: 14px; }
+.tabs { gap: clamp(14px, 2.4vw, 30px); font-size: .9375rem; }
 .tabs { margin-bottom: 26px; border-bottom: 1px solid var(--line); }
 .tabs a { color: var(--muted); padding: 12px 0; border-bottom: 2px solid transparent; font-weight: 500; }
 .tabs a:hover { color: var(--ink); text-decoration: none; }
-.tabs span { font-size: 12px; margin-left: 4px; color: var(--muted); }
+.tabs span { font-size: 13px; margin-left: 4px; color: var(--muted); }
 .tabs a:last-child[href$="/trash"] { margin-left: auto; }
 .space:not(:has(#members:target)) [href="#albums"], .space:has(#members:target) [href="#members"] { color: var(--ink); border-color: currentColor; }
 #members, #albums { scroll-margin-top: 22rem; }
@@ -164,7 +178,7 @@ summary:has(> .action-icon) { list-style: none; }
 .danger-zone { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 14px; }
 .album-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,245px),1fr)); gap: 32px 20px; list-style: none; }
 .album-card { display: grid; gap: 5px; align-content: start; position: relative; min-width: 0; }
-.album-card strong { font-size: 17px; letter-spacing: -.02em; }
+.album-card strong { font: 600 1.125rem/1.4 var(--display); letter-spacing: var(--label-spacing); }
 .album-info { text-wrap: balance; }
 .album-card img {
   width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px;
@@ -194,7 +208,7 @@ input::file-selector-button { color: var(--ink); background: var(--paper); borde
 #selection-progress::backdrop { background: #1117; }
 #selection-progress p { margin: 0; }
 #selection-progress button { margin-top: 16px; width: 100%; }
-#selection output { margin-right: auto; font-variant-numeric: tabular-nums; font-weight: 550; }
+#selection output { margin-right: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
 #selection > button, #selection-actions button { min-height: 44px; padding: 8px 12px; }
 #selection > .ghost, #selection-actions .ghost { border-color: transparent; }
 #selection [data-actions] { display: none; }
@@ -277,7 +291,7 @@ html:has(#photo-sheet[open]) { overflow: hidden; }
 #photo-sheet .menu button { display: flex; justify-content: flex-start; }
 #photo-sheet > form { margin-top: 8px; }
 .photo-actions .menu button { display: flex; justify-content: flex-start; }
-.photo-actions .menu strong { display: block; padding: 5px 10px; font-size: 12px; }
+.photo-actions .menu strong { display: block; padding: 5px 10px; font-size: 13px; }
 .selectable .media-item > a, .pick {
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
 }
@@ -363,10 +377,10 @@ html:has(.viewer[open]) { overflow: hidden; }
 }
 @media (max-width: 760px) {
   .mast .wrap { height: 62px; }
-  .brand { font-size: 20px; }
+  .brand { font-size: 1.3125rem; }
   .album-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px 12px; }
-  .album-card strong { font-size: 15px; }
-  .album-info { font-size: 12px; }
+  .album-card strong { font-size: 1rem; }
+  .album-info { font-size: .8125rem; }
   .media-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; }
   .album-header .heading:has(.gallery-trash) {
     grid-template-columns: auto auto minmax(0, 1fr);
@@ -380,7 +394,7 @@ html:has(.viewer[open]) { overflow: hidden; }
   .album-header .gallery-trash { grid-row: 2; grid-column: -2; font-size: 13px; gap: 4px; }
   .album-header .heading:has(.gallery-trash) :is(.upload-panel, .settings-panel) { grid-row: 3; margin-top: 0; }
   .upload-panel, .create form { padding: 14px; }
-  .tabs { font-size: 13px; }
+
   .upload-panel input[type=file] { flex-basis: 100%; }
   .outline, .primary { padding-inline: 12px; }
   .viewer { padding: 6px; }
@@ -390,7 +404,7 @@ html:has(.viewer[open]) { overflow: hidden; }
 @media (max-width: 40rem) {
   .photo-actions { inset: 4px 4px auto; }
   .photo-actions > summary { width: 30px; height: 30px; }
-  .video-tile span { font-size: 11px; left: 4px; bottom: 4px; padding: 2px 4px; }
+  .video-tile span { font-size: 12px; left: 4px; bottom: 4px; padding: 2px 4px; }
 }
 @media (max-width: 390px) {
   [data-share-toggle], .viewer-bar [data-save-current] { gap: 5px; padding-inline: 7px; }
@@ -416,7 +430,7 @@ html:has(.viewer[open]) { overflow: hidden; }
 :is(#save-files, #date-editor, #move-items, #confirmation)::backdrop { background: #1117; }
 :is(#save-files, #date-editor, #move-items, #confirmation) h2 { margin: 0; }
 #confirmation p { white-space: pre-line; margin-block: 14px; }
-#confirmation label { font-size: 14px; font-weight: 550; }
+#confirmation label { font-size: 14px; font-weight: 600; }
 #confirmation input { width: 100%; font-size: 16px; font-weight: 400; }
 #confirmation .stack { margin-top: 22px; justify-content: flex-end; }
 #confirmation button { min-height: 44px; }
@@ -567,7 +581,7 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
 .invite-form:not(:has([value=admin]:checked)) [data-role=admin] { display: none; }
 .invite-result { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .invite-result .stack { margin: 6px 0; }
-.invite-result label, .member-line strong { font-weight: 550; }
+.invite-result label, .member-line strong { font-weight: 600; }
 .roster { margin-top: 32px; }
 .roster > :is(div,details) { border-bottom: 1px solid var(--line); }
 .member-line, .member-actions { display: flex; align-items: center; gap: 14px; }
@@ -593,7 +607,7 @@ summary.member-line:hover strong { text-decoration: underline; }
   .invite-form { grid-template-columns: 1fr; }
 }
 
-.media-day { grid-column: 1 / -1; margin: 20px 0 6px; font-size: 16px; }
+.media-day { grid-column: 1 / -1; margin: 20px 0 6px; font-size: 1.0625rem; letter-spacing: var(--label-spacing); }
 .media-day:first-child { margin-top: 0; }
 .media-day time { color: inherit; font: inherit; }
 .media-day label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-height: 44px; }
@@ -621,7 +635,7 @@ summary.member-line:hover strong { text-decoration: underline; }
 #date-editor input[type=radio] { margin: 0; width: 18px; height: 18px; }
 #date-editor fieldset { border: 0; min-width: 0; }
 #date-editor legend:not(:empty) { padding-bottom: 8px; }
-#date-editor fieldset label { display: block; font-size: 14px; font-weight: 550; }
+#date-editor fieldset label { display: block; font-size: 14px; font-weight: 600; }
 #date-editor fieldset input { display: block; width: 100%; margin-top: 4px; font-size: 16px; font-weight: 400; }
 .clock-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; margin-top: 8px; }
 #date-editor output:not(:empty) { display: block; margin-top: 10px; font-variant-numeric: tabular-nums; }
