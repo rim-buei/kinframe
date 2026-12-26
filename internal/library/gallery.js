@@ -182,6 +182,61 @@ function onMedia(callback) {
   grid.addEventListener("media-added", event => callback(event.detail));
 }
 
+// A failed lazy image can stay broken across dialog closes and history restores.
+// Retry the authenticated URL, never a previously signed S3 redirect.
+function watchThumbnails() {
+  const viewer = document.querySelector(".viewer");
+  const visible = new Set();
+  const attempts = new WeakMap();
+  const waiting = new Set();
+  const active = () => !document.hidden && !viewer?.open && navigator.onLine !== false;
+  function check(img) {
+    if (!active() || !visible.has(img) || waiting.has(img)) return;
+    // Resume lazy loads that did not start while the gallery was covered.
+    if (!img.complete) {
+      img.loading = "eager";
+      return;
+    }
+    const n = attempts.get(img) || 0;
+    if (img.naturalWidth || n >= 3) return;
+    waiting.add(img);
+    setTimeout(() => {
+      waiting.delete(img);
+      if (!active() || !visible.has(img) || !img.complete || img.naturalWidth) return;
+      attempts.set(img, n + 1);
+      const url = new URL(img.src);
+      url.searchParams.set("retry", String(Date.now()));
+      img.src = url.href;
+    }, 500 * 3 ** n + Math.random() * 750);
+  }
+  const observer = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (isIntersecting) {
+        visible.add(target);
+        check(target);
+      } else visible.delete(target);
+    }
+  });
+  function observe(root) {
+    for (const img of root.querySelectorAll(".media-item img, .album-card img")) {
+      img.addEventListener("error", () => check(img));
+      img.addEventListener("load", () => attempts.delete(img));
+      observer.observe(img);
+    }
+  }
+  observe(document);
+  document.querySelector(".media-grid")?.addEventListener("media-added", event => observe(event.detail));
+  const resume = () => visible.forEach(check);
+  viewer?.addEventListener("close", resume);
+  window.addEventListener("pageshow", resume);
+  document.addEventListener("visibilitychange", resume);
+  window.addEventListener("online", () => {
+    visible.forEach(img => attempts.delete(img));
+    resume();
+  });
+}
+if ("IntersectionObserver" in window) watchThumbnails();
+
 const timeline = (() => {
   const grid = document.querySelector(".media-grid");
   const next = document.querySelector('.pager a[rel="next"]');
@@ -435,6 +490,8 @@ const timeline = (() => {
     if (viewer.open) return;
     request++;
     stopVideo();
+    image.hidden = true;
+    image.removeAttribute("src");
     toggleInfo(false);
     links[current]?.scrollIntoView({block: "nearest"});
   });
@@ -630,11 +687,14 @@ const timeline = (() => {
     try {
       response = await fetch(location.href, {method: "POST", body, redirect: "error", signal: AbortSignal.timeout?.(35000)});
     } catch { /* The connection may have closed after a successful write. */ }
+    const completed = Number(response?.headers.get("X-Selection-Completed") || 0);
+    if (action === "move" && (response?.status === 204 || completed > 0)) {
+      document.dispatchEvent(new Event("media-moved"));
+    }
     if (response?.status === 204) {
       location.assign(dest.href);
       return;
     }
-    const completed = Number(response?.headers.get("X-Selection-Completed") || 0);
     if (completed > 0 && completed < ids.length) {
       partial = true;
       const done = new Set(ids.slice(0, completed));
@@ -952,6 +1012,15 @@ const timeline = (() => {
   function write(name, value) {
     try { sessionStorage.setItem(prefix + name, JSON.stringify(value)); } catch { /* Storage may be disabled. */ }
   }
+
+  // A history snapshot may still reference media under its old album key.
+  const lastMove = read("lastMove");
+  document.addEventListener("media-moved", () => write("lastMove", Date.now()));
+  window.addEventListener("pageshow", event => {
+    if (event.persisted && lastMove !== read("lastMove")) {
+      location.reload();
+    }
+  });
 
   // The links cursor contains another selection's token. Keep it out of
   // the preview URL, even when someone copies the address bar directly.

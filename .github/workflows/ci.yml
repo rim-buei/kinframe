@@ -57,7 +57,7 @@ jobs:
         run: |
           bash scripts/test_cloud.sh
           for file in internal/library/*.js; do node --check "$file"; done
-          node --test scripts/test_zip.mjs
+          node --test scripts/test_zip.mjs scripts/test_gallery.mjs
       - run: docker build --platform linux/arm64 --provenance=false -f Dockerfile.lambda -t kinframe:lambda-ci .
 
   terraform:
