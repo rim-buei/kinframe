@@ -3,92 +3,85 @@ package library
 import (
 	"archive/zip"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/storage"
 )
 
-const selectionLimit = 48
+const selectionLimit = 200
 const exportLimit = 300 << 20
+
+// A move needs two writes per item plus the membership, both albums and
+// space usage. Trash and date edits need one per item plus two fixed writes.
+const moveBatch = (100 - 4) / 2
+const editBatch = 100 - 2
+
+// Preserve selection order and bound concurrent reads on the web request.
+func (a *app) selectedMedia(ctx context.Context, album string, ids []string, skipMissing bool) ([]mediaItem, error) {
+	if len(ids) == 0 || len(ids) > selectionLimit {
+		return nil, invalid
+	}
+	seen := map[string]bool{}
+	for _, sk := range ids {
+		if seen[sk] || !strings.HasPrefix(sk, "M-") || len(sk) < 3 {
+			return nil, invalid
+		}
+		seen[sk] = true
+	}
+	rows := make([]mediaItem, len(ids))
+	errs := make([]error, len(ids))
+	var wg sync.WaitGroup
+	const parallel = 8
+	for i := range min(parallel, len(ids)) {
+		wg.Go(func() {
+			for j := i; j < len(ids); j += parallel {
+				rows[j], errs[j] = get[mediaItem](ctx, a, album, ids[j])
+			}
+		})
+	}
+	wg.Wait()
+	ready := rows[:0]
+	for i, m := range rows {
+		if skipMissing && errors.Is(errs[i], missing) {
+			continue
+		}
+		if errs[i] != nil {
+			return nil, errs[i]
+		}
+		if m.State != stateReady {
+			if skipMissing {
+				continue
+			}
+			return nil, denied
+		}
+		ready = append(ready, m)
+	}
+	return ready, nil
+}
 
 func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, action string) error {
 	ctx := r.Context()
 	al := ui.Album
 	items := r.PostForm["item"]
-	if !al.OriginalsAvailable() || len(items) == 0 || len(items) > selectionLimit {
+	if !al.OriginalsAvailable() {
 		return invalid
 	}
 	if (!ui.Edit || al.State != stateHot) && action != "zip" && action != "share-selection" {
 		return denied
 	}
-	al.touch()
-	if action == "move" || action == "trash" {
-		al.LastMediaChangeAt = now()
-		al.CaptureDates = nil
-	}
-	writes := []item{checkRevision(ui.Space), &al}
-	target := r.PostFormValue("target")
-	if action == "move" {
-		if len(target) < 3 || target[:2] != "A-" || target == al.SK {
-			return invalid
-		}
-		dest, err := get[album](ctx, a, al.Space, target)
-		if err != nil {
-			return err
-		}
-		if dest.State != stateHot {
-			return denied
-		}
-		dest.touch()
-		dest.CaptureDates = nil
-		dest.LastMediaChangeAt = now()
-		writes = append(writes, dest)
-	}
-	seen := map[string]bool{}
-	var size int64
-	for _, sk := range items {
-		if seen[sk] || len(sk) < 3 || sk[:2] != "M-" {
-			return invalid
-		}
-		seen[sk] = true
-		m, err := get[mediaItem](ctx, a, al.SK, sk)
-		if err != nil {
-			return err
-		}
-		if m.State != stateReady {
-			return denied
-		}
-		switch action {
-		case "share-selection":
-			continue
-		case "zip":
-			size += m.Size
-			continue
-		case "move":
-			moved := m
-			moved.PK = target
-			moved.Album = target
-			moved.Rev = 0
-			m.remove = true
-			writes = append(writes, moved)
-		case "trash":
-			m.State = stateTrash
-			m.TrashRev = al.Rev + 1
-			m.schedule(30 * 86400)
-		default:
-			return invalid
-		}
-		if al.Cover == sk {
-			al.setCover("")
-		}
-		writes = append(writes, m)
+	rows, err := a.selectedMedia(ctx, al.SK, items, false)
+	if err != nil {
+		return err
 	}
 	path := ui.Path
 	if action == "share-selection" {
@@ -100,7 +93,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		return a.redirect(w, r, path+"&set="+token+"#share")
 	}
 	if action == "zip" {
-		if size > exportLimit {
+		if !fitsExport(rows) {
 			return invalid
 		}
 		job := exportJob{task: task{metadata: metadata{PK: al.SK, SK: "Z-" + id(), Expires: now() + 3600}, Space: al.Space, State: stateExport}, User: ui.User.User, Items: items}
@@ -110,15 +103,85 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		}
 		a.notify(ctx, job)
 		path += "&export=" + job.SK
-	} else if action == "move" {
-		// Invalidate any concurrent initial count spanning both albums.
-		if err := a.commit(ctx, al.Space, spaceUsage{}, writes...); err != nil {
-			return err
-		}
-	} else if err := a.save(ctx, writes...); err != nil {
-		return err
+	} else {
+		return a.writeSelection(w, r, ui, action, rows)
 	}
 	return a.redirect(w, r, path)
+}
+
+// Validate the complete selection first. Each committed prefix is independent,
+// and later batches must still match both album and membership revisions.
+func (a *app) writeSelection(w http.ResponseWriter, r *http.Request, ui screen, action string, rows []mediaItem) error {
+	ctx := r.Context()
+	al := ui.Album
+	var dest album
+	batch := editBatch
+	space := ""
+	switch action {
+	case "move":
+		target := r.PostFormValue("target")
+		if len(target) < 3 || !strings.HasPrefix(target, "A-") || target == al.SK {
+			return invalid
+		}
+		var err error
+		dest, err = get[album](ctx, a, al.Space, target)
+		if err != nil {
+			return err
+		}
+		if dest.State != stateHot {
+			return denied
+		}
+		batch = moveBatch
+		space = al.Space
+	case "trash", "edit-date":
+	default:
+		return invalid
+	}
+	for start := 0; start < len(rows); start += batch {
+		end := min(start+batch, len(rows))
+		al.CaptureDates = nil
+		if action != "edit-date" {
+			al.touch()
+			al.LastMediaChangeAt = now()
+		}
+		writes := []item{checkRevision(ui.Space), &al}
+		if action == "move" {
+			dest.touch()
+			dest.CaptureDates = nil
+			dest.LastMediaChangeAt = now()
+			writes = append(writes, dest)
+		}
+		for _, m := range rows[start:end] {
+			switch action {
+			case "move":
+				moved := m
+				moved.PK, moved.Album, moved.Rev = dest.SK, dest.SK, 0
+				writes = append(writes, moved)
+				m.remove = true
+			case "trash":
+				m.State = stateTrash
+				m.TrashRev = al.Rev + 1
+				m.schedule(30 * 86400)
+			}
+			if action != "edit-date" && al.Cover == m.SK {
+				al.setCover("")
+			}
+			writes = append(writes, m)
+		}
+		if err := a.commit(ctx, space, spaceUsage{}, writes...); err != nil {
+			return err
+		}
+		al.Rev++
+		if action == "move" {
+			dest.Rev++
+		}
+		w.Header().Set("X-Selection-Completed", strconv.Itoa(end))
+	}
+	if r.PostFormValue("batch") == "1" {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+	return a.redirect(w, r, ui.Path)
 }
 
 // Keep large responses out of API Gateway. Check current membership and media
@@ -134,20 +197,22 @@ func (a *app) checkExport(ctx context.Context, job exportJob) ([]mediaItem, erro
 	if !al.OriginalsAvailable() {
 		return nil, denied
 	}
-	var rows []mediaItem
-	var size int64
-	for _, sk := range job.Items {
-		m, err := get[mediaItem](ctx, a, al.SK, sk)
-		if err != nil {
-			return nil, err
-		}
-		size += m.Size
-		if m.State != stateReady || size > exportLimit {
-			return nil, denied
-		}
-		rows = append(rows, m)
+	rows, err := a.selectedMedia(ctx, al.SK, job.Items, false)
+	if err != nil {
+		return nil, err
+	}
+	if !fitsExport(rows) {
+		return nil, denied
 	}
 	return rows, nil
+}
+
+func fitsExport(rows []mediaItem) bool {
+	var size int64
+	for _, m := range rows {
+		size += m.Size
+	}
+	return size <= exportLimit
 }
 
 // Reserve original download names before assigning suffixes, including

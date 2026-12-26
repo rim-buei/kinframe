@@ -1,9 +1,9 @@
 package library
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -26,37 +26,25 @@ func (a *app) editDate(w http.ResponseWriter, r *http.Request, ui screen) error 
 		return denied
 	}
 	ids, revs := r.PostForm["item"], r.PostForm["rev"]
-	if len(ids) == 0 || len(ids) > selectionLimit || len(ids) != len(revs) {
+	if len(ids) != len(revs) {
 		return invalid
 	}
-	rows := make([]mediaItem, 0, len(ids))
-	seen := map[string]bool{}
-	for i, id := range ids {
-		if !strings.HasPrefix(id, "M-") || seen[id] {
-			return invalid
-		}
-		seen[id] = true
-		m, err := get[mediaItem](r.Context(), a, ui.Album.SK, id)
-		if err != nil {
-			return err
-		}
-		if m.State != stateReady || strconv.FormatInt(m.Rev, 10) != revs[i] {
+	rows, err := a.selectedMedia(r.Context(), ui.Album.SK, ids, false)
+	if errors.Is(err, denied) {
+		return staleSelection
+	}
+	if err != nil {
+		return err
+	}
+	for i, m := range rows {
+		if strconv.FormatInt(m.Rev, 10) != revs[i] {
 			return staleSelection
 		}
-		rows = append(rows, m)
 	}
 	if err := adjustDates(rows, r.PostFormValue("mode"), r.PostFormValue("dateTime")); err != nil {
 		return err
 	}
-	ui.Album.CaptureDates = nil
-	writes := []item{checkRevision(ui.Space), ui.Album}
-	for _, m := range rows {
-		writes = append(writes, m)
-	}
-	if err := a.save(r.Context(), writes...); err != nil {
-		return err
-	}
-	return a.redirect(w, r, ui.Path)
+	return a.writeSelection(w, r, ui, "edit-date", rows)
 }
 
 func adjustDates(rows []mediaItem, mode, value string) error {

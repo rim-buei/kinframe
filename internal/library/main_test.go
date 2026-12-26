@@ -810,6 +810,7 @@ func TestCloudWorkflow(t *testing.T) {
 			t.Fatal("queued item not deleted")
 		}
 	})
+	testLargeSelection(t, &a, request)
 }
 
 func TestUploadLimit(t *testing.T) {

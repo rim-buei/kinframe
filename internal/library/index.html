@@ -530,7 +530,11 @@
 {{if .Busy}}<p class="flash">{{t "Processing"}} · <a href="{{.Path}}">{{t "Refresh status"}}</a></p>{{end}}
 </div>
 {{if and (or $readable $dates) .Media}}
-<form method="post" id="selection" class="stack" data-limit="{{selectionLimit}}" data-total="{{.MediaTotal}}">
+<dialog id="selection-progress" aria-labelledby="selection-status">
+  <p id="selection-status" role="status"></p>
+  <button type="button" hidden>{{t "Close"}}</button>
+</dialog>
+<form method="post" data-album="{{.Path}}" id="selection" class="stack" data-limit="{{selectionLimit}}" data-total="{{.MediaTotal}}">
   <button type="reset" class="ghost" data-exit aria-label="{{t "Cancel"}}">
     {{template "icon" "close"}}
   </button>

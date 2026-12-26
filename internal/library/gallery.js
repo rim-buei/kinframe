@@ -596,11 +596,73 @@ const timeline = (() => {
   let anchor = -1;
   let hover = -1;
   let highlighted = [];
+  let partial = false;
+  const progress = document.querySelector("#selection-progress");
+  const status = progress.querySelector("p");
+  const dismiss = progress.querySelector("button");
+  dismiss.onclick = () => progress.close();
+  progress.oncancel = event => { if (dismiss.hidden) event.preventDefault(); };
+
+  // This listener runs after confirmation, including the approved requestSubmit.
+  document.addEventListener("submit", async event => {
+    const source = event.target;
+    const action = event.submitter?.value;
+    if (event.defaultPrevented || !selected.size ||
+        !(source === form && ["move", "trash"].includes(action) ||
+          action === "edit-date" && source.closest("#date-editor"))) return;
+    event.preventDefault();
+    if (progress.open) return;
+    const body = new URLSearchParams(new FormData(source));
+    body.set("action", action);
+    body.set("batch", "1");
+    const ids = body.getAll("item");
+    const receipt = body.get("receipt");
+    // Invalidate a day selection still waiting for the next timeline page.
+    selected = new Set(selected);
+    const dest = new URL(form.dataset.album, location.origin);
+    if (receipt) dest.searchParams.set("receipt", receipt);
+    move?.close();
+    source.closest("dialog")?.close();
+    dismiss.hidden = true;
+    status.textContent = localize("Processing " + ids.length + " items…", ids.length + "件を処理中…");
+    progress.showModal();
+    let response;
+    try {
+      response = await fetch(location.href, {method: "POST", body, redirect: "error", signal: AbortSignal.timeout?.(35000)});
+    } catch { /* The connection may have closed after a successful write. */ }
+    if (response?.status === 204) {
+      location.assign(dest.href);
+      return;
+    }
+    const completed = Number(response?.headers.get("X-Selection-Completed") || 0);
+    if (completed > 0 && completed < ids.length) {
+      partial = true;
+      const done = new Set(ids.slice(0, completed));
+      for (const item of selected) {
+        if (!done.has(item.value)) continue;
+        item.checked = false;
+        item.disabled = true;
+        item.closest("figure").hidden = true;
+      }
+      anchor = items.findLastIndex(item => item.checked);
+      update();
+    }
+    status.textContent = response && response.status < 500
+      ? localize(completed + " of " + ids.length + " completed. The remaining items are still selected. Check the album before retrying.",
+          ids.length + "件中" + completed + "件が完了しました。残りは選択中です。内容を確認してから再試行してください。")
+      : localize("Could not confirm the result. Check the album before retrying.",
+          "処理結果を確認できませんでした。再試行の前にアルバムを確認してください。");
+    dismiss.hidden = false;
+    dismiss.focus();
+  });
+
   function preview(shift) {
     for (const item of highlighted) item.parentElement.classList.remove("preview");
     highlighted = [];
     if (!shift || anchor < 0 || hover < 0) return;
-    highlighted = items.slice(Math.min(anchor, hover), Math.max(anchor, hover) + 1);
+    const range = items.slice(Math.min(anchor, hover), Math.max(anchor, hover) + 1).filter(item => !item.disabled);
+    if (range.filter(item => !selected.has(item)).length > limit - selected.size) return;
+    highlighted = range;
     for (const item of highlighted) item.parentElement.classList.add("preview");
   }
   function refreshGroups() {
@@ -612,13 +674,14 @@ const timeline = (() => {
       const blocked = total - count > remaining;
       box.checked = full;
       box.indeterminate = count > 0 && !full;
-      box.disabled = group.loading || (blocked && !count);
+      box.disabled = partial || group.loading || (blocked && !count);
       if (box === all) {
-        box.parentElement.hidden = !total || total > limit;
+        box.parentElement.hidden = partial || !total || total > limit;
         continue;
       }
       let text = localize(total + (total === 1 ? " item" : " items"), total + "件");
-      if (group.loading) text += localize(" · Loading…", " · 読み込み中…");
+      if (partial) text = "";
+      else if (group.loading) text += localize(" · Loading…", " · 読み込み中…");
       else if (blocked && count) text += localize(" · Clear " + count + " selected", " · 選択中の" + count + "件を解除");
       else if (total > limit) text += localize(" · Select individually (max " + limit + ")", " · 個別に選択（上限" + limit + "件）");
       else if (blocked) text += localize(" · " + remaining + " more allowed", " · 選択できるのはあと" + remaining + "件");
@@ -650,6 +713,7 @@ const timeline = (() => {
     form.dispatchEvent(new CustomEvent("items-selected", {detail: checked}));
     preview(false);
     if (!count) anchor = -1;
+    if (!count && partial) location.replace(form.dataset.album);
     return true;
   }
   function cancel() {
@@ -695,7 +759,7 @@ const timeline = (() => {
 
   function selectRange(start, end, previous) {
     items.forEach((item, i) => {
-      item.checked = previous[i] || (i >= Math.min(start, end) && i <= Math.max(start, end));
+      item.checked = !item.disabled && (previous[i] || (i >= Math.min(start, end) && i <= Math.max(start, end)));
     });
     if (update()) anchor = end;
   }

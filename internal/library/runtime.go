@@ -151,7 +151,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.writeError(w, r, ui, 403)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 16384)
+	r.Body = http.MaxBytesReader(w, r.Body, 32<<10)
 	if err := a.route(w, r, &ui); err != nil {
 		code := 500
 		switch {

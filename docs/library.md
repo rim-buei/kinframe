@@ -67,8 +67,8 @@ determines the position. Shared selections keep their original order.
   failed transfers. If processing takes over ten minutes, choose **View
   album** and check back later. Avoid uploading pending files again.
 - Hover over a thumbnail and check its circle, long-press on a touch
-  screen, or use Tab and Space. You can select up to 48 items as you scroll.
-  **Select all** appears when the album or shared selection has 48 items or fewer.
+  screen, or use Tab and Space. You can select up to 200 items as you scroll.
+  **Select all** appears when the album or shared selection has 200 items or fewer.
   Select a date to include the whole day, even if some thumbnails still need
   to load. If the day exceeds the remaining limit, choose individual items.
   For a partially selected day that cannot fit, the date control clears
@@ -76,6 +76,10 @@ determines the position. Shared selections keep their original order.
   On narrow screens, open **•••** in the selection bar for more actions.
   To move items, choose **Move to album**, pick another active album
   in the same space and confirm with **Move**. Cancel to keep your selection.
+- Moves commit in groups of 48. Trash and capture date edits commit in groups
+  of 98. If a later group fails, completed changes remain in effect and the
+  remaining items stay selected. Clear the selection to refresh the album.
+  If the connection drops, check the album before repeating the operation.
 - Open the **•••** menu on a thumbnail and choose **Set as cover**.
   To return to automatic selection, choose **Reset cover** in album
   settings or in the cover thumbnail’s **•••** menu. Moving or deleting
@@ -120,7 +124,7 @@ only. For damaged entries, repair the archive or upload those files separately.
 
 ### Correct capture dates
 
-Owners, admins and editors can select up to 48 photos or
+Owners, admins and editors can select up to 200 photos or
 videos, then choose **Edit date & time**. Enter a date, time and seconds.
 With multiple items, choose **Shift dates & times** to move the earliest
 item to the new time and keep the intervals between items, or **Set the
@@ -131,13 +135,13 @@ Saving updates the album timeline for everyone. **Restore original dates**
 clears corrections and falls back to the original capture date or UTC upload
 time. Neither operation changes downloaded originals or restarts the
 auto-archive countdown. Archived albums can be edited without restoring them.
-If another edit conflicts, reload and select the items again. No partial
-changes are saved.
+The time shift is calculated across the entire selection before writing any
+batches. If another edit conflicts, review the remaining items before retrying.
 
 ## Share a link or send files
 
 For the full album, choose **Share album → Share link**. To share a selection,
-mark up to 48 items and choose **Share selection**.
+mark up to 200 items and choose **Share selection**.
 Review the selection, then tap **Share link**. This shares a URL. Use
 **Save files** to get the originals.
 

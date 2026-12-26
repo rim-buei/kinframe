@@ -180,6 +180,10 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
   background: white; box-shadow: 0 2px 12px #0002;
   padding: 8px 12px; gap: 6px;
 }
+#selection-progress { max-width: min(400px, 90vw); border: 0; border-radius: 12px; padding: 20px; }
+#selection-progress::backdrop { background: #1117; }
+#selection-progress p { margin: 0; }
+#selection-progress button { margin-top: 16px; width: 100%; }
 #selection output { margin-right: auto; font-variant-numeric: tabular-nums; font-weight: 550; }
 #selection > button, #selection-actions button { min-height: 44px; padding: 8px 12px; }
 #selection > .ghost, #selection-actions .ghost { border-color: transparent; }
