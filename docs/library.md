@@ -233,7 +233,8 @@ can apply even when restoring.
 - **Settings → Move album to trash** moves the entire album,
   including its contents, to trash.
 - **Move to trash** removes items from the gallery. Open
-  **Trash** at the top of the album page to recover them. Restore archived originals
+  **Trash** at the top of the album page, then choose **••• → Recover** on
+  a thumbnail. Restore archived originals
   before managing individual items in trash. After you recover an item,
   the same trash page stays open so you can recover more. Choose **First page**
   to return to the start of a paginated list.

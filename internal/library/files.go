@@ -23,11 +23,12 @@ func (a *app) file(w http.ResponseWriter, r *http.Request, ui screen, sk string)
 	if err != nil {
 		return err
 	}
-	if m.State != stateReady {
+	view := r.URL.Query().Get("view")
+	if m.State != stateReady && !(ui.Edit && m.State == stateTrash && view == "thumb") {
 		return denied
 	}
 	var key string
-	switch r.URL.Query().Get("view") {
+	switch view {
 	case "thumb":
 		key = storage.ThumbKey(m.Space, m.SK)
 	case "preview":
@@ -37,7 +38,7 @@ func (a *app) file(w http.ResponseWriter, r *http.Request, ui screen, sk string)
 			return denied
 		}
 		key = storage.OriginalKey(m.Space, m.SK)
-		if r.URL.Query().Get("view") == "download" {
+		if view == "download" {
 			// Sign the attachment header so large videos stream directly from S3.
 			name := path.Base(strings.ReplaceAll(m.Name, "\\", "/"))
 			disposition := mime.FormatMediaType("attachment", map[string]string{"filename": name})

@@ -627,9 +627,7 @@
 </dialog>
 {{end}}
 {{template "media-grid" .}}
-  <dialog id="photo-sheet">
-    <form method="dialog"><button class="ghost">{{t "Cancel"}}</button></form>
-  </dialog>
+{{template "photo-sheet" .}}
   {{if .Selection}}<div class="pager"><a class="outline" href="{{.Path}}">{{t "View full album"}}{{template "icon" "forward"}}</a></div>{{end}}
   <dialog class="viewer" data-total="{{.MediaTotal}}" data-offset="{{.MediaOffset}}" aria-label="{{t "Media viewer"}}">
     <div class="viewer-bar">
@@ -740,6 +738,12 @@
 {{end}}
 {{end}}
 
+{{define "photo-sheet"}}
+  <dialog id="photo-sheet">
+    <form method="dialog"><button class="ghost">{{t "Cancel"}}</button></form>
+  </dialog>
+{{end}}
+
 {{define "trash"}}
 <a class="back" translate="no" href="{{.Path}}">{{template "icon" "back"}}{{.Album.Name}}</a>
 <h1>{{t "Trash"}}</h1>
@@ -757,28 +761,44 @@
   </form>
 </details>
 {{end}}
+{{if .Media}}
+<section class="media-grid trash-grid">
 {{range .Media}}
-  <article class="removed">
-    <strong translate="no">{{.Name}}</strong>
-    <form method="post" class="stack">
-      <input type="hidden" name="item" value="{{.SK}}">
-      {{if and $.TrashJob.Work ($.TrashJob.Includes .)}}
-        <small>{{t "Processing"}}</small>
-      {{else if eq .State "trash"}}
-        {{if eq $.Album.State "hot"}}
-          <button class="ghost" name="action" value="undo">{{template "icon" "recover"}}{{t "Recover"}}</button>
-          {{if $.Manage}}
-          <details data-delete data-subject="{{.Name}}"><summary>{{template "icon" "trash"}}{{t "Delete forever"}}</summary><p>{{t "Permanent deletion cannot be undone."}}</p>
-            <button class="danger" name="action" value="purge">{{t "Delete forever"}}</button>
-          </details>
+  <figure class="media-item">
+    <div class="trash-tile{{if eq .Kind "video"}} video-tile{{end}}">
+      {{if eq .State "trash"}}
+      <img loading="lazy" translate="no" alt="{{.Name}}" src="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb">
+      {{if eq .Kind "video"}}<span>{{template "icon" "play"}}{{t "Video"}}</span>{{end}}
+      {{else}}<small>{{t "Deletion failed"}}</small>{{end}}
+    </div>
+    <details class="photo-actions" name="photo-actions">
+      <summary aria-label="{{t "Options for"}} {{.Name}}">{{template "icon" "more"}}</summary>
+      <div class="menu">
+        <strong translate="no">{{.Name}}</strong>
+        <form method="post">
+          <input type="hidden" name="item" value="{{.SK}}">
+          {{if and $.TrashJob.Work ($.TrashJob.Includes .)}}
+            <small>{{t "Processing"}}</small>
+          {{else if eq .State "trash"}}
+            {{if eq $.Album.State "hot"}}
+              <button class="ghost" name="action" value="undo">{{template "icon" "recover"}}{{t "Recover"}}</button>
+              {{if $.Manage}}
+              <details data-delete data-subject="{{.Name}}"><summary>{{template "icon" "trash"}}{{t "Delete forever"}}</summary><p>{{t "Permanent deletion cannot be undone."}}</p>
+                <button class="danger" name="action" value="purge">{{t "Delete forever"}}</button>
+              </details>
+              {{end}}
+            {{else}}<small>{{t "Restore the album to manage this item."}}</small>{{end}}
+          {{else if eq .State "purge-failed"}}
+            <small>{{t "Deletion failed"}}</small>
+            {{if $.Manage}}<button class="danger" name="action" value="cleanup" data-subject="{{.Name}}" data-confirm="{{t "Permanent deletion cannot be undone."}}">{{t "Retry deletion"}}</button>{{end}}
           {{end}}
-        {{else}}<small>{{t "Restore the album to manage this item."}}</small>{{end}}
-      {{else if eq .State "purge-failed"}}
-        <small>{{t "Deletion failed"}}</small>
-        {{if $.Manage}}<button class="danger" name="action" value="cleanup" data-subject="{{.Name}}" data-confirm="{{t "Permanent deletion cannot be undone."}}">{{t "Retry deletion"}}</button>{{end}}
-      {{end}}
-    </form>
-  </article>
+        </form>
+      </div>
+    </details>
+  </figure>
+{{end}}
+</section>
+{{template "photo-sheet" .}}
 {{else}}
   <p class="empty">{{if or .Next .After}}{{t "No deleted items on this page."}}{{else}}{{t "No deleted items."}}{{end}}</p>
 {{end}}

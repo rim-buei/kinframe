@@ -360,7 +360,9 @@ func TestPermanentDeletionPrompts(t *testing.T) {
 	ui.Trash, ui.Album = true, al
 	ui.Album.State = stateHot
 	ui.Media = []mediaItem{{task: task{State: stateTrash}, Name: "one.jpg"}}
-	check(`data-delete data-subject="one.jpg"`, `value="purge">Delete forever`, `value="empty-trash">Delete all items forever`)
+	check(`class="media-grid trash-grid"`, `alt="one.jpg"`, `&amp;view=thumb`, `data-delete data-subject="one.jpg"`, `value="purge">Delete forever`, `value="empty-trash">Delete all items forever`)
+	ui.Media[0].Kind = "video"
+	check(`class="trash-tile video-tile"`, `id="photo-sheet"`, `value="undo"`)
 }
 
 func TestRedirectReceipt(t *testing.T) {

@@ -594,6 +594,8 @@ func TestCloudWorkflow(t *testing.T) {
 			if albumDates(to) != (captureDates{}) {
 				t.Fatal("trashed media still contributes to album dates")
 			}
+			request(target+"&file="+signed.ID+"&view=thumb", "", "owner", 302)
+			request(target+"&file="+signed.ID+"&view=preview", "", "owner", 403)
 			request(target+"&file="+signed.ID+"&view=download", "", "owner", 403)
 			request(target+"&view=cover", "", "owner", 200)
 			if strings.Contains(request(target, "", "owner", 200).Body.String(), "trip.jpg") {
