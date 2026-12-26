@@ -1,8 +1,9 @@
 # Screenshot credits
 
-The screenshots show kinframe’s English interface in WebKit with a fictional
-account and sample albums. The desktop and mobile views are shown side by side.
-The video tiles use sample stills.
+The English and Japanese screenshots show Kinframe in WebKit with fictional
+accounts and sample albums. Each README pairs the desktop album list in light
+mode with a mobile gallery in dark mode. The archive view shows the same
+interface with originals in Glacier Deep Archive. Video tiles use sample stills.
 
 Photos from [Unsplash](https://unsplash.com/license), in display order:
 

@@ -13,13 +13,20 @@ switches photo apps or clears their camera roll, the family copy stays in S3.
 
 [Deploy with Terraform](docs/terraform.md) · [Features](#features) · [Storage costs](#storage-costs) · [User guide](docs/library.md)
 
-![Family albums on desktop and a shared trip on mobile](docs/images/hero.jpg)
+![Searchable family albums in light mode on desktop and an Alpine trip in dark mode on mobile](docs/images/hero.jpg)
 
 ## Keep years of originals within budget
 
 Keep this summer’s videos ready to play. Let Kinframe move older albums to
 S3 Glacier Deep Archive automatically. **Photo previews and video stills stay
 online**, so you can browse every year and restore the originals you want by album.
+
+<details>
+<summary>See a family album in Glacier Deep Archive</summary>
+
+![Camping with Dad in dark mode, with four photos and a video preview available before restoration](docs/images/archive.jpg)
+
+</details>
 
 Pay for the storage you use. Kinframe has no library size cap or per-user fee.
 With 90% of originals archived, **100 GB costs about $0.43/month in S3 storage**
