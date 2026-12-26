@@ -64,14 +64,18 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {
 		if err != nil {
 			return err
 		}
+		// Firefox won't retain a no-store SVG favicon for bookmarks.
+		const iconCache = "public, max-age=86400"
 		contentType := "text/javascript"
 		switch r.URL.Path {
 		case "/favicon.svg":
 			contentType = "image/svg+xml"
+			w.Header().Set("Cache-Control", iconCache)
 		case "/site.webmanifest":
 			contentType = "application/manifest+json"
 		case "/icon-180.png", "/icon-192.png", "/icon-512.png":
 			contentType = "image/png"
+			w.Header().Set("Cache-Control", iconCache)
 		case "/styles.css", "/dark.css":
 			contentType = "text/css"
 		}

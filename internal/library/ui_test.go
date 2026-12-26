@@ -98,6 +98,21 @@ func TestPublicAssets(t *testing.T) {
 	}
 }
 
+func TestIconCachePolicy(t *testing.T) {
+	for policy, paths := range map[string][]string{
+		"public, max-age=86400": {"/favicon.svg", "/icon-180.png", "/icon-192.png", "/icon-512.png"},
+		"private, no-store":     {"/", "/styles.css", "/gallery.js", "/site.webmanifest", "/?space=S-test&album=A-test&file=M-test&view=original"},
+	} {
+		for _, path := range paths {
+			w := httptest.NewRecorder()
+			new(app).ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+			if got := w.Result().Header.Get("Cache-Control"); got != policy {
+				t.Errorf("%s: Cache-Control = %q, want %q", path, got, policy)
+			}
+		}
+	}
+}
+
 func TestLoginHTMLResponse(t *testing.T) {
 	w := httptest.NewRecorder()
 	new(app).ServeHTTP(w, httptest.NewRequest("GET", "/", nil))
