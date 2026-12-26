@@ -55,7 +55,7 @@
         {{template "icon" "chevron"}}
       </summary>
       <div class="menu">
-        <form method="post" class="language">
+        <form method="post" class="preferences">
           <label>{{t "Language"}}
             <select name="language">
               <option value="auto">{{t "Browser default"}}</option>
@@ -63,7 +63,14 @@
               <option value="en" lang="en" {{if eq .Preference "en"}}selected{{end}}>English</option>
             </select>
           </label>
-          <button name="action" value="language">{{t "Apply"}}</button>
+          <label>{{t "Appearance"}}
+            <select name="theme">
+              <option value="auto">{{t "System default"}}</option>
+              <option value="light" {{if eq .Theme "light"}}selected{{end}}>{{t "Light"}}</option>
+              <option value="dark" {{if eq .Theme "dark"}}selected{{end}}>{{t "Dark"}}</option>
+            </select>
+          </label>
+          <button name="action" value="preferences">{{t "Apply"}}</button>
         </form>
         <a href="{{$.Prefix}}/?spaces=1">{{t "Switch space"}}</a>
         <form action="{{$.Prefix}}/" method="post"><button name="action" value="logout">{{t "Sign out"}}</button></form>
@@ -76,6 +83,7 @@
 <html lang="{{lang}}">
 <head>
   <meta charset="utf-8">
+  <meta name="color-scheme" content="{{if .Theme}}{{.Theme}}{{else}}light dark{{end}}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title{{if or .Album.SK .Space.SK}} translate="no"{{end}}>{{if .Trash}}{{t "Trash"}} · {{.Album.Name}}{{else if .LinksView}}{{t "Selection links"}} · {{.Album.Name}}{{else if and .Album.SK .Selection}}{{t "Shared selection"}} · {{.Album.Name}}{{else if .SharedAlbum}}{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}}{{else if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}{{t "Invitation"}}{{else if .User.User}}{{t "Your spaces"}}{{else}}{{t "Sign in"}}{{end}} · kinframe</title>
   {{if .SharedAlbum}}
@@ -93,6 +101,7 @@
   <meta name="apple-mobile-web-app-title" content="kinframe">
   <link rel="manifest" href="{{$.Prefix}}/site.webmanifest">
   <link rel="stylesheet" href="{{$.Prefix}}/styles.css">
+  {{if ne .Theme "light"}}<link rel="stylesheet" href="{{$.Prefix}}/dark.css"{{if not .Theme}} media="(prefers-color-scheme: dark)"{{end}}>{{end}}
   {{if .User.User}}<script defer src="{{$.Prefix}}/gallery.js"></script>{{end}}
 </head>
 {{if or (not .User.User) .Invite}}

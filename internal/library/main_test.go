@@ -115,7 +115,27 @@ func TestCloudWorkflow(t *testing.T) {
 	if request(albumURL, "", "owner", 200).Header().Get("Content-Language") != "en" {
 		t.Fatal("language leaked between users")
 	}
+	request(albumURL, "action=preferences&language=ja&theme=invalid", guest, 400)
+	request(albumURL, "action=preferences&language=ja&theme=dark", guest, 303)
+	dark := request(albumURL, "", "guest", 200).Body.String()
+	if !strings.Contains(dark, `href="/dark.css">`) || !strings.Contains(dark, `value="dark" selected`) || !strings.Contains(dark, "端末に合わせる") {
+		t.Fatal("dark appearance not restored across sessions")
+	}
+	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), `media="(prefers-color-scheme: dark)"`) {
+		t.Fatal("appearance leaked to another user")
+	}
 	request(albumURL, "action=language&language=auto", guest, 303)
+	if !strings.Contains(request(albumURL, "", guest, 200).Body.String(), `value="dark" selected`) {
+		t.Fatal("language-only form cleared appearance")
+	}
+	request(albumURL, "action=preferences&language=auto&theme=light", guest, 303)
+	if strings.Contains(request(albumURL, "", "guest", 200).Body.String(), "dark.css") {
+		t.Fatal("light appearance must ignore system dark mode")
+	}
+	request(albumURL, "action=preferences&language=auto&theme=auto", guest, 303)
+	if !strings.Contains(request(albumURL, "", "guest", 200).Body.String(), `media="(prefers-color-scheme: dark)"`) {
+		t.Fatal("system appearance not restored")
+	}
 	if request(albumURL, "", "guest", 200).Header().Get("Content-Language") != "en" {
 		t.Fatal("browser default not restored")
 	}

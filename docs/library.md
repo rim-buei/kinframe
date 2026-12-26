@@ -3,12 +3,16 @@
 A **space** groups albums and the people who can see them. Everyone in a
 space can browse all its albums. Use separate spaces for different audiences.
 
-## Choose a language
+## Language and appearance
 
 Open the account menu, choose a language and select **Apply**. English
 and Japanese follow your account across devices. **Browser default** uses
 the browser’s preferred supported language, falling back to English. This
 also applies before sign-in.
+
+Under **Appearance**, choose **Light**, **Dark** or **System default** and
+select **Apply**. This setting follows your account across devices. By default,
+kinframe follows the current device’s color scheme, including before sign-in.
 
 ## Sign in and invite family
 

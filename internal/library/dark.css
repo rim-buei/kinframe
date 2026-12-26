@@ -1,0 +1,17 @@
+:root {
+  color-scheme: dark;
+  --paper: #121417;
+  --panel: #202328;
+  --ink: #f1f3f5;
+  --muted: #b1b6bf;
+  --line: #363a41;
+  --soft: #292d33;
+  --control: #59606a;
+  --hover: #d9dce1;
+  --focus: #90bbff;
+  --selected: #27466b;
+  --danger: #ff9797;
+  --danger-line: #83494e;
+  --danger-soft: #41272b;
+  --danger-hover: #ffc1c1;
+}

@@ -166,7 +166,7 @@ function prepareReceipt(action) {
     "revoke-selection": localize("Selection link revoked.", "共有リンクを無効にしました。"),
     membership: localize("Member role updated.", "メンバーの権限を変更しました。"),
     remove: localize("Member removed.", "メンバーを削除しました。"),
-    language: localize("Language saved.", "言語設定を保存しました。"),
+    preferences: localize("Preferences saved.", "設定を保存しました。"),
     upload: localize("Import complete.", "取り込みが完了しました。"),
   };
   document.addEventListener("submit", event => {

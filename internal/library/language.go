@@ -11,6 +11,7 @@ import (
 type preferences struct {
 	metadata
 	Language string
+	Theme    string `dynamodbav:",omitempty"`
 }
 
 var page = localizedTemplate("en")
@@ -82,6 +83,9 @@ func (a *app) resolveLanguage(r *http.Request, ui *screen) error {
 			return err
 		}
 		ui.Preference = p.Language
+		if p.Theme == "dark" || p.Theme == "light" {
+			ui.Theme = p.Theme
+		}
 		if p.Language == "ja" || p.Language == "en" {
 			ui.Language = p.Language
 		}
@@ -97,9 +101,13 @@ func (a *app) localizedPage(w http.ResponseWriter, r *http.Request, ui screen) e
 	return a.renderPage(w, ui)
 }
 
-func (a *app) changeLanguage(w http.ResponseWriter, r *http.Request, uid string) error {
+func (a *app) changePreferences(w http.ResponseWriter, r *http.Request, uid string) error {
 	lang := r.PostFormValue("language")
 	if lang != "auto" && lang != "ja" && lang != "en" {
+		return invalid
+	}
+	theme := r.PostFormValue("theme")
+	if theme != "" && theme != "auto" && theme != "dark" && theme != "light" {
 		return invalid
 	}
 	p, err := a.preferences(r, uid)
@@ -107,6 +115,10 @@ func (a *app) changeLanguage(w http.ResponseWriter, r *http.Request, uid string)
 		return err
 	}
 	p.Language = lang
+	// Older language-only forms omit the theme.
+	if theme != "" {
+		p.Theme = theme
+	}
 	if err = a.save(r.Context(), p); err != nil {
 		return err
 	}

@@ -14,7 +14,7 @@ import (
 //go:embed index.html
 var markup string
 
-//go:embed zip.js upload.js gallery.js save.js styles.css favicon.svg icon-*.png site.webmanifest
+//go:embed zip.js upload.js gallery.js save.js styles.css dark.css favicon.svg icon-*.png site.webmanifest
 var assets embed.FS
 
 type screen struct {
@@ -22,6 +22,7 @@ type screen struct {
 	SpacePolicy, Policy       archivePolicy
 	ArchiveDate               time.Time
 	Language, Preference      string
+	Theme                     string
 	SelectionExpiry           time.Time
 	PreviewItem, PreviewKey   string
 	CoverOutsideSelection     bool
@@ -57,7 +58,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {
 	case "GET /healthz":
 		w.WriteHeader(204)
 		return nil
-	case "GET /favicon.svg", "GET /zip.js", "GET /upload.js", "GET /gallery.js", "GET /save.js", "GET /styles.css",
+	case "GET /favicon.svg", "GET /zip.js", "GET /upload.js", "GET /gallery.js", "GET /save.js", "GET /styles.css", "GET /dark.css",
 		"GET /icon-180.png", "GET /icon-192.png", "GET /icon-512.png", "GET /site.webmanifest":
 		data, err := assets.ReadFile(r.URL.Path[1:])
 		if err != nil {
@@ -71,7 +72,7 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {
 			contentType = "application/manifest+json"
 		case "/icon-180.png", "/icon-192.png", "/icon-512.png":
 			contentType = "image/png"
-		case "/styles.css":
+		case "/styles.css", "/dark.css":
 			contentType = "text/css"
 		}
 		w.Header().Set("Content-Type", contentType)
@@ -124,8 +125,8 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {
 			return invalid
 		}
 	}
-	if action == "language" {
-		return a.changeLanguage(w, r, uid)
+	if action == "preferences" || action == "language" {
+		return a.changePreferences(w, r, uid)
 	}
 	if action == "logout" {
 		ui.User.Expires = now() - 1

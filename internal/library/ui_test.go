@@ -89,7 +89,7 @@ func TestGalleryPermissions(t *testing.T) {
 }
 
 func TestPublicAssets(t *testing.T) {
-	for path, mime := range map[string]string{"/site.webmanifest": "application/manifest+json", "/favicon.svg": "image/svg+xml", "/styles.css": "text/css", "/gallery.js": "text/javascript", "/save.js": "text/javascript", "/zip.js": "text/javascript", "/upload.js": "text/javascript"} {
+	for path, mime := range map[string]string{"/site.webmanifest": "application/manifest+json", "/favicon.svg": "image/svg+xml", "/styles.css": "text/css", "/dark.css": "text/css", "/gallery.js": "text/javascript", "/save.js": "text/javascript", "/zip.js": "text/javascript", "/upload.js": "text/javascript"} {
 		w := httptest.NewRecorder()
 		new(app).ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		if w.Code != 200 || w.Body.Len() == 0 || w.Header().Get("Content-Type") != mime {
