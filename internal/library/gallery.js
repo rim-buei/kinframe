@@ -58,8 +58,8 @@ for (const element of document.querySelectorAll("time[data-expiry], time[data-ar
   }
 
   // Without modal support, permanent deletion retains its inline confirmation.
-  if (supported) {
-    for (const section of document.querySelectorAll("details[data-delete]")) {
+  function bindDeletes(root) {
+    for (const section of root.querySelectorAll("details[data-delete]")) {
       const summary = section.querySelector("summary");
       summary.setAttribute("aria-haspopup", "dialog");
       summary.onclick = event => {
@@ -68,6 +68,11 @@ for (const element of document.querySelectorAll("time[data-expiry], time[data-ar
         ask(section.querySelector("button"), section.querySelector("p").textContent, title ?? subject, title);
       };
     }
+  }
+
+  if (supported) {
+    bindDeletes(document);
+    document.querySelector(".album-grid")?.addEventListener("albums-added", event => bindDeletes(event.detail));
   }
 
   document.addEventListener("submit", event => {
@@ -225,6 +230,7 @@ function watchThumbnails() {
     }
   }
   observe(document);
+  document.querySelector(".album-grid")?.addEventListener("albums-added", event => observe(event.detail));
   document.querySelector(".media-grid")?.addEventListener("media-added", event => observe(event.detail));
   const resume = () => visible.forEach(check);
   viewer?.addEventListener("close", resume);
@@ -238,7 +244,8 @@ function watchThumbnails() {
 if ("IntersectionObserver" in window) watchThumbnails();
 
 const timeline = (() => {
-  const grid = document.querySelector(".media-grid");
+  const albums = document.querySelector(".album-grid");
+  const grid = albums || document.querySelector(".media-grid");
   const next = document.querySelector('.pager a[rel="next"]');
   if (!grid?.dataset.after || !next) return;
   const pager = next.parentElement;
@@ -250,13 +257,14 @@ const timeline = (() => {
   let pending;
   async function append() {
     const url = new URL(next.href);
-    url.searchParams.set("view", "timeline");
+    url.searchParams.set("view", albums ? "albums" : "timeline");
+    if (albums) url.searchParams.set("sort", document.querySelector("#album-sort").value);
     const response = await fetch(url, {redirect: "error", signal: AbortSignal.timeout?.(30000)});
     if (!response.ok) throw new Error("Timeline unavailable");
     const template = document.createElement("template");
     template.innerHTML = await response.text();
     const fragment = template.content;
-    const batch = fragment.querySelector(".media-grid");
+    const batch = fragment.querySelector(albums ? ".album-grid" : ".media-grid");
     if (!batch || batch.dataset.context !== grid.dataset.context || batch.dataset.after === grid.dataset.after) {
       throw new Error("Timeline changed");
     }
@@ -271,16 +279,21 @@ const timeline = (() => {
       if (day === date || !heading.nextElementSibling?.matches(".media-item")) heading.remove();
       else day = date;
     }
-    for (const status of fragment.querySelectorAll(".removed")) pager.before(status);
+    if (albums) grid.dispatchEvent(new CustomEvent("albums-added", {detail: fragment}));
+    for (const status of fragment.querySelectorAll(".removed")) {
+      if (albums) grid.parentElement.append(status);
+      else pager.before(status);
+    }
     grid.dataset.after = batch.dataset.after;
     if (grid.dataset.after) {
       const target = new URL(next.href);
       target.searchParams.set("after", grid.dataset.after);
       next.href = target.href;
     } else {
-      pager.remove();
+      if (pager.querySelector('[rel="first"]')) next.remove();
+      else pager.remove();
     }
-    grid.dispatchEvent(new CustomEvent("media-added", {detail: batch}));
+    if (!albums) grid.dispatchEvent(new CustomEvent("media-added", {detail: batch}));
     grid.append(...batch.children);
     return true;
   }

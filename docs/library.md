@@ -44,7 +44,8 @@ default to **Date taken (newest first)**. Use **Sort by** to reverse the
 order or sort by update time or name. The browser remembers your choice
 for each account and space for up to 180 days.
 
-Use the space name above an album to return to the same page of albums.
+Albums load in groups of 48 as you scroll. Choose **Load more** to fetch
+the next group manually. Use the space name above an album to return to the list.
 In the same tab, kinframe remembers your position in the album list and
 inside each album. Returning to a long album can load several batches
 of thumbnails. Start scrolling to stop automatic repositioning.

@@ -135,7 +135,12 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 	default:
 		return invalid
 	}
-	if ui.Space.Role == roleOwner {
+	q := r.URL.Query()
+	ui.AlbumsOnly = r.Method == "GET" && q.Get("view") == "albums"
+	if ui.AlbumsOnly && q.Get("after") == "" {
+		return invalid
+	}
+	if !ui.AlbumsOnly && ui.Space.Role == roleOwner {
 		cursor := ""
 		for {
 			rows, next, e := list[membership](ctx, a, sp, "U-", cursor)
@@ -156,7 +161,6 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 			return err
 		}
 	}
-	q := r.URL.Query()
 	ui.applyAlbumSort(a, w, r)
 	for cursor := ""; ; {
 		rows, next, err := list[album](ctx, a, sp, "A-", cursor)
@@ -169,7 +173,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 		}
 		cursor = next
 	}
-	if ui.Space.Role == roleOwner && !ui.Usage.CountsReady {
+	if !ui.AlbumsOnly && ui.Space.Role == roleOwner && !ui.Usage.CountsReady {
 		if err := a.initializeCounts(ctx, &ui); err != nil {
 			return err
 		}

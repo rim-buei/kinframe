@@ -430,7 +430,12 @@
     </select>
     <noscript><button>{{t "Apply"}}</button></noscript>
   </form>
-  <div class="album-grid" data-empty="{{if .After}}{{t "No albums on this page."}}{{else}}{{t "No albums here yet."}}{{end}}">
+  {{template "album-grid" .}}
+</section>
+{{end}}
+
+{{define "album-grid"}}
+  <div class="album-grid" data-context="{{.BrowseKey}}/{{.Sort}}/{{.Space.Role}}/{{lang}}" data-after="{{.Next}}" data-empty="{{if .After}}{{t "No albums on this page."}}{{else}}{{t "No albums here yet."}}{{end}}">
     {{range .Albums}}{{if not (hidden .)}}
     <a class="album-card" data-key="{{.SK}}" href="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
       <img loading="lazy" alt="" src="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
@@ -442,7 +447,7 @@
   </div>
   {{if .Edit}}
   {{range .Albums}}{{if or (eq .State "album-trash") (eq .State "delete-failed")}}
-  <article class="removed">
+  <article class="removed" data-key="{{.SK}}">
     <strong translate="no">{{.Name}}</strong> · {{if eq .State "album-trash"}}{{t "Trash"}}{{else}}{{t "Deletion failed"}}{{end}}
     {{if eq .State "album-trash"}}
     <form method="post" action="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}"><button class="ghost" name="action" value="album-undo">{{template "icon" "recover"}}{{t "Recover album"}}</button></form>
@@ -459,7 +464,6 @@
   </article>
   {{end}}{{end}}
   {{end}}
-</section>
 {{end}}
 
 {{define "album"}}

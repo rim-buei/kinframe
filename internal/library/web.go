@@ -27,7 +27,7 @@ type screen struct {
 	CoverOutsideSelection     bool
 	LinksView, FromLinks      bool
 	After                     string
-	TimelineOnly              bool
+	TimelineOnly, AlbumsOnly  bool
 	Links                     []sharedSelection
 	Prefix                    string
 	Sort, BrowseKey           string
@@ -218,6 +218,9 @@ func (a *app) renderPage(w http.ResponseWriter, ui screen) error {
 	tmpl := page
 	if ui.Language == "ja" {
 		tmpl = japanesePage
+	}
+	if ui.AlbumsOnly {
+		return tmpl.ExecuteTemplate(w, "album-grid", ui)
 	}
 	if ui.TimelineOnly {
 		return tmpl.ExecuteTemplate(w, "timeline", ui)

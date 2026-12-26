@@ -551,6 +551,15 @@ func TestCloudWorkflow(t *testing.T) {
 	if !strings.Contains(updatedPage, `value="updated" selected`) || !strings.Contains(updatedPage, `&amp;sort=updated&amp;after=`) {
 		t.Fatal("update order missing from sort menu or next page")
 	}
+	_, tail, ok := strings.Cut(updatedPage, `data-after="`)
+	cursor, _, _ := strings.Cut(tail, `"`)
+	if !ok || !strings.HasPrefix(cursor, "A-") || strings.Count(updatedPage, `class="album-card"`) != 48 {
+		t.Fatal("missing first album batch")
+	}
+	more := request(space+"&sort=updated&view=albums&after="+cursor, "", "owner", 200).Body.String()
+	if strings.Count(more, `class="album-card"`) != 3 || !strings.Contains(more, `data-after=""`) || strings.Contains(more, "<main") {
+		t.Fatal("expected only the remaining three album cards")
+	}
 	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), `value="`+to+`"`) {
 		t.Fatal("missing move destination beyond page one")
 	}

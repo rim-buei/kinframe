@@ -23,7 +23,7 @@ func (ui *screen) applyAlbumSort(a *app, w http.ResponseWriter, r *http.Request)
 	switch ui.Sort {
 	case "captured", "captured-asc", "updated", "oldest", "name", "name-desc":
 		ui.Path += "&sort=" + ui.Sort
-		if query.Has("sort") {
+		if query.Has("sort") && !ui.AlbumsOnly {
 			a.cookie(w, key, ui.Sort, 180*86400)
 		}
 	default:
