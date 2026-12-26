@@ -753,22 +753,30 @@
 <h1>{{t "Trash"}}</h1>
 <p class="meta">{{t "Photos and videos are permanently deleted after 30 days."}}</p>
 {{if .TrashJob.Work}}
-<p class="flash" role="status">{{t "Emptying trash…"}} · <a href="{{.Path}}&amp;view=trash">{{t "Refresh status"}}</a></p>
+<p class="flash" role="status" data-emptying>{{t "Emptying trash…"}} · <a href="{{.Path}}&amp;view=trash">{{t "Refresh status"}}</a></p>
 {{else if .CanEmptyTrash}}
 {{if eq .TrashJob.State "failed"}}<p class="flash flash-err" role="alert">{{t "Could not finish emptying trash. Please try again."}}</p>{{end}}
 <details class="empty-trash" data-delete data-subject="{{.Album.Name}}">
   <summary class="outline danger">{{template "icon" "trash"}}{{t "Empty trash"}}</summary>
   <form method="post">
-    <p>{{t "Permanently delete all photos and videos in this album’s trash, including other pages?"}} {{t "Permanent deletion cannot be undone."}}</p>
+    <p>{{t "Permanently delete all photos and videos in this album’s trash, including items not yet displayed?"}} {{t "Permanent deletion cannot be undone."}}</p>
     <input type="hidden" name="confirm" value="{{.Album.Rev}}">
     <button class="danger" name="action" value="empty-trash">{{t "Delete all items forever"}}</button>
   </form>
 </details>
 {{end}}
 {{if .Media}}
-<section class="media-grid trash-grid">
+{{template "trash-grid" .}}
+{{template "photo-sheet" .}}
+{{else}}
+  <p class="empty">{{if .After}}{{t "No deleted items on this page."}}{{else}}{{t "No deleted items."}}{{end}}</p>
+{{end}}
+{{end}}
+
+{{define "trash-grid"}}
+<section class="media-grid trash-grid" data-context="trash/{{.Album.SK}}/{{.Album.State}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}">
 {{range .Media}}
-  <figure class="media-item">
+  <figure class="media-item" data-key="{{.SK}}">
     <div class="trash-tile{{if eq .Kind "video"}} video-tile{{end}}">
       {{if eq .State "trash"}}
       <img loading="lazy" translate="no" alt="{{.Name}}" src="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb">
@@ -802,8 +810,4 @@
   </figure>
 {{end}}
 </section>
-{{template "photo-sheet" .}}
-{{else}}
-  <p class="empty">{{if or .Next .After}}{{t "No deleted items on this page."}}{{else}}{{t "No deleted items."}}{{end}}</p>
-{{end}}
 {{end}}

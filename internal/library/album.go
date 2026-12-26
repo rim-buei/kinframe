@@ -102,7 +102,21 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 			return e
 		}
 		ui.TrashJob = job
-		ui.Media, ui.Next, err = a.mediaPage(ctx, al, q.Get("after"), 48, ui.visibleMedia)
+		if q.Get("part") == "status" {
+			if job.Work != "" {
+				w.WriteHeader(http.StatusAccepted)
+			} else {
+				w.WriteHeader(http.StatusNoContent)
+			}
+			return nil
+		}
+		if err := a.trashPage(ctx, &ui, q.Get("after")); err != nil {
+			return err
+		}
+		if q.Get("part") == "grid" {
+			ui.TrashOnly = true
+			return a.localizedPage(w, r, ui)
+		}
 	} else if ui.Selection == "" {
 		err = a.timelinePage(ctx, &ui, q.Get("after"))
 	}
@@ -274,8 +288,5 @@ func (a *app) mediaPage(ctx context.Context, al, after string, limit int, includ
 }
 
 func (ui screen) visibleMedia(m mediaItem) bool {
-	if ui.Trash {
-		return ui.Edit && (m.State == stateTrash || m.State == statePurgeFailed)
-	}
 	return m.State == stateReady || (ui.Edit && (m.State == stateUploading || m.State == stateFailed))
 }

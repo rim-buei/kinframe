@@ -6,7 +6,53 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	av "github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 )
+
+// DynamoDB's cursor can point to a page of entirely unrelated media.
+// Offer another batch only when we actually find a 49th trash item.
+func (a *app) trashPage(ctx context.Context, ui *screen, after string) error {
+	in := &dynamodb.QueryInput{
+		TableName: &a.table, ConsistentRead: aws.Bool(true), ScanIndexForward: aws.Bool(false),
+		KeyConditionExpression:    aws.String("PK = :pk AND begins_with(SK, :prefix)"),
+		FilterExpression:          aws.String("#state IN (:trash, :failed)"),
+		ExpressionAttributeNames:  map[string]string{"#state": "State"},
+		ExpressionAttributeValues: attrs{":pk": str(ui.Album.SK), ":prefix": str("M-"), ":trash": str(stateTrash), ":failed": str(statePurgeFailed)},
+		Limit:                     aws.Int32(96),
+	}
+	if after != "" {
+		if !strings.HasPrefix(after, "M-") {
+			return invalid
+		}
+		in.ExclusiveStartKey = key(ui.Album.SK, after)
+	}
+	for {
+		out, err := a.db.Query(ctx, in)
+		if err != nil {
+			return err
+		}
+		for _, row := range out.Items {
+			if len(ui.Media) == 48 {
+				ui.Next = ui.Media[47].SK
+				return nil
+			}
+			var m mediaItem
+			if err := av.UnmarshalMap(row, &m); err != nil {
+				return err
+			}
+			ui.Media = append(ui.Media, m)
+		}
+		if len(out.LastEvaluatedKey) == 0 {
+			return nil
+		}
+		in.ExclusiveStartKey = out.LastEvaluatedKey
+		in.Limit = nil
+	}
+}
 
 const emptyTrashKey = "empty-trash"
 

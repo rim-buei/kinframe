@@ -72,6 +72,7 @@ for (const element of document.querySelectorAll("time[data-expiry], time[data-ar
 
   if (supported) {
     bindDeletes(document);
+    document.querySelector(".trash-grid")?.addEventListener("media-added", event => bindDeletes(event.detail));
     document.querySelector(".album-grid")?.addEventListener("albums-added", event => bindDeletes(event.detail));
   }
 
@@ -243,6 +244,28 @@ function watchThumbnails() {
 }
 if ("IntersectionObserver" in window) watchThumbnails();
 
+// Poll just the job record, then replace the stale grid once the worker finishes.
+(() => {
+  const link = document.querySelector("[data-emptying] a");
+  if (!link) return;
+  const url = new URL(link.href);
+  url.searchParams.set("part", "status");
+  async function refresh() {
+    if (!document.hidden) {
+      try {
+        const result = await fetch(url, {redirect: "error", signal: AbortSignal.timeout?.(10000)});
+        if (result.status === 204) {
+          location.replace(link.href);
+          return;
+        }
+        if (result.status !== 202) return;
+      } catch { return; } // The manual refresh link remains available.
+    }
+    setTimeout(refresh, 5000);
+  }
+  setTimeout(refresh, 2000);
+})();
+
 const timeline = (() => {
   const albums = document.querySelector(".album-grid");
   const grid = albums || document.querySelector(".media-grid");
@@ -257,7 +280,8 @@ const timeline = (() => {
   let pending;
   async function append() {
     const url = new URL(next.href);
-    url.searchParams.set("view", albums ? "albums" : "timeline");
+    if (grid.classList.contains("trash-grid")) url.searchParams.set("part", "grid");
+    else url.searchParams.set("view", albums ? "albums" : "timeline");
     if (albums) url.searchParams.set("sort", document.querySelector("#album-sort").value);
     const response = await fetch(url, {redirect: "error", signal: AbortSignal.timeout?.(30000)});
     if (!response.ok) throw new Error("Timeline unavailable");

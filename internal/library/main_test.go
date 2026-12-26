@@ -763,6 +763,7 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("missing 4 GiB POST bounds")
 	}
 
+	testLargeSelection(t, &a, request)
 	t.Run("empty album trash", func(t *testing.T) {
 		path := request(space, "action=album&name=Cleanup", "owner", 303).Header().Get("Location")
 		cleanupURL, err := url.Parse(path)
@@ -785,9 +786,17 @@ func TestCloudWorkflow(t *testing.T) {
 		if len(rev) != 2 || !strings.Contains(body, `rel="next"`) {
 			t.Fatal("expected confirmation for a paginated trash list")
 		}
+		if strings.Count(body, `class="media-item"`) != 48 || !strings.Contains(body, `data-after="M-04"`) {
+			t.Fatal("expected 48 trash items and a cursor")
+		}
+		last := request(trash+"&after=M-04&part=grid", "", "owner", 200).Body.String()
+		if strings.Count(last, `class="media-item"`) != 2 || !strings.Contains(last, `data-after=""`) || strings.Contains(last, "<main") {
+			t.Fatal("expected only the last two trash items")
+		}
 		confirm := "action=empty-trash&confirm=" + rev[1]
 		request(trash, "action=empty-trash", "owner", 409)
 		request(trash, confirm, "owner", 303)
+		request(trash+"&part=status", "", "owner", 202)
 		request(trash, confirm, "owner", 409)
 		if !strings.Contains(request(trash, "", "owner", 200).Body.String(), "Emptying trash") {
 			t.Fatal("missing progress message")
@@ -820,8 +829,28 @@ func TestCloudWorkflow(t *testing.T) {
 		if deleted.State != stateDeleted {
 			t.Fatal("queued item not deleted")
 		}
+		request(trash+"&part=status", "", "owner", 204)
+		// More than eight old query pages of non-trash rows must not hide
+		// the last two recoverable items or create a phantom next page.
+		for batch := range 4 {
+			var extra []item
+			for i := range 96 {
+				extra = append(extra, mediaItem{task: task{metadata: metadata{PK: pk, SK: fmt.Sprintf("M-z%d-%02d", batch, i)}, Space: m.Space, State: stateDeleted}})
+			}
+			check(a.save(ctx, extra...))
+		}
+		body = request(trash, "", "owner", 200).Body.String()
+		if strings.Count(body, `class="media-item"`) != 2 || strings.Contains(body, `rel="next"`) {
+			t.Fatal("incorrect trash page after cleanup")
+		}
+		for _, sk := range []string{"M-01", "M-02"} {
+			request(trash, "action=undo&item="+sk, "owner", 303)
+		}
+		body = request(trash, "", "owner", 200).Body.String()
+		if strings.Contains(body, `rel="next"`) || !strings.Contains(body, "No deleted items.") {
+			t.Fatal("empty trash should not have a next page")
+		}
 	})
-	testLargeSelection(t, &a, request)
 }
 
 func TestUploadLimit(t *testing.T) {

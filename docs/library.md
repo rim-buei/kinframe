@@ -237,12 +237,12 @@ can apply even when restoring.
   **Trash** at the top of the album page, then choose **••• → Recover** on
   a thumbnail. Restore archived originals
   before managing individual items in trash. After you recover an item,
-  the same trash page stays open so you can recover more. Choose **First page**
-  to return to the start of a paginated list.
+  the trash stays open. Scroll to load the next 48 items or choose **Load more**.
 - In an active album, owners and admins can choose **Trash → Empty trash →
-  Delete all items forever**. This permanently deletes items across all pages of
-  that album’s trash. Items moved to trash later are excluded. Deletion
-  runs in the background, so counts and storage may take time to update.
+  Delete all items forever**. This permanently deletes all items in
+  that album’s trash, including those not yet displayed. Items moved to trash later are excluded. Deletion
+  runs in the background. The list refreshes automatically once the items
+  are queued for deletion. Counts and storage may take time to update.
 - To recover a whole album, find it below the album grid and choose
   **Recover album**. Items already in trash keep their own deadlines.
 

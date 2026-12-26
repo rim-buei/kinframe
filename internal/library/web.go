@@ -34,7 +34,7 @@ type screen struct {
 	PreviewURL                string
 	SharedAlbum               bool
 	Selection                 string
-	Trash                     bool
+	Trash, TrashOnly          bool
 	TrashJob                  trashJob
 	Usage                     spaceUsage
 	ExportState, ExportURL    string
@@ -218,6 +218,9 @@ func (a *app) renderPage(w http.ResponseWriter, ui screen) error {
 	tmpl := page
 	if ui.Language == "ja" {
 		tmpl = japanesePage
+	}
+	if ui.TrashOnly {
+		return tmpl.ExecuteTemplate(w, "trash-grid", ui)
 	}
 	if ui.AlbumsOnly {
 		return tmpl.ExecuteTemplate(w, "album-grid", ui)
