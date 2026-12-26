@@ -1,79 +1,68 @@
-# kinframe
+# <img src="internal/library/favicon.svg" width="32" height="32" alt=""> Kinframe
 
 [![CI](https://github.com/rim-buei/kinframe/actions/workflows/ci.yml/badge.svg)](https://github.com/rim-buei/kinframe/actions/workflows/ci.yml)
 [![Latest tag](https://img.shields.io/github/v/tag/rim-buei/kinframe?sort=semver&label=version)](https://github.com/rim-buei/kinframe/tags)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [日本語](README.ja.md)
 
-**Keep your favorite photo app. Give your family a shared archive.**
-Keep using Google Photos or iCloud Photos for your personal library.
-With kinframe, the photos and videos your family chooses to keep together
-live in your own AWS account.
+**One family album, across phones and generations.**
 
-[Deploy with Terraform](docs/terraform.md) · [Storage costs](#storage-costs) · [Architecture](#architecture) · [User guide](docs/library.md)
+Kinframe is an open-source photo and video library you host in your own AWS account.
+Everyone can add their favorite shots from a browser. When someone changes phones,
+switches photo apps or clears their camera roll, the family copy stays in S3.
 
-![The Parkers’ albums on desktop and a week in the Alps on mobile](docs/images/hero.jpg)
+[Deploy with Terraform](docs/terraform.md) · [Features](#features) · [Storage costs](#storage-costs) · [User guide](docs/library.md)
 
-## Why keep a separate family library?
+![Family albums on desktop and a shared trip on mobile](docs/images/hero.jpg)
 
-After a trip, everyone can add their favorite shots to one album from a
-browser. Once the uploads finish, changing phones, switching photo services
-or deleting a shot from a personal library leaves the family’s copy intact.
+## Keep years of originals within budget
 
-You decide where the originals live. Choose an AWS region, keep recent
-videos ready to play and move older albums to lower-cost S3 Glacier storage.
-The whole family can still browse the previews.
+Keep this summer’s videos ready to play. Let Kinframe move older albums to
+S3 Glacier Deep Archive automatically. **Photo previews and video stills stay
+online**, so you can browse every year and restore the originals you want by album.
 
-kinframe uses Google for sign-in and stores originals in your own S3 bucket.
-You choose what to upload. There’s no automatic sync with Google Photos or iCloud.
-
-## One library for the family
-
-- **Collect photos together.** Invite relatives with Google sign-in. Give each person permission to browse, upload or manage albums.
-- **Share the highlights.** Send members a link to the whole trip or just a few favorites. Selection links expire after 14 days.
-- **[Import a ZIP](docs/library.md#import-a-zip).** Add photos and videos from nested folders to one album. Your browser unpacks them locally.
-- **Take originals with you.** Save a video through your phone’s share sheet or download a ZIP on desktop.
-- **Choose English or Japanese.** Start with your browser’s language or save a preference across devices.
-
-Everyone in a space can browse all its albums. A shared link can show a
-**public cover thumbnail** before sign-in. [How sharing works](docs/library.md#share-a-link-or-send-files)
-
-## Archive the originals, keep the gallery
-
-[Auto-archive](docs/library.md#auto-archive) albums after 180 days without
-media changes, or choose your own interval and Glacier class. Thumbnails and photo previews
-stay online in every class. **Instant Retrieval** keeps videos playable
-and originals downloadable for a retrieval fee. **Flexible Retrieval**
-and **Deep Archive** show video stills until you restore the album.
-
-![An archived camping album showing photo previews, a video still and the Settings button](docs/images/archive.jpg)
+Pay for the storage you use. Kinframe has no library size cap or per-user fee.
+With 90% of originals archived, **100 GB costs about $0.43/month in S3 storage**
+in Northern Virginia.
 
 ## Storage costs
 
-Estimated monthly **S3 storage only** in Tokyo, by total size of originals.
-The Standard row keeps all originals active. Each Glacier row archives 90%
-of originals. All rows include an extra 5% in Standard for previews and thumbnails.
+Monthly US prices in USD. Compare Kinframe’s estimated **S3 storage only**
+with Google One (Google Photos) and iCloud+ (iCloud Photos) subscriptions,
+which include other services.
 
-| Storage class | 100 GB | 500 GB | 1,000 GB |
-| --- | ---: | ---: | ---: |
-| S3 Standard | $2.63 | $13.13 | $26.25 |
-| Glacier Instant Retrieval | $0.83 | $4.13 | $8.25 |
-| **Glacier Flexible Retrieval** | **$0.78** | **$3.90** | **$7.80** |
-| Glacier Deep Archive | $0.56 | $2.78 | $5.55 |
+| Size | Kinframe · 90% archived | Kinframe · 100% archived | Google One | iCloud+ |
+| --- | ---: | ---: | ---: | ---: |
+| 50 GB | $0.22 | $0.11 | — | $0.99 |
+| 100 GB | $0.43 | $0.21 | $1.99 | — |
+| 200 GB | $0.87 | $0.43 | $2.99 | $2.99 |
+| 2 TB | $8.68 | $4.28 | $9.99 | $9.99 |
+| 5 TB | $21.71 | $10.70 | $19.99 | — |
+| 6 TB | $26.05 | $12.84 | — | $29.99 |
+| 12 TB | $52.09 | $25.68 | — | $59.99 |
 
-[Choose a class](docs/library.md#archive-restore-and-delete) when archiving.
-Manual archiving defaults to **Flexible Retrieval**. Auto-archive is opt-in
-and defaults to **Instant Retrieval**. Minimum storage periods are 90 days
-for Instant and Flexible Retrieval and 180 days for Deep Archive.
-[Calculation and AWS rates](docs/operations.md#storage-examples) exclude
-retrievals, transfers, requests and other services.
+Both estimates include 5% extra storage for previews. Restore Deep Archive
+originals before downloading or playing them. Other AWS charges, including
+requests, restores and data transfer, are extra. A dash marks an unlisted tier. [Calculation, Tokyo prices and all Glacier classes](docs/operations.md#storage-examples)
+
+US prices · [Google One](https://one.google.com/about/plans?gl=US&hl=en-US) · [Google One 200 GB](https://apps.apple.com/us/app/google-one/id1451784328) · [iCloud+](https://support.apple.com/en-us/108047) · [Amazon S3](https://aws.amazon.com/s3/pricing/)
+
+## Features
+
+| Feature | What you can do |
+| --- | --- |
+| Import | Upload photos, videos and ZIPs together, including HEIC and panoramas. |
+| Browse | Search albums as you type, scroll by capture date and inspect camera details. |
+| Organize | Choose covers, select a day or up to 200 items, move files and correct timestamps in bulk. |
+| Share | Invite members with Google sign-in, assign roles and share albums or revocable 14-day selections. |
+| Save | Save originals on mobile or download a ZIP on desktop. Recover trashed items for 30 days. |
+| Archive | Track storage by space and album. Choose Glacier Instant, Flexible or Deep Archive. |
+| Personalize | Set English or Japanese and light, dark or system appearance per account. |
 
 ## Architecture
 
-Terraform deploys two Go functions on ARM64 Lambda. The web function
-checks membership and signs short-lived S3 requests. Media travels directly
-between the browser and S3. A worker generates previews and handles
-archive and restore jobs.
+Two Go functions run on ARM64 Lambda. The browser transfers files directly
+to S3. A background worker builds previews and manages archives.
 
 ```mermaid
 flowchart LR
@@ -87,22 +76,11 @@ flowchart LR
     Worker <--> DB
 ```
 
-[Full architecture and job lifecycle](docs/serverless.md)
+[Architecture](docs/serverless.md) · [Operations and backups](docs/operations.md) · [Contributing](CONTRIBUTING.md)
 
 ## Get started
 
-1. [Prepare an AWS account](deploy/iam/README.md) and a [Google OAuth client](docs/serverless.md#login-secret).
-2. [Deploy with Terraform](docs/terraform.md) using AWS CLI v2, Bash and Docker Buildx with ARM64 support.
-3. [Test a private space](docs/operations.md#before-opening-the-library) with disposable files before inviting your family. The [per-file upload limit](docs/terraform.md#upload-limit) defaults to 100 MiB and can be raised to 4 GiB.
+Set up an [AWS account](deploy/iam/README.md) and [Google OAuth client](docs/serverless.md#login-secret),
+then [deploy with Terraform](docs/terraform.md). Create a space and invite your family.
 
-**Keep an independent backup of your originals.** AWS Backup protects
-DynamoDB metadata. Archiving changes the storage class of your existing files.
-The default $5 account-wide budget sends alerts and does not cap spending.
-
-[Operations and recovery](docs/operations.md) · [Contributing](CONTRIBUTING.md) · [Screenshot credits](docs/images/README.md)
-
-## License
-
-kinframe’s code and documentation are available under the [MIT License](LICENSE).
-Third-party dependencies and the [photos in the screenshots](docs/images/README.md)
-remain subject to their own licenses.
+[MIT License](LICENSE) · [Screenshot credits](docs/images/README.md)

@@ -146,6 +146,24 @@ Keep lifecycle expiration scoped to `incoming/` and `exports/`.
 
 ### Storage examples
 
+#### US East (N. Virginia)
+
+The README compares selected US monthly plans with steady-state storage in
+`us-east-1`. Use 1 TB = 1,000 GB for the estimates. Multiply the size of the
+originals in GB by the rate below. Both examples keep previews and thumbnails
+equal to 5% of original size in Standard.
+
+| Originals in Deep Archive | USD per GB of originals per month |
+| --- | ---: |
+| 90% | 0.15 × 0.023 + 0.90 × 0.00099 = 0.004341 |
+| 100% | 0.05 × 0.023 + 1.00 × 0.00099 = 0.002140 |
+
+[Standard pricing](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.json) ·
+[Deep Archive pricing](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3GlacierDeepArchive/current/us-east-1/index.json).
+Deep Archive has a 180-day minimum. The exclusions below apply to both regions.
+
+#### Tokyo
+
 Tokyo rates in USD per GB-month from the AWS price lists for
 [S3](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-northeast-1/index.json)
 and [Glacier Deep Archive](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3GlacierDeepArchive/current/ap-northeast-1/index.json)

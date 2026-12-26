@@ -1,4 +1,4 @@
-# kinframe
+# <img src="internal/library/favicon.svg" width="32" height="32" alt=""> Kinframe
 
 [![CI](https://github.com/rim-buei/kinframe/actions/workflows/ci.yml/badge.svg)](https://github.com/rim-buei/kinframe/actions/workflows/ci.yml)
 [![最新タグ](https://img.shields.io/github/v/tag/rim-buei/kinframe?sort=semver&label=version)](https://github.com/rim-buei/kinframe/tags)
@@ -6,61 +6,61 @@
 [English](README.md)
 
 **写真アプリはそれぞれ。家族のアルバムはひとつ。**
-Google フォトも iCloud 写真も、今までどおり使えます。kinframe は、家族で残したい写真と動画を自分の AWS アカウントにまとめて保管できるウェブアプリです。
 
-[デプロイ手順](docs/terraform.md) · [保存料の目安](#保存料の目安) · [アーキテクチャ](#アーキテクチャ) · [使い方](docs/library.md)
+Kinframe は、自分の AWS アカウントに家族の写真や動画を残せるオープンソースのウェブアプリです。
+旅行のあと、家族それぞれがスマホのブラウザからお気に入りを同じアルバムに追加。
+誰かが機種変更しても、Google フォトや iCloud 写真を整理しても、家族の原本は S3 に残ります。
 
-![PC で見る家族のアルバム一覧と、スマホで開いたアルプス旅行の写真と動画](docs/images/hero.jpg)
+[デプロイ手順](docs/terraform.md) · [機能一覧](#機能一覧) · [保存料の目安](#保存料の目安) · [使い方](docs/library.md)
 
-## 家族用の保管場所を分ける理由
+![PC で見る家族のアルバム一覧と、スマホで開いた旅行の写真と動画](docs/images/hero.jpg)
 
-旅行から帰ったら、それぞれのスマホのブラウザから、お気に入りの写真を一つのアルバムへ。
-アップロードが完了すれば、機種変更をしても、写真サービスを乗り換えても、個人のライブラリから写真を削除しても、家族のアルバムにはその一枚が残ります。
+## 何年分の思い出も、気軽に見返せる
 
-原本を置く AWS リージョンも、アルバムごとの保管方法も自分で選べます。
-最近の動画はすぐに再生できる状態にして、昔のアルバムは保存料の安い S3 Glacier へ。家族は引き続きプレビューを見返せます。
+今年の動画はすぐに再生できるまま、古いアルバムの原本だけを S3 Glacier Deep Archive に自動で移せます。
+**写真のプレビューと動画の静止画はいつでも閲覧できます。** 原本が必要になったらアルバム単位で復元できます。
 
-ログインには Google アカウントを使い、原本は自分の S3 バケットに保存します。
-Google フォトや iCloud 写真との自動同期はなく、家族で共有するものだけを選んでアップロードできます。
-
-## 家族で使うアルバム
-
-- **みんなで写真を持ち寄る。** 家族を招待し、Google アカウントでログイン。閲覧、投稿、管理の権限を一人ずつ設定できます。
-- **お気に入りを共有する。** 旅行のアルバム全体も、選んだ数枚だけのページも、リンクでメンバーに送れます。選択した項目の共有リンクは14日間有効です。
-- **[ZIP からまとめて取り込む。](docs/library.md#import-a-zip)** ブラウザで展開し、フォルダ内の写真・動画をひとつのアルバムに追加できます。
-- **原本を手元に保存する。** スマホでは共有メニューから動画を保存でき、PC では複数のファイルを ZIP でまとめてダウンロードできます。
-- **日本語と英語を切り替える。** 初期表示はブラウザの優先言語に従います。アカウントごとに言語を指定すると、別の端末にも反映されます。
-
-スペースのメンバーは、その中の全アルバムを閲覧できます。共有リンクに付く**カバーのサムネイルは、リンクを知っていればログイン前でも閲覧できます**。[共有の仕組み](docs/library.md#share-a-link-or-send-files)
-
-## アーカイブしたあとも、写真を見返せる
-
-写真や動画に変更がないアルバムを、たとえば180日後に[自動でアーカイブ](docs/library.md#auto-archive)できます。期間と保存クラスはアルバムごとに変更でき、どのクラスでも写真のプレビューとサムネイルはすぐに見られます。
-**Instant Retrieval** なら、取り出し料金はかかりますが、動画の再生や原本のダウンロードもすぐにできます。
-**Flexible Retrieval** と **Deep Archive** では、アルバムを復元するまで動画は静止画で表示されます。
-
-![アーカイブ済みのキャンプのアルバムに並ぶ写真、動画の静止画、設定ボタン](docs/images/archive.jpg)
+保存料は使った分だけ。Kinframe 独自の総容量の上限や、人数に応じた利用料はありません。原本の90%をアーカイブすると、
+米国東部（バージニア北部）での **S3 保存料は 100 GB あたり月約0.43ドル** です。
 
 ## 保存料の目安
 
-東京リージョンの **S3 月額保存料**を原本の合計容量別に比較しました。S3 Standard は原本をすべて通常保存し、Glacier の各行は原本の 90% をアーカイブします。全行とも原本の 5% 相当のプレビューとサムネイルを S3 Standard に保存します。
+米国の月額料金（米ドル）。Kinframe は **S3 保存料のみ** の試算です。Google One（Google フォト）と iCloud+（iCloud 写真）は、他のサービスも含むプラン料金です。
 
-| 保存クラス | 100 GB | 500 GB | 1,000 GB |
-| --- | ---: | ---: | ---: |
-| S3 Standard | $2.63 | $13.13 | $26.25 |
-| Glacier Instant Retrieval | $0.83 | $4.13 | $8.25 |
-| **Glacier Flexible Retrieval** | **$0.78** | **$3.90** | **$7.80** |
-| Glacier Deep Archive | $0.56 | $2.78 | $5.55 |
+| 容量 | Kinframe・90%アーカイブ | Kinframe・100%アーカイブ | Google One | iCloud+ |
+| --- | ---: | ---: | ---: | ---: |
+| 50 GB | $0.22 | $0.11 | — | $0.99 |
+| 100 GB | $0.43 | $0.21 | $1.99 | — |
+| 200 GB | $0.87 | $0.43 | $2.99 | $2.99 |
+| 2 TB | $8.68 | $4.28 | $9.99 | $9.99 |
+| 5 TB | $21.71 | $10.70 | $19.99 | — |
+| 6 TB | $26.05 | $12.84 | — | $29.99 |
+| 12 TB | $52.09 | $25.68 | — | $59.99 |
 
-[手動アーカイブ](docs/library.md#archive-restore-and-delete)の初期値は **Flexible Retrieval** です。自動アーカイブは初期状態ではオフで、有効にすると **Instant Retrieval** が初期選択されます。
-最低保存期間は Instant Retrieval と Flexible Retrieval が90日、Deep Archive が180日です。
-取り出し、転送、リクエストなどの費用は含みません。[計算方法と AWS の料金表](docs/operations.md#storage-examples)
+どちらの試算も、プレビュー用に原本の5%分を S3 Standard に追加しています。
+Deep Archive の原本は復元後に再生・ダウンロードできます。リクエスト、復元、転送などの AWS 料金は別途発生します。
+「—」は同容量のプランを掲載していない箇所です。
+
+東京リージョンで90%をアーカイブした場合は 100 GB で月約0.56ドル、2 TB で月約11.10ドルです。
+[計算方法と Glacier 各クラスの比較](docs/operations.md#storage-examples)
+
+米国料金 · [Google One](https://one.google.com/about/plans?gl=US&hl=en-US) · [Google One 200 GB](https://apps.apple.com/us/app/google-one/id1451784328) · [iCloud+](https://support.apple.com/en-us/108047) · [Amazon S3](https://aws.amazon.com/s3/pricing/)
+
+## 機能一覧
+
+| 機能 | できること |
+| --- | --- |
+| 取り込み | 写真・動画・ZIP の一括アップロード。HEIC やパノラマ写真にも対応 |
+| 閲覧 | アルバム名のインクリメンタルサーチ、撮影日順の無限スクロール、撮影機種の表示 |
+| 整理 | カバーの設定、日付単位の選択、最大200件の一括移動・撮影日時の編集 |
+| 共有 | Google ログイン、メンバーごとの権限設定、アルバム共有、選択した写真・動画の共有リンク発行と解除（14日で失効） |
+| 保存・復元 | スマホでの原本保存、PC での ZIP ダウンロード、削除後30日以内の復元 |
+| アーカイブ | スペース・アルバム別の使用量表示、Glacier の3クラスから選べる自動アーカイブ |
+| 個人設定 | 日本語・英語、ライト・ダーク・端末に合わせる設定をアカウントごとに保存 |
 
 ## アーキテクチャ
 
-Terraform で Go 製の Lambda 関数を ARM64 環境に2つデプロイします。
-Web 側がアクセス権を確認して有効期間の短い署名付き URL を発行し、ブラウザは S3 と直接ファイルをやり取りします。
-プレビュー生成、アーカイブ、復元はワーカーが担当します。
+Go 製の2つの関数が ARM64 の AWS Lambda で動作します。写真や動画はブラウザと S3 の間で直接転送し、プレビュー生成やアーカイブはバックグラウンドで処理します。
 
 ```mermaid
 flowchart LR
@@ -74,22 +74,11 @@ flowchart LR
     Worker <--> DB
 ```
 
-[詳細な構成図とジョブの流れ](docs/serverless.md)
+[構成の詳細](docs/serverless.md) · [運用とバックアップ](docs/operations.md) · [開発への参加](CONTRIBUTING.md)
 
 ## はじめ方
 
-1. [AWS アカウント](deploy/iam/README.md)と [Google OAuth クライアント](docs/serverless.md#login-secret)を準備します。
-2. AWS CLI v2、Bash、ARM64 対応の Docker Buildx を用意し、[Terraform でデプロイ](docs/terraform.md)します。
-3. 家族を招待する前に、テスト用の写真や動画で[動作を確認](docs/operations.md#before-opening-the-library)します。[1ファイルのアップロード上限](docs/terraform.md#upload-limit)は初期値が 100 MiB で、最大 4 GiB まで設定できます。
+[AWS アカウント](deploy/iam/README.md)と [Google OAuth クライアント](docs/serverless.md#login-secret)を用意し、
+[Terraform でデプロイ](docs/terraform.md)します。スペースを作成したら、家族を招待しましょう。
 
-**原本のバックアップは別途保管してください。** AWS Backup の対象は DynamoDB のメタデータです。アーカイブは原本の保存クラスを変更するため、コピーは増えません。
-初期設定の月額 5 米ドルの予算は AWS アカウント全体の通知用で、支出を制限する機能はありません。
-
-[運用と復旧](docs/operations.md) · [開発への参加](CONTRIBUTING.md) · [写真の出典](docs/images/README.md)
-
-リンク先のガイドは英語です。
-
-## ライセンス
-
-kinframe のコードとドキュメントは [MIT License](LICENSE) で公開しています。
-外部ライブラリや[スクリーンショット内の写真](docs/images/README.md)には、それぞれのライセンスが適用されます。
+[MIT License](LICENSE) · [スクリーンショットの写真の出典](docs/images/README.md)
