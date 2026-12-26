@@ -107,6 +107,9 @@ func TestLoginHTMLResponse(t *testing.T) {
 	if !bytes.HasPrefix(w.Body.Bytes(), []byte("<!doctype html>")) {
 		t.Error("expected doctype at byte zero")
 	}
+	if !strings.Contains(w.Body.String(), "<title>Sign in · Kinframe</title>") {
+		t.Error("expected capitalized product name in page title")
+	}
 }
 
 func TestSharedAlbumLogin(t *testing.T) {

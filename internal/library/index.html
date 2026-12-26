@@ -77,11 +77,11 @@
   <meta charset="utf-8">
   <meta name="color-scheme" content="{{if .Theme}}{{.Theme}}{{else}}light dark{{end}}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title{{if or .Album.SK .Space.SK}} translate="no"{{end}}>{{if .Trash}}{{t "Trash"}} · {{.Album.Name}}{{else if .LinksView}}{{t "Selection links"}} · {{.Album.Name}}{{else if and .Album.SK .Selection}}{{t "Shared selection"}} · {{.Album.Name}}{{else if .SharedAlbum}}{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}}{{else if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}{{t "Invitation"}}{{else if .User.User}}{{t "Your spaces"}}{{else}}{{t "Sign in"}}{{end}} · kinframe</title>
+  <title{{if or .Album.SK .Space.SK}} translate="no"{{end}}>{{if .Trash}}{{t "Trash"}} · {{.Album.Name}}{{else if .LinksView}}{{t "Selection links"}} · {{.Album.Name}}{{else if and .Album.SK .Selection}}{{t "Shared selection"}} · {{.Album.Name}}{{else if .SharedAlbum}}{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}}{{else if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}{{t "Invitation"}}{{else if .User.User}}{{t "Your spaces"}}{{else}}{{t "Sign in"}}{{end}} · Kinframe</title>
   {{if .SharedAlbum}}
   <meta name="robots" content="noindex, noarchive">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}} · kinframe">
+  <meta property="og:title" content="{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}} · Kinframe">
   <meta property="og:description" content="{{if .Selection}}{{t "Open kinframe to view the selected photos and videos. Space membership required."}}{{else}}{{t "Open kinframe to view this family album. Space membership required."}}{{end}}">
   {{if .PreviewURL}}
   <meta property="og:url" content="{{.PreviewURL}}">

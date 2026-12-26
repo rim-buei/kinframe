@@ -1122,7 +1122,7 @@ let timeline = initTimeline();
   toggle.onclick = () => showShare(panel.hidden);
   showShare(location.hash === "#share");
   const url = new URL(button.dataset.share, location.origin).href;
-  const title = url.includes("&set=") ? localize("Shared selection · kinframe", "共有された項目 · kinframe") : localize("Shared album · kinframe", "共有アルバム · kinframe");
+  const title = url.includes("&set=") ? localize("Shared selection · Kinframe", "共有された項目 · Kinframe") : localize("Shared album · Kinframe", "共有アルバム · Kinframe");
   button.hidden = false;
   button.onclick = async () => {
     result.hidden = true;
