@@ -191,8 +191,19 @@ input::file-selector-button { background: white; border: 1px solid #ccc; margin-
 #selection-actions { gap: 4px; }
 #selection-actions label { display: flex; align-items: center; gap: 8px; padding: 10px; font-size: 14px; }
 #selection-actions .danger { border-color: transparent; }
-#move-items label { display: block; margin-block: 20px; }
-#move-items select { display: block; width: 100%; margin-top: 6px; font-size: 16px; }
+#move-items .album-search { margin-top: 16px; }
+#move-items fieldset {
+  border: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain;
+  max-height: min(36dvh, 300px); margin: 12px 0 18px;
+}
+#move-items label {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  min-height: 46px; cursor: pointer; border-radius: var(--radius);
+}
+#move-items label:is(:hover, :has(:checked)) { background: var(--soft); }
+#move-items label:has(:checked) { font-weight: 600; }
+#move-items input[type=radio] { flex: none; width: 18px; height: 18px; margin: 0; }
+#move-items .empty { padding: 16px; }
 #move-items .stack { justify-content: flex-end; }
 @media (min-width: 1121px) {
   #selection-actions { display: contents; }
@@ -412,7 +423,7 @@ html:has(#save-files[open], #date-editor[open], #move-items[open], #confirmation
 .album-order { justify-content: flex-end; margin-bottom: 20px; font-size: 14px; }
 .album-search { position: relative; flex: 1 1 220px; max-width: 420px; margin-right: auto; }
 .album-search .icon-search { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-.album-search #album-search { width: 100%; padding-left: 38px; font-size: 16px; }
+.album-search input[type=search] { width: 100%; padding-left: 38px; font-size: 16px; }
 #search-status:empty { display: none; }
 #search-status { margin-bottom: 12px; }
 @media (max-width: 640px) {

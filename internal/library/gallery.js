@@ -767,14 +767,47 @@ let timeline = initTimeline();
   }, true);
   const move = form.querySelector("#move-items");
   if (move) {
-    const target = move.querySelector("select");
+    const search = move.querySelector("input[type=search]");
+    const list = move.querySelector("fieldset");
+    const empty = list.querySelector("[role=status]");
+    const submit = move.querySelector('[value="move"]');
+    const choices = [...list.querySelectorAll("label")].map(label => ({
+      label, radio: label.querySelector("input"), name: label.textContent.toLowerCase()
+    }));
+    function filter() {
+      const term = search.value.trim().toLowerCase();
+      let matches = 0;
+      for (const {label, radio, name} of choices) {
+        const match = name.includes(term);
+        label.hidden = radio.disabled = !match;
+        if (!match) radio.checked = false;
+        else matches++;
+      }
+      list.scrollTop = 0;
+      empty.hidden = matches > 0;
+      submit.disabled = !list.querySelector(":checked");
+    }
+    search.addEventListener("input", event => { if (!event.isComposing) filter(); });
+    search.addEventListener("compositionend", filter);
+    list.onchange = () => { submit.disabled = !list.querySelector(":checked"); };
+    // The selection form's first submit action is Share, not Move.
+    move.addEventListener("keydown", event => {
+      if (event.key === "Enter" && !event.isComposing && event.target.matches("input")) {
+        event.preventDefault();
+        if (event.target === search) list.querySelector("input:enabled")?.focus();
+        else if (!submit.disabled) submit.click();
+      }
+    });
     form.querySelector("[data-move]").onclick = () => {
-      target.value = "";
-      target.disabled = false;
+      search.value = "";
+      const previous = list.querySelector(":checked");
+      if (previous) previous.checked = false;
+      list.disabled = false;
+      filter();
       move.showModal();
     };
     move.querySelector("[data-cancel]").onclick = () => move.close();
-    move.onclose = () => { if (!move.open) target.disabled = true; };
+    move.onclose = () => { if (!move.open) list.disabled = true; };
   }
   const groups = [];
   let day;

@@ -573,15 +573,19 @@
   {{if and .Edit $hot .Targets}}
   <dialog id="move-items" aria-labelledby="move-title">
     <h2 id="move-title">{{t "Move to album"}}</h2>
-    <label>{{t "Destination album"}}
-      <select name="target" required disabled autofocus>
-        <option value="">{{t "Choose an album"}}</option>
-        {{range .Targets}}<option translate="no" value="{{.SK}}">{{.Name}}</option>{{end}}
-      </select>
-    </label>
+    <div class="album-search">
+      {{template "icon" "search"}}
+      <input type="search" form="" autocomplete="off" autofocus aria-label="{{t "Search albums by name"}}" placeholder="{{t "Search albums by name"}}">
+    </div>
+    <fieldset disabled aria-label="{{t "Destination album"}}">
+      {{range .Targets}}
+      <label><input type="radio" name="target" required value="{{.SK}}"><span translate="no">{{.Name}}</span></label>
+      {{end}}
+      <p class="empty" role="status" hidden>{{t "No matching albums."}}</p>
+    </fieldset>
     <div class="stack">
       <button type="button" class="ghost" data-cancel>{{t "Cancel"}}</button>
-      <button name="action" value="move">{{t "Move"}}</button>
+      <button name="action" value="move" disabled>{{t "Move"}}</button>
     </div>
   </dialog>
   {{end}}
