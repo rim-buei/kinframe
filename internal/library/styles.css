@@ -444,9 +444,18 @@ html:has(.viewer[open]) { overflow: hidden; }
   .viewer-bar { gap: 2px; font-size: 13px; }
   .viewer-bar button { padding: 8px; font-size: 13px; }
 }
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  /* Transparent borders keep the full tap area around the smaller circles. */
+  .album-tile .album-pin, .photo-actions > summary {
+    border: 6px solid transparent; background-clip: padding-box;
+    box-shadow: none; filter: drop-shadow(0 1px 3px #0003);
+  }
+  .album-pin { top: 2px; right: 2px; width: 44px; height: 44px; }
+  .photo-actions { inset: 0 0 auto; }
+  .photo-actions > summary { width: 40px; height: 40px; border-width: 8px; }
+  .album-pin .action-icon, .photo-actions > summary .action-icon { width: 16px; height: 16px; }
+}
 @media (max-width: 40rem) {
-  .photo-actions { inset: 4px 4px auto; }
-  .photo-actions > summary { width: 30px; height: 30px; }
   .video-tile span { font-size: 12px; left: 4px; bottom: 4px; padding: 2px 4px; }
 }
 @media (max-width: 390px) {
