@@ -27,29 +27,41 @@ Kinframe は、自分の AWS アカウントに家族の写真や動画を残せ
 
 </details>
 
-保存料は使った分だけ。Kinframe 独自の総容量の上限や、人数に応じた利用料はありません。原本の90%をアーカイブすると、
-米国東部（バージニア北部）での **S3 保存料は 100 GB あたり月約0.43ドル** です。
+保存料は使った分だけ。Kinframe 独自の総容量の上限や、人数に応じた利用料はありません。
 
 ## 保存料の目安
 
-米国の月額料金（米ドル）。Kinframe は **S3 保存料のみ** の試算です。Google One（Google フォト）と iCloud+（iCloud 写真）は、他のサービスも含むプラン料金です。
+**原本が 200 GB から 250 GB に増えたら？** Google One と iCloud+ は、どちらも月額 2.99 ドルから 9.99 ドルに上がります。
+Kinframe で追加の 50 GB にかかる月額保存料は、**Glacier Instant Retrieval で約 0.26 ドル、Deep Archive で約 0.11 ドル**です。
 
-| 容量 | Kinframe・90%アーカイブ | Kinframe・100%アーカイブ | Google One | iCloud+ |
+![保存容量と米国の月額料金。250 GB では Instant Retrieval が 1.29 ドル、Deep Archive が 0.54 ドル、Google One と iCloud+ はそれぞれ 9.99 ドル。](docs/images/storage-costs.svg)
+
+Kinframe は米国東部（バージニア北部）の **S3 保存料のみ**、Google One と iCloud+ は原本が収まる最も安い掲載プランの米国月額料金です。
+オレンジの破線と紫の実線が重なる区間は同額です。S3 は原本をすべて同じクラスに保管し、プレビュー用に原本の 5% 分を S3 Standard に追加した試算です。
+Instant Retrieval の原本はすぐに利用でき、Deep Archive の原本は復元後に利用できます。リクエスト、取り出し、転送などの AWS 料金は別途かかります。
+
+<details>
+<summary>50 GB から 12 TB までの月額料金を見る（米ドル）</summary>
+
+| 原本の容量 | Instant Retrieval | Deep Archive | Google One | iCloud+ |
 | --- | ---: | ---: | ---: | ---: |
-| 50 GB | $0.22 | $0.11 | — | $0.99 |
-| 100 GB | $0.43 | $0.21 | $1.99 | — |
-| 200 GB | $0.87 | $0.43 | $2.99 | $2.99 |
-| 2 TB | $8.68 | $4.28 | $9.99 | $9.99 |
-| 5 TB | $21.71 | $10.70 | $19.99 | — |
-| 6 TB | $26.05 | $12.84 | — | $29.99 |
-| 12 TB | $52.09 | $25.68 | — | $59.99 |
+| 50 GB | $0.26 | $0.11 | $1.99 | $0.99 |
+| 100 GB | $0.52 | $0.21 | $1.99 | $2.99 |
+| 200 GB | $1.03 | $0.43 | $2.99 | $2.99 |
+| 250 GB | $1.29 | $0.54 | $9.99 | $9.99 |
+| 500 GB | $2.58 | $1.07 | $9.99 | $9.99 |
+| 1 TB | $5.15 | $2.14 | $9.99 | $9.99 |
+| 2 TB | $10.30 | $4.28 | $9.99 | $9.99 |
+| 3 TB | $15.45 | $6.42 | $19.99 | $29.99 |
+| 5 TB | $25.75 | $10.70 | $19.99 | $29.99 |
+| 6 TB | $30.90 | $12.84 | — | $29.99 |
+| 12 TB | $61.80 | $25.68 | — | $59.99 |
 
-どちらの試算も、プレビュー用に原本の5%分を S3 Standard に追加しています。
-Deep Archive の原本は復元後に再生・ダウンロードできます。リクエスト、復元、転送などの AWS 料金は別途発生します。
-「—」は同容量のプランを掲載していない箇所です。
+定額プランにはストレージ以外のサービスも含まれます。Google One は 5 TB までのプランを比較対象とし、対象外の容量は「—」で示しています。
 
-東京リージョンで90%をアーカイブした場合は 100 GB で月約0.56ドル、2 TB で月約11.10ドルです。
-[計算方法と Glacier 各クラスの比較](docs/operations.md#storage-examples)
+</details>
+
+[計算方法と東京リージョンの料金、Glacier 各クラスの比較](docs/operations.md#storage-examples)
 
 米国料金 · [Google One](https://one.google.com/about/plans?gl=US&hl=en-US) · [Google One 200 GB](https://apps.apple.com/us/app/google-one/id1451784328) · [iCloud+](https://support.apple.com/en-us/108047) · [Amazon S3](https://aws.amazon.com/s3/pricing/)
 

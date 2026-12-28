@@ -29,28 +29,45 @@ online**, so you can browse every year and restore the originals you want by alb
 </details>
 
 Pay for the storage you use. Kinframe has no library size cap or per-user fee.
-With 90% of originals archived, **100 GB costs about $0.43/month in S3 storage**
-in Northern Virginia.
 
 ## Storage costs
 
-Monthly US prices in USD. Compare Kinframe’s estimated **S3 storage only**
-with Google One (Google Photos) and iCloud+ (iCloud Photos) subscriptions,
-which include other services.
+**What happens when your library grows from 200 to 250 GB?** Google One and
+iCloud+ both jump from $2.99 to $9.99 a month. With Kinframe, the extra 50 GB
+adds about **$0.26 with Glacier Instant Retrieval** or **$0.11 with Deep Archive**.
 
-| Size | Kinframe · 90% archived | Kinframe · 100% archived | Google One | iCloud+ |
+![Monthly US prices by library size. At 250 GB, Instant Retrieval costs $1.29 and Deep Archive $0.54, compared with $9.99 for either subscription.](docs/images/storage-costs.svg)
+
+The charts compare **S3 storage only** in Northern Virginia with the smallest
+listed US plan that fits your originals. Orange dashes over purple mean the
+plans cost the same. Both S3 estimates archive all originals and keep an
+extra 5% in S3 Standard for previews. Instant Retrieval allows immediate
+access. Deep Archive requires a restore. Requests, retrievals, transfers
+and other AWS services cost extra.
+
+<details>
+<summary>Monthly prices from 50 GB to 12 TB (USD)</summary>
+
+| Originals | Instant Retrieval | Deep Archive | Google One | iCloud+ |
 | --- | ---: | ---: | ---: | ---: |
-| 50 GB | $0.22 | $0.11 | — | $0.99 |
-| 100 GB | $0.43 | $0.21 | $1.99 | — |
-| 200 GB | $0.87 | $0.43 | $2.99 | $2.99 |
-| 2 TB | $8.68 | $4.28 | $9.99 | $9.99 |
-| 5 TB | $21.71 | $10.70 | $19.99 | — |
-| 6 TB | $26.05 | $12.84 | — | $29.99 |
-| 12 TB | $52.09 | $25.68 | — | $59.99 |
+| 50 GB | $0.26 | $0.11 | $1.99 | $0.99 |
+| 100 GB | $0.52 | $0.21 | $1.99 | $2.99 |
+| 200 GB | $1.03 | $0.43 | $2.99 | $2.99 |
+| 250 GB | $1.29 | $0.54 | $9.99 | $9.99 |
+| 500 GB | $2.58 | $1.07 | $9.99 | $9.99 |
+| 1 TB | $5.15 | $2.14 | $9.99 | $9.99 |
+| 2 TB | $10.30 | $4.28 | $9.99 | $9.99 |
+| 3 TB | $15.45 | $6.42 | $19.99 | $29.99 |
+| 5 TB | $25.75 | $10.70 | $19.99 | $29.99 |
+| 6 TB | $30.90 | $12.84 | — | $29.99 |
+| 12 TB | $61.80 | $25.68 | — | $59.99 |
 
-Both estimates include 5% extra storage for previews. Restore Deep Archive
-originals before downloading or playing them. Other AWS charges, including
-requests, restores and data transfer, are extra. A dash marks an unlisted tier. [Calculation, Tokyo prices and all Glacier classes](docs/operations.md#storage-examples)
+Subscriptions include other services. The Google One comparison covers plans
+up to 5 TB. A dash means the size falls outside that comparison.
+
+</details>
+
+[Calculation, Tokyo prices and all Glacier classes](docs/operations.md#storage-examples)
 
 US prices · [Google One](https://one.google.com/about/plans?gl=US&hl=en-US) · [Google One 200 GB](https://apps.apple.com/us/app/google-one/id1451784328) · [iCloud+](https://support.apple.com/en-us/108047) · [Amazon S3](https://aws.amazon.com/s3/pricing/)
 

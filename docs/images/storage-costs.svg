@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560" role="img" aria-labelledby="title desc">
+<title id="title">Monthly US storage costs for up to 500 GB and 5 TB</title>
+<desc id="desc">S3 storage rises linearly with usage. Google One and iCloud+ step up at plan limits. Where prices coincide, orange dashes appear over purple. Both S3 estimates include 5% extra in Standard for previews.</desc>
+<rect width="1000" height="560" rx="18" fill="#fff"/>
+<g font-family="Arial, Helvetica, sans-serif" font-size="17" fill="#42526a">
+<path d="M500 32V534" stroke="#d8e1ea"/>
+<g transform="translate(0 0)">
+<text x="28" y="44" font-size="25" font-weight="bold" fill="#18293e">0 – 500 GB</text>
+<text x="468" y="44" text-anchor="end">USD / month</text>
+<path d="M68 75V324" fill="none" stroke="#edf1f6" stroke-width="1"/>
+<text x="68" y="352" text-anchor="middle">0</text>
+<path d="M148 75V324" fill="none" stroke="#edf1f6" stroke-width="1"/>
+<text x="148" y="352" text-anchor="middle">100</text>
+<path d="M228 75V324" fill="none" stroke="#edf1f6" stroke-width="1"/>
+<text x="228" y="352" text-anchor="middle">200</text>
+<path d="M308 75V324" fill="none" stroke="#edf1f6" stroke-width="1"/>
+<text x="308" y="352" text-anchor="middle">300</text>
+<path d="M388 75V324" fill="none" stroke="#edf1f6" stroke-width="1"/>
+<text x="388" y="352" text-anchor="middle">400</text>
+<path d="M468 75V324" fill="none" stroke="#edf1f6" stroke-width="1"/>
+<text x="468" y="352" text-anchor="middle">500</text>
+<path d="M68 324H468" fill="none" stroke="#dbe2ec" stroke-width="1"/>
+<text x="55" y="330" text-anchor="end">$0</text>
+<path d="M68 276H468" fill="none" stroke="#dbe2ec" stroke-width="1"/>
+<text x="55" y="282" text-anchor="end">$2</text>
+<path d="M68 228H468" fill="none" stroke="#dbe2ec" stroke-width="1"/>
+<text x="55" y="234" text-anchor="end">$4</text>
+<path d="M68 180H468" fill="none" stroke="#dbe2ec" stroke-width="1"/>
+<text x="55" y="186" text-anchor="end">$6</text>
+<path d="M68 132H468" fill="none" stroke="#dbe2ec" stroke-width="1"/>
+<text x="55" y="138" text-anchor="end">$8</text>
+<path d="M68 84H468" fill="none" stroke="#dbe2ec" stroke-width="1"/>
+<text x="55" y="90" text-anchor="end">$10</text>
+<path d="M268 72V324" fill="none" stroke="#7a8aa2" stroke-width="1.7" stroke-dasharray="4 5"/>
+<path d="M68 324V324H72V300.24H108V252.24H228V84.24H468" fill="none" stroke="#7043C6" stroke-width="5"/>
+<path d="M68 324V324H80V276.24H148V252.24H228V84.24H468" fill="none" stroke="#C25218" stroke-width="4" stroke-dasharray="10 8"/>
+<path d="M68 324L468 262.2" fill="none" stroke="#1467C6" stroke-width="4"/>
+<path d="M68 324L468 298.32" fill="none" stroke="#008367" stroke-width="4"/>
+<rect x="20" y="374" width="460" height="166" rx="12" fill="#f2f6fb"/>
+<text x="40" y="404" font-size="21" font-weight="bold" fill="#18293e">250 GB</text>
+<path d="M40 427h46" fill="none" stroke="#1467C6" stroke-width="4"/>
+<text x="99" y="433" font-size="19" fill="#18293e">S3 Glacier Instant Retrieval</text>
+<text x="459" y="433" font-size="20" text-anchor="end" font-weight="bold" fill="#1467C6">$1.29</text>
+<circle cx="268" cy="293.1" r="5" fill="#1467C6" stroke="#fff" stroke-width="1.5"/>
+<path d="M40 457h46" fill="none" stroke="#008367" stroke-width="4"/>
+<text x="99" y="463" font-size="19" fill="#18293e">S3 Glacier Deep Archive</text>
+<text x="459" y="463" font-size="20" text-anchor="end" font-weight="bold" fill="#008367">$0.54</text>
+<circle cx="268" cy="311.16" r="5" fill="#008367" stroke="#fff" stroke-width="1.5"/>
+<path d="M40 517h46" fill="none" stroke="#7043C6" stroke-width="5"/>
+<text x="99" y="523" font-size="19" fill="#18293e">iCloud+</text>
+<text x="459" y="523" font-size="20" text-anchor="end" font-weight="bold" fill="#7043C6">$9.99</text>
+<circle cx="268" cy="84.24" r="7" fill="#7043C6" stroke="#fff" stroke-width="1.5"/>
+<path d="M40 487h46" fill="none" stroke="#C25218" stroke-width="4" stroke-dasharray="10 8"/>
+<text x="99" y="493" font-size="19" fill="#18293e">Google One</text>
+<text x="459" y="493" font-size="20" text-anchor="end" font-weight="bold" fill="#C25218">$9.99</text>
+<circle cx="268" cy="84.24" r="5" fill="#C25218" stroke="#fff" stroke-width="1.5"/>
+</g>
+<g transform="translate(500 0)">
+<text x="28" y="44" font-size="25" font-weight="bold" fill="#18293e">0 – 5 TB</text>
+<text x="468" y="44" text-anchor="end">USD / month</text>
+<path d="M68 75V324" fill="none" stroke="#edf1f6" stroke-width="1"/>
+<text x="68" y="352" text-anchor="middle">0</text>
+<path d="M148 75V324" fill="none" stroke="#edf1f6" stroke-width="1"/>
+<text x="148" y="352" text-anchor="middle">1</text>
+<path d="M228 75V324" fill="none" stroke="#edf1f6" stroke-width="1"/>
+<text x="228" y="352" text-anchor="middle">2</text>
+<path d="M308 75V324" fill="none" stroke="#edf1f6" stroke-width="1"/>
+<text x="308" y="352" text-anchor="middle">3</text>
+<path d="M388 75V324" fill="none" stroke="#edf1f6" stroke-width="1"/>
+<text x="388" y="352" text-anchor="middle">4</text>
+<path d="M468 75V324" fill="none" stroke="#edf1f6" stroke-width="1"/>
+<text x="468" y="352" text-anchor="middle">5</text>
+<path d="M68 324H468" fill="none" stroke="#dbe2ec" stroke-width="1"/>
+<text x="55" y="330" text-anchor="end">$0</text>
+<path d="M68 244H468" fill="none" stroke="#dbe2ec" stroke-width="1"/>
+<text x="55" y="250" text-anchor="end">$10</text>
+<path d="M68 164H468" fill="none" stroke="#dbe2ec" stroke-width="1"/>
+<text x="55" y="170" text-anchor="end">$20</text>
+<path d="M68 84H468" fill="none" stroke="#dbe2ec" stroke-width="1"/>
+<text x="55" y="90" text-anchor="end">$30</text>
+<path d="M308 72V324" fill="none" stroke="#7a8aa2" stroke-width="1.7" stroke-dasharray="4 5"/>
+<path d="M68 324V324H68.4V316.08H72V300.08H84V244.08H228V84.08H468" fill="none" stroke="#7043C6" stroke-width="5"/>
+<path d="M68 324V324H69.2V308.08H76V300.08H84V244.08H228V164.08H468" fill="none" stroke="#C25218" stroke-width="4" stroke-dasharray="10 8"/>
+<path d="M68 324L468 118" fill="none" stroke="#1467C6" stroke-width="4"/>
+<path d="M68 324L468 238.4" fill="none" stroke="#008367" stroke-width="4"/>
+<rect x="20" y="374" width="460" height="166" rx="12" fill="#f2f6fb"/>
+<text x="40" y="404" font-size="21" font-weight="bold" fill="#18293e">3 TB</text>
+<path d="M40 427h46" fill="none" stroke="#1467C6" stroke-width="4"/>
+<text x="99" y="433" font-size="19" fill="#18293e">S3 Glacier Instant Retrieval</text>
+<text x="459" y="433" font-size="20" text-anchor="end" font-weight="bold" fill="#1467C6">$15.45</text>
+<circle cx="308" cy="200.4" r="5" fill="#1467C6" stroke="#fff" stroke-width="1.5"/>
+<path d="M40 457h46" fill="none" stroke="#008367" stroke-width="4"/>
+<text x="99" y="463" font-size="19" fill="#18293e">S3 Glacier Deep Archive</text>
+<text x="459" y="463" font-size="20" text-anchor="end" font-weight="bold" fill="#008367">$6.42</text>
+<circle cx="308" cy="272.64" r="5" fill="#008367" stroke="#fff" stroke-width="1.5"/>
+<path d="M40 517h46" fill="none" stroke="#7043C6" stroke-width="5"/>
+<text x="99" y="523" font-size="19" fill="#18293e">iCloud+</text>
+<text x="459" y="523" font-size="20" text-anchor="end" font-weight="bold" fill="#7043C6">$29.99</text>
+<circle cx="308" cy="84.08" r="7" fill="#7043C6" stroke="#fff" stroke-width="1.5"/>
+<path d="M40 487h46" fill="none" stroke="#C25218" stroke-width="4" stroke-dasharray="10 8"/>
+<text x="99" y="493" font-size="19" fill="#18293e">Google One</text>
+<text x="459" y="493" font-size="20" text-anchor="end" font-weight="bold" fill="#C25218">$19.99</text>
+<circle cx="308" cy="164.08" r="5" fill="#C25218" stroke="#fff" stroke-width="1.5"/>
+</g>
+</g>
+</svg>

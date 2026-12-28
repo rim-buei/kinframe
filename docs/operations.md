@@ -154,19 +154,32 @@ Keep lifecycle expiration scoped to `incoming/` and `exports/`.
 
 #### US East (N. Virginia)
 
-The README compares selected US monthly plans with steady-state storage in
-`us-east-1`. Use 1 TB = 1,000 GB for the estimates. Multiply the size of the
-originals in GB by the rate below. Both examples keep previews and thumbnails
-equal to 5% of original size in Standard.
+The [README chart](../README.md#storage-costs) uses US monthly prices in USD
+and 1 TB = 1,000 GB. Multiply the size of the originals in GB by the rate
+below. Both chart lines include 5% extra in S3 Standard for previews and
+thumbnails. The last row illustrates a mixed library with 10% of originals
+still in Standard.
 
-| Originals in Deep Archive | USD per GB of originals per month |
-| --- | ---: |
-| 90% | 0.15 × 0.023 + 0.90 × 0.00099 = 0.004341 |
-| 100% | 0.05 × 0.023 + 1.00 × 0.00099 = 0.002140 |
+| Storage for originals | USD per GB of originals per month | Minimum archive duration |
+| --- | ---: | ---: |
+| 100% Glacier Instant Retrieval | 0.05 × 0.023 + 0.004 = 0.005150 | 90 days |
+| 100% Glacier Deep Archive | 0.05 × 0.023 + 0.00099 = 0.002140 | 180 days |
+| 90% Glacier Deep Archive | 0.15 × 0.023 + 0.90 × 0.00099 = 0.004341 | 180 days |
 
-[Standard pricing](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.json) ·
-[Deep Archive pricing](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3GlacierDeepArchive/current/us-east-1/index.json).
-Deep Archive has a 180-day minimum. The exclusions below apply to both regions.
+[Standard and Instant Retrieval rates](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.json) ·
+[Deep Archive rates](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3GlacierDeepArchive/current/us-east-1/index.json).
+The exclusions below apply to both regions.
+
+The steps show the lowest monthly fee among the listed plans with enough
+capacity, assuming no other usage, discounts or annual billing. The price
+changes **above** each limit. The two panels use different scales.
+
+- [Google One](https://one.google.com/about/plans?gl=US&hl=en-US) includes
+  15 GB free, 100 GB for $1.99, [200 GB for $2.99](https://apps.apple.com/us/app/google-one/id1451784328),
+  2 TB for $9.99 and 5 TB for $19.99.
+- [iCloud+](https://support.apple.com/en-us/108047) includes 5 GB free,
+  50 GB for $0.99, 200 GB for $2.99, 2 TB for $9.99, 6 TB for $29.99
+  and 12 TB for $59.99.
 
 #### Tokyo
 
