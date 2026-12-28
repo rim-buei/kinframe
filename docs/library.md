@@ -75,6 +75,11 @@ the camera’s local date and time when available. UTC video timestamps
 stay in UTC. If capture metadata is missing, the upload time in UTC
 determines the position. Shared selections keep their original order.
 
+- Open **Filter** to choose photos or videos and set either or both capture
+  dates. Both dates are inclusive. Choose **Apply** to search the entire
+  album or **Clear filters** to show everything again. Day selection and
+  **Select all** apply to the matches. **Share album** still shares the full
+  album. To share only the matches, select them and choose **Share selection**.
 - **Upload** accepts multiple photos and videos, up to the limit shown in the upload panel (100 MiB by default). Oversized files are skipped and listed by name.
   For JPEG and HEIC/HEIF panoramas with a long side at least twice the short
   side, the limits are 80 megapixels and 32,768 pixels per side. Other photos
@@ -86,7 +91,7 @@ determines the position. Shared selections keep their original order.
   album** and check back later. Avoid uploading pending files again.
 - Hover over a thumbnail and check its circle, long-press on a touch
   screen, or use Tab and Space. You can select up to 200 items as you scroll.
-  **Select all** appears when the album or shared selection has 200 items or fewer.
+  **Select all** appears when the current results or shared selection have 200 items or fewer.
   Select a date to include the whole day, even if some thumbnails still need
   to load. If the day exceeds the remaining limit, choose individual items.
   For a partially selected day that cannot fit, the date control clears

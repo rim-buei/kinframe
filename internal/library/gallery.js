@@ -371,6 +371,17 @@ function initTimeline() {
   return {load, hasMore: () => !!grid.dataset.after, dispose() { disposed = true; observer?.disconnect(); }};
 }
 
+const filters = document.querySelector(".media-filter form");
+if (filters) {
+  const {start, end} = filters.elements;
+  const validate = () => {
+    end.setCustomValidity(start.value && end.value && start.value > end.value
+      ? localize("Choose an end date on or after the start date.", "終了日は開始日以降にしてください。") : "");
+  };
+  filters.addEventListener("input", validate);
+  validate();
+}
+
 let timeline = initTimeline();
 
 (() => {
@@ -1198,7 +1209,9 @@ let timeline = initTimeline();
     const term = params.get("q");
     return "list:" + order + ":" + (params.get("after") || "") + (term ? ":q:" + term : "");
   };
-  const key = sort ? null : (sublist ? view : "album") + ":" + album + ":" + after;
+  const filterKey = filters ? ["kind", "start", "end"].filter(k => query.get(k))
+    .map(k => ":" + k + "=" + query.get(k)).join("") : "";
+  const key = sort ? null : (sublist ? view : "album") + ":" + album + ":" + after + filterKey;
   function read(name) {
     try { return JSON.parse(sessionStorage.getItem(prefix + name)); } catch { return null; }
   }

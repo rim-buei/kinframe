@@ -204,6 +204,27 @@ a.album-card:hover img, .media-item > a:hover img { filter: brightness(.93); }
 .state { position: absolute; left: 10px; top: 10px; font-size: 12px; background: var(--paper); border-radius: 5px; padding: 4px 9px; }
 
 /* Gallery */
+.media-filter { margin-bottom: 12px; }
+.media-filter summary { display: flex; align-items: center; gap: 8px; font-size: 14px; min-height: 44px; }
+.media-filter summary .meta { margin: 0; font-weight: 400; }
+.media-filter form {
+  display: grid; grid-template-columns: minmax(120px, 1fr) repeat(2, minmax(170px, 1fr)) auto;
+  gap: 14px; align-items: end; background: var(--soft); border-radius: var(--radius);
+  padding: 16px; margin: 4px 0 20px;
+}
+.media-filter label { min-width: 0; font-size: 14px; font-weight: 600; }
+.media-filter :is(input, select) { width: 100%; font-size: 16px; font-weight: 400; }
+.media-filter select { display: block; margin-top: 6px; }
+@media (max-width: 900px) {
+  .media-filter form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 12px; }
+  .media-filter label:first-of-type, .media-filter .stack { grid-column: 1 / -1; }
+  .media-filter .stack > * { flex: 1; }
+  .media-filter input[type=date] { padding-inline: 5px; }
+}
+@media (max-width: 370px) {
+  .media-filter form { grid-template-columns: minmax(0, 1fr); }
+  .media-filter .stack > * { padding-inline: 6px; }
+}
 #upload-help { flex-basis: 100%; }
 #upload [data-skipped] { width: 100%; font-size: 14px; }
 #upload [data-skipped] summary { padding-block: 4px; }

@@ -21,6 +21,12 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		return err
 	}
 	ui.Path += "&album=" + al
+	if !q.Has("set") && (q.Get("view") == "" || q.Get("view") == "timeline") {
+		ui.Filter, err = parseMediaFilter(q)
+		if err != nil {
+			return err
+		}
+	}
 	if action != "" {
 		return a.change(w, r, ui, action, name)
 	}
@@ -262,7 +268,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 	default:
 		return a.changeMedia(w, r, ui, action)
 	}
-	return a.redirect(w, r, ui.Path)
+	return a.redirect(w, r, ui.GalleryPath())
 }
 
 // Filter before paginating so deleted rows do not take up gallery slots.

@@ -185,7 +185,7 @@ func (a *app) changeMedia(w http.ResponseWriter, r *http.Request, ui screen, act
 	if r.URL.Query().Get("view") == "trash" {
 		return a.redirect(w, r, ui.listPage("trash"))
 	}
-	return a.redirect(w, r, ui.Path)
+	return a.redirect(w, r, ui.GalleryPath())
 }
 
 // Start at the newest outstanding upload. A single bounded query also

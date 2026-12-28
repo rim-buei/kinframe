@@ -383,6 +383,21 @@ func TestCloudWorkflow(t *testing.T) {
 	if got := albumDates(al); got.First != min("2020-01-02", originalDates.First) || got.Last != max("2020-01-02", originalDates.Last) {
 		t.Fatal("dates after correction", got)
 	}
+	const dayFilter = "&kind=photo&start=2020-01-02&end=2020-01-02"
+	filteredAlbum := request(albumURL+dayFilter, "", "owner", 200).Body.String()
+	if !strings.Contains(filteredAlbum, "2 matches") || strings.Count(filteredAlbum, `class="media-item"`) != 2 ||
+		!strings.Contains(filteredAlbum, `data-share="`+strings.ReplaceAll(albumURL, "&", "&amp;")+`"`) {
+		t.Fatal("expected only the two corrected photos and a full album share")
+	}
+	filteredBatch := request(albumURL+dayFilter+"&view=timeline&after=20200102130005-M-second", "", "owner", 200).Body.String()
+	if strings.Count(filteredBatch, `class="media-item"`) != 1 || !strings.Contains(filteredBatch, `data-key="M-first"`) {
+		t.Fatal("filter or cursor lost in timeline fragment")
+	}
+	emptyGallery := request(albumURL+"&kind=video", "", "owner", 200).Body.String()
+	if !strings.Contains(emptyGallery, "No matching photos or videos.") || !strings.Contains(emptyGallery, "Clear filters") || strings.Contains(emptyGallery, `class="media-item"`) {
+		t.Fatal("expected empty filtered album with clear action")
+	}
+	request(albumURL+"&start=2026-02-30", "", "owner", 400)
 	request(albumURL, "action=edit-date&mode=reset&item=M-first&rev=2&item=M-second&rev=1", "owner", 409)
 	gotDate, err := get[mediaItem](ctx, &a, al, first.SK)
 	check(err)

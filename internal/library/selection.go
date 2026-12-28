@@ -106,7 +106,7 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 			return err
 		}
 		a.notify(ctx, job)
-		path += "&export=" + job.SK
+		path = ui.GalleryPath() + "&export=" + job.SK
 	} else {
 		return a.writeSelection(w, r, ui, action, rows)
 	}
@@ -185,7 +185,7 @@ func (a *app) writeSelection(w http.ResponseWriter, r *http.Request, ui screen, 
 		w.WriteHeader(http.StatusNoContent)
 		return nil
 	}
-	return a.redirect(w, r, ui.Path)
+	return a.redirect(w, r, ui.GalleryPath())
 }
 
 // Keep large responses out of API Gateway. Check current membership and media

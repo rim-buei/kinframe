@@ -6,6 +6,7 @@
 <svg class="icon-library" width="0" height="0" aria-hidden="true">
   <defs>
     <g id="icon-up"><path d="M12 20V4M5 11l7-7 7 7"/></g>
+    <g id="icon-filter"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></g>
     <g id="icon-search"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></g>
     <g id="icon-link"><path d="m9 15 6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2"/></g>
     <g id="icon-pin" transform="rotate(35 12 12)"><path d="M7 3h10l-2 3v5l4 4H5l4-4V6zM12 15v7"/></g>
@@ -510,6 +511,7 @@
   <button type="button" class="ghost" aria-expanded="false" aria-controls="share" data-share-toggle hidden>{{template "icon" "share"}}{{if .Selection}}{{t "Share selection"}}{{else}}{{t "Share album"}}{{end}}</button>
 </div>
 <section id="share" class="flash" hidden>
+  {{if .Filter.Active}}<p>{{t "This link shares the full album, including items outside your filters."}}</p>{{end}}
   {{if .PreviewItem}}
   <img width="120" alt="{{t "Public link preview"}}" src="{{.Path}}&amp;file={{.PreviewItem}}&amp;view=thumb">
   <p>{{if .CoverOutsideSelection}}{{t "This cover is outside the selection. Anyone with the link can see its thumbnail. Only space members can view the selection."}}{{else if .Selection}}{{t "Anyone with this link can see the cover thumbnail. Only space members can view the selection."}}{{else}}{{t "Anyone with this link can see the cover thumbnail. Only space members can view the album."}}{{end}}</p>
@@ -560,14 +562,36 @@
 {{if .ExportURL}}<a class="zip-export btn" href="{{.ExportURL}}">{{template "icon" "download"}}{{t "Download ZIP"}}</a>
 {{else if eq .ExportState "export"}}<p class="zip-export flash">{{t "Preparing ZIP"}} · <a href="">{{t "Refresh status"}}</a></p>
 {{else if .ExportState}}<p class="zip-export flash flash-err">{{t "Export failed"}}</p>{{end}}
-{{if .Busy}}<p class="flash">{{t "Processing"}} · <a href="{{.Path}}">{{t "Refresh status"}}</a></p>{{end}}
+{{if .Busy}}<p class="flash">{{t "Processing"}} · <a href="{{.GalleryPath}}">{{t "Refresh status"}}</a></p>{{end}}
 </div>
+{{if not .Selection}}
+<details class="media-filter"{{if .Filter.Active}} open{{end}}>
+  <summary>{{template "icon" "filter"}}{{t "Filter"}}{{if .Filter.Active}} <span class="meta">{{if eq lang "ja"}}{{.MediaTotal}}件{{else}}{{.MediaTotal}} {{if eq .MediaTotal 1}}match{{else}}matches{{end}}{{end}}</span>{{end}}{{template "icon" "chevron"}}</summary>
+  <form method="get" action="{{.Prefix}}/">
+    <input type="hidden" name="space" value="{{.Space.SK}}">
+    <input type="hidden" name="album" value="{{.Album.SK}}">
+    <label>{{t "Media type"}}
+      <select name="kind">
+        <option value="">{{t "All"}}</option>
+        <option value="photo"{{if eq .Filter.Kind "photo"}} selected{{end}}>{{t "Photos"}}</option>
+        <option value="video"{{if eq .Filter.Kind "video"}} selected{{end}}>{{t "Videos"}}</option>
+      </select>
+    </label>
+    <label>{{t "Taken from"}}<input type="date" name="start" min="0001-01-01" max="9999-12-31" value="{{.Filter.Start}}"></label>
+    <label>{{t "Taken through"}}<input type="date" name="end" min="0001-01-01" max="9999-12-31" value="{{.Filter.End}}"></label>
+    <div class="stack">
+      <button>{{t "Apply"}}</button>
+      {{if .Filter.Active}}<a class="outline" href="{{.Path}}">{{t "Clear filters"}}</a>{{end}}
+    </div>
+  </form>
+</details>
+{{end}}
 {{if and (or $readable $dates) .Media}}
 <dialog id="selection-progress" aria-labelledby="selection-status">
   <p id="selection-status" role="status"></p>
   <button type="button" hidden>{{t "Close"}}</button>
 </dialog>
-<form method="post" data-album="{{.Path}}" id="selection" class="stack" data-limit="{{selectionLimit}}" data-total="{{.MediaTotal}}">
+<form method="post" data-album="{{.GalleryPath}}" id="selection" class="stack" data-limit="{{selectionLimit}}" data-total="{{.MediaTotal}}">
   <button type="reset" class="ghost" data-exit aria-label="{{t "Cancel"}}">
     {{template "icon" "close"}}
   </button>
@@ -713,7 +737,7 @@
 {{$hot := eq .Album.State "hot"}}
 {{$readable := .Album.OriginalsAvailable}}
 {{$dates := .CanEditDates}}
-<section id="photos" class="media-grid" data-context="{{.Album.SK}}/{{.Album.State}}/{{.Album.OriginalsAvailable}}/{{.CanEditDates}}/{{.Edit}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}" data-empty="{{t "No photos or videos to display."}}">
+<section id="photos" class="media-grid" data-context="{{.Album.SK}}/{{.Album.State}}/{{.Album.OriginalsAvailable}}/{{.CanEditDates}}/{{.Edit}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}" data-empty="{{if .Filter.Active}}{{t "No matching photos or videos."}}{{else}}{{t "No photos or videos to display."}}{{end}}">
   {{range .Media}}{{if eq .State "ready"}}
   {{with index $.MediaDays .SK}}{{if not .IsZero}}<h2 class="media-day" data-total="{{.Count}}"><time datetime="{{.Format "2006-01-02"}}">{{if eq lang "ja"}}{{.Format "2006年1月2日"}}{{else}}{{.Format "Mon, Jan 2, 2006"}}{{end}}</time></h2>{{end}}{{end}}
   <figure class="media-item" data-key="{{.SK}}">
@@ -850,7 +874,7 @@
   {{if or .Next $first}}
   <nav class="pager">
     {{if $first}}<a rel="first" href="{{.Path}}{{if .Trash}}&amp;view=trash{{end}}">{{template "icon" "back"}}{{t "First page"}}</a>{{end}}
-    {{if .Next}}<a rel="next" href="{{.Path}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}"><span>{{t "Next page"}}</span>{{template "icon" "forward"}}</a>{{end}}
+    {{if .Next}}<a rel="next" href="{{.GalleryPath}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}"><span>{{t "Next page"}}</span>{{template "icon" "forward"}}</a>{{end}}
   </nav>
   {{end}}
 {{end}}

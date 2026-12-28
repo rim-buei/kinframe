@@ -133,7 +133,7 @@ func (a *app) timelinePage(ctx context.Context, ui *screen, after string) error 
 			if m.State == stateReady {
 				ui.PreviewItem = max(ui.PreviewItem, m.SK)
 			}
-			if ui.visibleMedia(m) {
+			if ui.visibleMedia(m) && ui.Filter.matches(m) {
 				tl.add(m, after)
 			}
 		}
