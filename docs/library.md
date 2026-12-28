@@ -93,7 +93,8 @@ determines the position. Shared selections keep their original order.
   that day’s selection. Other days stay selected.
   On narrow screens, open **•••** in the selection bar for more actions.
   To move items, choose **Move to album** and type part of an album name to
-  filter active destinations in this space. Select an album and confirm
+  filter active destinations in this space. Each album shows the same capture
+  dates as the album list when available. Select an album and confirm
   with **Move**. Cancel to keep your selection.
 - Moves commit in groups of 48. Trash and capture date edits commit in groups
   of 98. If a later group fails, completed changes remain in effect and the

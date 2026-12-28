@@ -449,6 +449,8 @@
 </section>
 {{end}}
 
+{{define "album-dates"}}{{with .CaptureDates.Label lang}}<span class="album-info">{{.}}</span>{{end}}{{end -}}
+
 {{define "album-grid"}}
   <div class="album-grid" data-query="{{.AlbumQuery}}" data-context="{{.BrowseKey}}/{{.Sort}}/{{.Space.Role}}/{{lang}}" data-after="{{.Next}}" data-empty="{{if .AlbumQuery}}{{t "No matching albums."}}{{else if .After}}{{t "No albums on this page."}}{{else}}{{t "No albums here yet."}}{{end}}">
     {{range .Albums}}{{if not (hidden .)}}
@@ -456,7 +458,7 @@
     <a class="album-card" data-key="{{.SK}}" href="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
       <img loading="lazy" alt="" src="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
       <strong translate="no">{{.Name}}</strong>
-      {{with .CaptureDates.Label lang}}<span class="album-info">{{.}}</span>{{end}}
+      {{template "album-dates" .}}
       {{if ne .State "hot"}}<span class="state">{{if eq .State "glacier"}}{{.ArchiveOption.Name}}{{else}}{{t .State}}{{end}}</span>{{end}}
     </a>
     {{if $.Manage}}
@@ -603,7 +605,7 @@
     </div>
     <fieldset disabled aria-label="{{t "Destination album"}}">
       {{range .Targets}}
-      <label><input type="radio" name="target" required value="{{.SK}}"><span translate="no">{{.Name}}</span></label>
+      <label><input type="radio" name="target" required value="{{.SK}}"><span translate="no">{{.Name}}</span>{{template "album-dates" .}}</label>
       {{end}}
       <p class="empty" role="status" hidden>{{t "No matching albums."}}</p>
     </fieldset>

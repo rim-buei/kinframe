@@ -675,6 +675,17 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("missing move destination beyond page one")
 	}
 	request(albumURL, "action=move&item="+signed.ID+"&target="+to, "owner", 303)
+	// An empty source has no move dialog. Keep another item available while
+	// checking that the destination's invalidated date cache is refreshed.
+	sourceItem := mediaItem{task: task{metadata: metadata{PK: al, SK: "M-sourceItem"}, State: stateReady, Space: m.Space}, Name: "sourceItem.jpg"}
+	check(a.save(ctx, sourceItem))
+	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), `<span translate="no">Winter</span><span class="album-info">`+originalDates.Label("en")+`</span>`) {
+		t.Fatal("move destination missing refreshed capture dates")
+	}
+	sourceItem, err = get[mediaItem](ctx, &a, al, sourceItem.SK)
+	check(err)
+	sourceItem.remove = true
+	check(a.save(ctx, sourceItem))
 	checkUsage(albumURL, 0, 0, 0)
 	checkUsage(target, 1, 0, usage.Total())
 	checkUsage(space+"&sort=name", 1, 0, usage.Total())

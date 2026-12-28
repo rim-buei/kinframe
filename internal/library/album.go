@@ -134,6 +134,11 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if err != nil {
 		return err
 	}
+	if len(ui.Media) > 0 && len(ui.Targets) > 0 {
+		if err := a.loadAlbumDates(ctx, ui.Targets); err != nil {
+			return err
+		}
+	}
 	if !ui.Trash && ui.Selection == "" {
 		if ui.Album.Cover != "" {
 			ui.PreviewItem = ui.Album.Cover

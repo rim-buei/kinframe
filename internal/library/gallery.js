@@ -774,7 +774,7 @@ let timeline = initTimeline();
     const empty = list.querySelector("[role=status]");
     const submit = move.querySelector('[value="move"]');
     const choices = [...list.querySelectorAll("label")].map(label => ({
-      label, radio: label.querySelector("input"), name: label.textContent.toLowerCase()
+      label, radio: label.querySelector("input"), name: label.querySelector("span").textContent.toLowerCase()
     }));
     function filter() {
       const term = search.value.trim().toLowerCase();
