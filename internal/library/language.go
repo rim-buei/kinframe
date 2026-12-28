@@ -133,6 +133,9 @@ func (a *app) writeError(w http.ResponseWriter, r *http.Request, ui screen, code
 		_ = a.resolveLanguage(r, &ui)
 	}
 	message := http.StatusText(code)
+	if code == http.StatusNotFound && strings.HasPrefix(r.URL.Path, "/s/") {
+		message = "This link is invalid, expired or no longer available."
+	}
 	if code == http.StatusConflict {
 		message = "This item changed. Refresh the page and try again."
 	}

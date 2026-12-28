@@ -78,7 +78,7 @@
   <meta charset="utf-8">
   <meta name="color-scheme" content="{{if .Theme}}{{.Theme}}{{else}}light dark{{end}}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title{{if or .Album.SK .Space.SK}} translate="no"{{end}}>{{if .Trash}}{{t "Trash"}} · {{.Album.Name}}{{else if .LinksView}}{{t "Selection links"}} · {{.Album.Name}}{{else if and .Album.SK .Selection}}{{t "Shared selection"}} · {{.Album.Name}}{{else if .SharedAlbum}}{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}}{{else if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}{{t "Invitation"}}{{else if .User.User}}{{t "Your spaces"}}{{else}}{{t "Sign in"}}{{end}} · Kinframe</title>
+  <title{{if or .Album.SK .Space.SK}} translate="no"{{end}}>{{if .Trash}}{{t "Trash"}} · {{.Album.Name}}{{else if .LinksView}}{{t "Sharing links"}} · {{.Album.Name}}{{else if and .Album.SK .Selection}}{{t "Shared selection"}} · {{.Album.Name}}{{else if .SharedAlbum}}{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}}{{else if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}{{t "Invitation"}}{{else if .User.User}}{{t "Your spaces"}}{{else}}{{t "Sign in"}}{{end}} · Kinframe</title>
   {{if .SharedAlbum}}
   <meta name="robots" content="noindex, noarchive">
   <meta property="og:type" content="website">
@@ -86,7 +86,7 @@
   <meta property="og:description" content="{{if .Selection}}{{t "Open kinframe to view the selected photos and videos. Space membership required."}}{{else}}{{t "Open kinframe to view this family album. Space membership required."}}{{end}}">
   {{if .PreviewURL}}
   <meta property="og:url" content="{{.PreviewURL}}">
-  <meta property="og:image" content="{{.PreviewURL}}&amp;view=shared-cover">
+  <meta property="og:image" content="{{.PreviewURL}}?view=shared-cover">
   {{end}}
   {{end}}
   <link rel="icon" type="image/svg+xml" href="{{$.Prefix}}/favicon.svg">
@@ -108,7 +108,7 @@
       <form method="post" action="{{$.Prefix}}/"><button class="ghost btn-block" name="action" value="logout">{{t "Sign out"}}</button></form>
     {{else}}
       {{if .SharedAlbum}}
-      {{if .PreviewURL}}<img class="shared-cover" src="{{.PreviewURL}}&amp;view=shared-cover" alt="{{t "Shared album cover"}}">{{end}}
+      {{if .PreviewURL}}<img class="shared-cover" src="{{.PreviewURL}}?view=shared-cover" alt="{{t "Shared album cover"}}">{{end}}
       <h1>{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}}</h1>
       <p>{{t "Sign in with your space member account."}}</p>
       {{else}}
@@ -138,16 +138,27 @@
 </dialog>
 <main class="wrap {{if .Album.SK}}album{{else if .Space.SK}}space{{else}}spaces{{end}}" data-browse="{{.BrowseKey}}">
   {{if .LinksView}}
-    <a class="back" translate="no" href="{{.Prefix}}/?space={{.Space.SK}}&amp;album={{.Album.SK}}#share">{{template "icon" "back"}}{{.Album.Name}}</a>
-    <h1>{{t "Selection links"}}</h1>
-    <p class="meta">{{t "New links expire after 14 days. Revoking a selection leaves album access and the album cover setting unchanged."}}</p>
+    <a class="back" translate="no" href="{{.Prefix}}/?space={{.Space.SK}}&amp;album={{.Album.SK}}">{{template "icon" "back"}}{{.Album.Name}}</a>
+    <h1>{{t "Sharing links"}}</h1>
+    <p class="meta">{{t "Album links have no expiry. Selections expire after 14 days. Revoking a link does not change membership."}}</p>
     {{range .Links}}
     <article class="removed">
-      <a href="{{$.Prefix}}/?space={{$.Space.SK}}&amp;album={{$.Album.SK}}&amp;set={{.Token}}&amp;from=links">{{t "View selection"}} · {{len .Items}} {{t "selected"}} · {{printf "%.8s" .Token}}</a>
+      {{if .Full}}
+      <a href="{{$.Link}}{{.Code}}">{{t "Full album"}}</a> · <small>{{t "No expiry"}}</small>
+      {{else}}
+      <a href="{{$.Prefix}}/?space={{$.Space.SK}}&amp;album={{$.Album.SK}}&amp;set={{.Code}}&amp;from=links">{{t "View selection"}} · {{len .Items}} {{t "selected"}} · {{printf "%.8s" .Code}}</a>
       <small>{{template "expiry" .Expiry}}</small>
-      <form method="post" data-confirm="{{t "Revoke this selection link?"}}">
-        <input type="hidden" name="token" value="{{.Token}}">
-        <button class="danger" name="action" value="revoke-selection">{{t "Revoke link"}}</button>
+      {{end}}
+      <div class="link-result">
+        <div class="stack">
+          <input readonly translate="no" aria-label="{{t "Sharing link"}}" value="{{$.Link}}{{.Code}}">
+          <button type="button" class="ghost" hidden>{{t "Copy link"}}</button>
+        </div>
+        <span class="meta" role="status"></span>
+      </div>
+      <form method="post" data-confirm="{{t "Revoke this link?"}}">
+        <input type="hidden" name="code" value="{{.Code}}">
+        <button class="danger" name="action" value="revoke-link">{{t "Revoke link"}}</button>
       </form>
     </article>
     {{else}}<p class="empty">{{t "No active links on this page."}}</p>{{end}}
@@ -488,7 +499,7 @@
 {{$dates := .CanEditDates}}
 <div class="trail">
   {{if .FromLinks}}
-  <a class="back" data-back-links href="{{.Path}}&amp;view=links">{{template "icon" "back"}}{{t "Selection links"}}</a>
+  <a class="back" data-back-links href="{{.Path}}&amp;view=links">{{template "icon" "back"}}{{t "Sharing links"}}</a>
   {{else if .Selection}}
   <a class="back" href="{{.Path}}">{{template "icon" "back"}}{{t "View full album"}}</a>
   {{else}}
@@ -497,15 +508,15 @@
   <button type="button" class="ghost" aria-expanded="false" aria-controls="share" data-share-toggle hidden>{{template "icon" "share"}}{{if .Selection}}{{t "Share selection"}}{{else}}{{t "Share album"}}{{end}}</button>
 </div>
 <section id="share" class="flash" hidden>
-  {{if .PreviewKey}}
+  {{if .PreviewItem}}
   <img width="120" alt="{{t "Public link preview"}}" src="{{.Path}}&amp;file={{.PreviewItem}}&amp;view=thumb">
   <p>{{if .CoverOutsideSelection}}{{t "This cover is outside the selection. Anyone with the link can see its thumbnail. Only space members can view the selection."}}{{else if .Selection}}{{t "Anyone with this link can see the cover thumbnail. Only space members can view the selection."}}{{else}}{{t "Anyone with this link can see the cover thumbnail. Only space members can view the album."}}{{end}}</p>
   {{else}}
   <p>{{t "No thumbnail is available yet. Only space members can view this link."}}</p>
   {{end}}
   {{if .Selection}}<p class="link-expiry">{{template "expiry" .SelectionExpiry}}</p>{{end}}
-  <button type="button" data-share="{{.Path}}{{if .Selection}}&amp;set={{.Selection}}{{end}}{{if .PreviewKey}}&amp;preview={{.PreviewKey}}{{end}}">{{template "icon" "link"}}{{t "Share link"}}</button>
-  {{if .Manage}}<a class="ghost" href="{{.Path}}&amp;view=links">{{t "Manage selection links"}}</a>{{end}}
+  <button type="button" data-share="{{if .Selection}}{{.Prefix}}/s/{{.Selection}}{{else}}{{.Path}}{{end}}"{{if .Selection}} data-selection{{else}} data-proof="{{.PreviewKey}}"{{end}}>{{template "icon" "link"}}{{t "Share link"}}</button>
+  {{if .Manage}}<a class="ghost" href="{{.Path}}&amp;view=links">{{t "Manage sharing links"}}</a>{{end}}
   <div data-share-result role="status" hidden></div>
 </section>
 <div class="album-header">

@@ -61,7 +61,7 @@ US prices · [Google One](https://one.google.com/about/plans?gl=US&hl=en-US) · 
 | Import | Upload photos, videos and ZIPs together, including HEIC and panoramas. |
 | Browse | Search albums as you type, scroll by capture date and inspect camera details. |
 | Organize | Choose covers, select a day or up to 200 items, move files and correct timestamps in bulk. |
-| Share | Invite members with Google sign-in, assign roles and share albums or revocable 14-day selections. |
+| Share | Invite members with Google sign-in, assign roles and share revocable short links to albums or 14-day selections. |
 | Save | Save originals on mobile or download a ZIP on desktop. Recover trashed items for 30 days. |
 | Archive | Track storage by space and album. Choose Glacier Instant, Flexible or Deep Archive. |
 | Personalize | Set English or Japanese and light, dark or system appearance per account. |

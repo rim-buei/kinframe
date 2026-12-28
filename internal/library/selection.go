@@ -85,9 +85,13 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 	}
 	path := ui.Path
 	if action == "share-selection" {
-		token := id()
-		link := sharedSelection{metadata: metadata{PK: al.SK, SK: "L-" + token, Expires: now() + selectionLifetime}, Items: items}
-		if err := a.save(ctx, checkRevision(ui.Space), checkRevision(al), link); err != nil {
+		token := newCode()
+		cover := al.Cover
+		if cover == "" {
+			cover = rows[0].SK
+		}
+		link := sharingLink{metadata: metadata{PK: al.SK, SK: "H-" + token, Expires: now() + selectionLifetime}, Code: token, Items: items, Cover: cover, CoverToken: al.CoverToken}
+		if err := a.saveLink(r, ui, link); err != nil {
 			return err
 		}
 		return a.redirect(w, r, path+"&set="+token+"#share")

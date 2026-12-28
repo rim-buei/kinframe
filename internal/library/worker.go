@@ -39,7 +39,7 @@ func (a *app) sweep(ctx context.Context) error {
 			return err
 		}
 	}
-	return a.collectLegacyLinks(ctx, now())
+	return a.collectLegacyLinks(ctx)
 }
 
 func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {

@@ -100,17 +100,23 @@ Match the affected media IDs against the output. A completed upload is
 `ready`. An `uploading` row may be waiting for its next attempt (`Due` is
 Unix time in seconds). Check `failed` and `purge-failed` rows separately.
 
-## Selection link migration
+## Short sharing links
 
 Deploy the updated Terraform roles along with the application. Web writes
 use DynamoDB condition checks. The worker also needs permission to remove
-failed staging objects and delete selection records.
+failed staging objects and delete sharing records.
 
-Starting 2 January 2027 at 08:42:19 UTC, reads reject legacy links without
-an expiry. The scheduled worker scans up to 99 table rows per sweep and
-deletes only legacy selection records, including those of deleted albums.
+Short links use the existing table. A record under PK `short` maps each code
+to an album and its link record. Both records are written together. Selection
+lookups share the selection's TTL. Full album links use SK `H-album.…`
+and have no TTL. Permanent album deletion drains both kinds of links and
+their lookups in batches of 48. Treat short URLs as private in proxy logs.
+
+The web app rejects old preview URLs and selection IDs immediately.
+The scheduled worker scans up to 99 table rows per sweep and
+deletes only legacy selection records (SK starting with `L-` under an album).
 The transaction checkpoints progress at PK `migration`, SK
-`legacy-selections-20270102`. Once `Done` is true the scan stops. The
+`retire-long-links`. Once `Done` is true the scan stops. The
 migration code and worker Scan permission can be retired after checking
 completion in all environments. New selections use DynamoDB TTL.
 

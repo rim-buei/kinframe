@@ -165,7 +165,7 @@ function prepareReceipt(action) {
     "auto-archive": localize("Auto-archive settings saved.", "自動アーカイブ設定を保存しました。"),
     archive: localize("Archiving started.", "アーカイブを開始しました。"),
     restore: localize("Restoring originals.", "原本の復元を開始しました。"),
-    "revoke-selection": localize("Selection link revoked.", "共有リンクを無効にしました。"),
+    "revoke-link": localize("Link revoked.", "共有リンクを無効にしました。"),
     membership: localize("Member role updated.", "メンバーの権限を変更しました。"),
     remove: localize("Member removed.", "メンバーを削除しました。"),
     preferences: localize("Preferences saved.", "設定を保存しました。"),
@@ -1116,15 +1116,39 @@ let timeline = initTimeline();
   const result = document.querySelector("[data-share-result]");
   const panel = document.querySelector("#share");
   const toggle = document.querySelector("[data-share-toggle]");
-  function showShare(open) {
+  const endpoint = new URL(button.dataset.share, location.origin);
+  const selection = button.hasAttribute("data-selection");
+  const title = selection ? localize("Shared selection · Kinframe", "共有された項目 · Kinframe") : localize("Shared album · Kinframe", "共有アルバム · Kinframe");
+  let url = selection ? endpoint.href : "", pending = false;
+  // Finish the request before the click so native sharing keeps user activation.
+  async function showShare(open) {
     panel.hidden = !open;
     toggle.setAttribute("aria-expanded", String(open));
+    if (!open || pending || selection) return;
+    pending = true;
+    button.disabled = true;
+    result.hidden = false;
+    result.textContent = localize("Preparing link…", "リンクを準備しています…");
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST", body: new URLSearchParams({action: "prepare-link", proof: button.dataset.proof}),
+        redirect: "error", signal: AbortSignal.timeout(15000)
+      });
+      if (!response.ok) throw new Error();
+      const link = new URL(await response.text());
+      if (link.origin !== location.origin || !/\/s\/[\w-]{16}$/.test(link.pathname)) throw new Error();
+      url = link.href;
+      result.hidden = true;
+      button.disabled = false;
+    } catch {
+      result.textContent = localize("Could not prepare a link. Refresh the page and try again.", "リンクを準備できませんでした。ページを再読み込みしてください。");
+    } finally {
+      pending = false;
+    }
   }
   toggle.hidden = false;
   toggle.onclick = () => showShare(panel.hidden);
   showShare(location.hash === "#share");
-  const url = new URL(button.dataset.share, location.origin).href;
-  const title = url.includes("&set=") ? localize("Shared selection · Kinframe", "共有された項目 · Kinframe") : localize("Shared album · Kinframe", "共有アルバム · Kinframe");
   button.hidden = false;
   button.onclick = async () => {
     result.hidden = true;
@@ -1138,7 +1162,7 @@ let timeline = initTimeline();
     }
     try {
       await navigator.clipboard.writeText(url);
-      notify(url.includes("&preview=")
+      notify(panel.querySelector("img")
         ? localize("Link copied. Anyone with the link can see the thumbnail.", "リンクをコピーしました。リンクを知っている人は誰でもサムネイルを確認できます。")
         : localize("Link copied. Only space members can open it.", "リンクをコピーしました。開けるのはスペースのメンバーだけです。"));
       return;
@@ -1202,7 +1226,7 @@ let timeline = initTimeline();
       backLinks.href = url.href;
     }
   }
-  if (query.has("set") || query.has("preview") || (!grid && !sort && !sublist)) return;
+  if (query.has("set") || (!grid && !sort && !sublist)) return;
   if (view === "links") write("return-links:" + album, after);
 
   // The list is paged, so remember its cursor as well as the selected order.
@@ -1322,11 +1346,10 @@ document.querySelector("#album-sort")?.addEventListener("change", event => {
   };
 })();
 
-const inviteResult = document.querySelector(".invite-result");
-if (inviteResult) {
-  const input = inviteResult.querySelector("input");
-  const button = inviteResult.querySelector("button");
-  const status = inviteResult.querySelector("[role=status]");
+for (const linkResult of document.querySelectorAll(".invite-result, .link-result")) {
+  const input = linkResult.querySelector("input");
+  const button = linkResult.querySelector("button");
+  const status = linkResult.querySelector("[role=status]");
   button.hidden = false;
   button.onclick = async () => {
     try {

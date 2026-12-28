@@ -452,16 +452,16 @@ func TestListNavigation(t *testing.T) {
 		!strings.Contains(render(), `rel="first" href="`+base+`&amp;view=trash"`) {
 		t.Fatal("missing trash cursor or first page link on an empty last page")
 	}
-	ui.Trash, ui.LinksView, ui.After = false, true, "L-earlier"
-	ui.Links = []sharedSelection{{metadata: metadata{SK: "L-picked"}, Items: []string{"M-photo"}}}
-	if ui.listPage("links") != albumPath+"&view=links&after=L-earlier" {
+	ui.Trash, ui.LinksView, ui.After = false, true, "H-earlier"
+	ui.Links = []sharingLink{{metadata: metadata{SK: "H-picked"}, Code: "picked", Items: []string{"M-photo"}}}
+	if ui.listPage("links") != albumPath+"&view=links&after=H-earlier" {
 		t.Fatal("lost cursor when revoking a link")
 	}
 	ui.Path += "&view=links"
 	body := render()
 	for _, marker := range []string{
 		`rel="first" href="` + base + `&amp;view=links"`,
-		`href="` + base + `#share"`,
+		`href="` + base + `"`,
 		`href="` + base + `&amp;set=picked&amp;from=links"`,
 	} {
 		if !strings.Contains(body, marker) {
@@ -473,8 +473,8 @@ func TestListNavigation(t *testing.T) {
 		ui.FromLinks = fromLinks
 		body = render()
 		if strings.Contains(body, `data-back-links`) != ui.FromLinks ||
-			!strings.Contains(body, `data-share="`+base+`&amp;set=picked"`) ||
-			strings.Contains(body, "L-earlier") || strings.Contains(body, `rel="first"`) {
+			!strings.Contains(body, `data-share="/photos/s/picked"`) ||
+			strings.Contains(body, "H-earlier") || strings.Contains(body, `rel="first"`) {
 			t.Fatal("incorrect preview navigation or shared URL")
 		}
 	}

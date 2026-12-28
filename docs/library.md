@@ -28,7 +28,7 @@ to see your other spaces. A direct album link takes you to that album.
 | --- | --- |
 | Viewer | Browse albums, share member links and download available originals. |
 | Editor | Everything a viewer can do, plus create and rename albums, upload, move and recover media, choose covers and manage active albums. |
-| Admin | Everything an editor can do, plus invite viewers and editors, manage selection links, archive, restore and permanently delete items. |
+| Admin | Everything an editor can do, plus invite viewers and editors, manage sharing links, archive, restore and permanently delete items. |
 | Owner | Everything an admin can do, plus invite admins, change roles, remove members, rename the space and see space-wide storage usage. |
 
 To invite someone, open **Members**, choose a role and select **Create invite link**.
@@ -161,23 +161,26 @@ batches. If another edit conflicts, review the remaining items before retrying.
 
 For the full album, choose **Share album → Share link**. To share a selection,
 mark up to 200 items and choose **Share selection**.
-Review the selection, then tap **Share link**. This shares a URL. Use
-**Save files** to get the originals.
+Review the selection, then tap **Share link**. Opening the panel prepares
+a short URL such as `https://example.com/s/7Kx9mQ2vNp4Rc8Tw`. Use **Save files**
+to get the originals.
 
 After Google sign-in, members see only the selected items on that page.
 Moved or deleted items disappear. The link does not change permissions.
 Members can still browse the full space separately. Invite new members
 separately.
 
-Selection links expire 14 days after creation. The shared selection, Share
-panel and selection link list show the expiry in your device’s time zone.
-Without JavaScript the time is shown in UTC. Older selections created
-without an expiry expire on 2 January 2027 at 08:42:19 UTC. Owners and
-admins can open **Share album → Manage selection links** on the full album to
-review active links and revoke individual selections. When previewing a link
-from that list, choose **Selection links** to return to the same page in
-the same tab. Revoking a selection
-also stops its preview URL.
+Full album links have no expiry. Kinframe reuses the same link for the
+same cover until you revoke it. Selection links expire 14 days after creation.
+Sharing a selection again keeps its original deadline. The selection, Share
+panel and link list show the expiry in your device’s time zone or UTC without
+JavaScript.
+
+Owners and admins can open **Share album → Manage sharing links** to copy or
+revoke short links. Revoking a link also disables its public thumbnail.
+After upgrading, share albums and selections again. Older preview URLs
+and selection links are disabled. Normal member-only album addresses
+continue to work.
 
 **Share link** automatically includes a public thumbnail when available.
 Anyone with the URL can see it without signing in. A manual album cover
@@ -185,6 +188,7 @@ takes priority, even outside the selection. Otherwise the first available
 selected item or the full album’s automatic cover is used. Check the
 thumbnail in the Share panel before sending. Later uploads do not change
 the image on an existing link. Changing the cover invalidates old previews.
+Share the full album again or create a new selection to publish the new cover.
 Messaging apps may retain cached copies.
 
 | Goal | Action |

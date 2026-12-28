@@ -82,9 +82,12 @@ type mediaItem struct {
 	FailedImport                                    bool `dynamodbav:",omitempty"`
 }
 
-type sharedSelection struct {
+type sharingLink struct {
 	metadata
-	Items []string
+	Items      []string
+	Code       string `dynamodbav:",omitempty"`
+	Cover      string `dynamodbav:",omitempty"`
+	CoverToken string `dynamodbav:",omitempty"`
 }
 
 type exportJob struct {

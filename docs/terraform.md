@@ -138,7 +138,8 @@ CORS origin. It leaves DNS, TLS and proxy routing to you.
 1. Use `terraform output -raw cloudfront_host` as the HTTPS upstream.
    Use the upstream hostname for the upstream Host header and TLS.
 2. Redirect `/photos` to `/photos/` with the query string intact. Strip
-   the prefix when forwarding, so `/photos/healthz` reaches `/healthz`.
+   the prefix when forwarding, so `/photos/healthz` reaches `/healthz`
+   and `/photos/s/<code>` reaches `/s/<code>`.
    Preserve methods, bodies, query strings, the browser's Origin header
    and kinframe cookies. Pass through Set-Cookie and redirects. Disable
    shared caching. Only use a host whose other applications you trust.

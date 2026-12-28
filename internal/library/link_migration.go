@@ -9,23 +9,16 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 )
 
-// Fixed deadline for pre-TTL selections: 2027-01-02 08:42:19 UTC.
-// Redeploying the service must never extend an old link.
-const legacySelectionDeadline int64 = 1798879339
-
 type linkMigration struct {
 	metadata
 	LastPK, LastSK string
 	Done           bool
 }
 
-// After the deadline, drain one bounded page per sweep. Delete and advance
-// atomically so a failed invocation can safely repeat the same page.
-func (a *app) collectLegacyLinks(ctx context.Context, at int64) error {
-	if at < legacySelectionDeadline {
-		return nil
-	}
-	const name = "legacy-selections-20270102"
+// Drain obsolete L- records once, including unexpired selections. The web
+// handler reads only H- records, so access stops before this sweep finishes.
+func (a *app) collectLegacyLinks(ctx context.Context) error {
+	const name = "retire-long-links"
 	progress, err := get[linkMigration](ctx, a, "migration", name)
 	if errors.Is(err, missing) {
 		progress = linkMigration{metadata: metadata{PK: "migration", SK: name}}
@@ -37,8 +30,7 @@ func (a *app) collectLegacyLinks(ctx context.Context, at int64) error {
 	}
 	in := &dynamodb.ScanInput{
 		TableName: &a.table, ConsistentRead: aws.Bool(true), Limit: aws.Int32(99),
-		FilterExpression:          aws.String("begins_with(PK,:album) AND begins_with(SK,:link) AND attribute_not_exists(#expires)"),
-		ExpressionAttributeNames:  map[string]string{"#expires": "Expires"},
+		FilterExpression:          aws.String("begins_with(PK,:album) AND begins_with(SK,:link)"),
 		ExpressionAttributeValues: attrs{":album": str("A-"), ":link": str("L-")},
 		ProjectionExpression:      aws.String("PK, SK, Rev"),
 	}

@@ -28,7 +28,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		return missing
 	}
 	if q.Get("view") == "links" {
-		return a.selectionLinks(w, r, ui)
+		return a.sharingLinks(w, r, ui)
 	}
 	ui.Trash = q.Get("view") == "trash"
 	if ui.Trash && !ui.Edit {
@@ -60,23 +60,28 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		ui.TimelineOnly = true
 		return a.localizedPage(w, r, ui)
 	}
+
 	if q.Has("set") {
 		ui.FromLinks = ui.Manage && q.Get("from") == "links"
 		ui.Selection = q.Get("set")
-		if !previewToken.MatchString(ui.Selection) || ui.Trash {
+		if ui.Trash {
 			return missing
 		}
-		link, e := get[sharedSelection](ctx, a, al, "L-"+ui.Selection)
+		link, e := get[sharingLink](ctx, a, al, "H-"+ui.Selection)
 		if e != nil {
 			return e
 		}
 		ui.SelectionExpiry = link.Expiry()
-		ui.CoverOutsideSelection = ui.Album.Cover != "" && !slices.Contains(link.Items, ui.Album.Cover)
 		ui.Media, err = a.selectedMedia(ctx, al, link.Items, true)
 		if err != nil {
 			return err
 		}
 		ui.MediaTotal = len(ui.Media)
+		ui.PreviewItem = link.preview(ui.Album)
+		if ui.PreviewItem != ui.Album.Cover && !slices.ContainsFunc(ui.Media, func(m mediaItem) bool { return m.SK == ui.PreviewItem }) {
+			ui.PreviewItem = ""
+		}
+		ui.CoverOutsideSelection = ui.PreviewItem != "" && !slices.Contains(link.Items, ui.PreviewItem)
 		ui.Edit, ui.Manage = false, false
 	} else if !ui.Trash && ui.Edit && ui.Album.State == stateHot {
 		for cursor := ""; ; {
@@ -129,22 +134,13 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if err != nil {
 		return err
 	}
-	if !ui.Trash {
+	if !ui.Trash && ui.Selection == "" {
 		if ui.Album.Cover != "" {
 			ui.PreviewItem = ui.Album.Cover
-		} else if ui.Selection != "" {
-			for _, m := range ui.Media {
-				if m.State == stateReady {
-					ui.PreviewItem = m.SK
-					break
-				}
-			}
 		}
-		if ui.PreviewItem != "" {
-			ui.PreviewKey, err = a.seal.Seal([]byte(previewScope(ui.Album, ui.Selection) + ui.PreviewItem))
-			if err != nil {
-				return err
-			}
+		ui.PreviewKey, err = a.seal.Seal([]byte(previewScope(ui.Album) + ui.PreviewItem))
+		if err != nil {
+			return err
 		}
 	}
 	if ui.Manage && !ui.Trash {
@@ -184,8 +180,11 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 	if action == "auto-archive" {
 		return a.saveArchivePolicy(w, r, ui)
 	}
-	if action == "revoke-selection" {
-		return a.revokeSelection(w, r, ui)
+	if action == "prepare-link" {
+		return a.prepareLink(w, r, ui)
+	}
+	if action == "revoke-link" {
+		return a.revokeLink(w, r, ui)
 	}
 	if action == "share-selection" || action == "zip" || action == "move" || action == "trash" {
 		return a.selection(w, r, ui, action)

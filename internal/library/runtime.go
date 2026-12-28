@@ -191,7 +191,7 @@ func sharedAlbumPath(r *http.Request) string {
 	}
 	path := "/?space=" + sp + "&album=" + al
 	if q.Has("set") {
-		if !previewToken.MatchString(q.Get("set")) {
+		if !shortCode.MatchString(q.Get("set")) {
 			return ""
 		}
 		path += "&set=" + q.Get("set")
@@ -208,6 +208,12 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) error {
 		return invalid
 	}
 	st.AlbumPath = sharedAlbumPath(r)
+	if code := r.URL.Query().Get("short"); code != "" {
+		if !shortCode.MatchString(code) || st.ReturnTo != "" {
+			return invalid
+		}
+		st.AlbumPath = "/s/" + code
+	}
 	token, err := auth.SealState(a.seal, st)
 	if err != nil {
 		return err

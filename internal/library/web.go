@@ -29,7 +29,7 @@ type screen struct {
 	LinksView, FromLinks      bool
 	After                     string
 	TimelineOnly, AlbumsOnly  bool
-	Links                     []sharedSelection
+	Links                     []sharingLink
 	Prefix                    string
 	Sort, BrowseKey           string
 	PreviewURL                string
@@ -88,21 +88,27 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {
 		return a.callback(w, r)
 	case "GET /", "POST /":
 	default:
-		return missing
+		if r.Method != "GET" || !strings.HasPrefix(r.URL.Path, "/s/") {
+			return missing
+		}
 	}
 	q := r.URL.Query()
 	invite := q.Get("invite")
-	if r.Method == "GET" && q.Get("view") == "shared-cover" {
-		return a.sharedCover(w, r)
+	short := strings.HasPrefix(r.URL.Path, "/s/")
+	if !short && (q.Has("preview") || q.Get("view") == "shared-cover" || (q.Has("set") && !shortCode.MatchString(q.Get("set")))) {
+		return missing
 	}
 	c, err := r.Cookie(a.cookieName("__Host-session"))
 	if err == nil {
 		ui.User, err = get[session](ctx, a, "session", digest(c.Value))
 	}
+	if err != nil && !errors.Is(err, missing) && !errors.Is(err, http.ErrNoCookie) {
+		return err
+	}
+	if short {
+		return a.openShortLink(w, r, ui)
+	}
 	if err != nil {
-		if !errors.Is(err, missing) && !errors.Is(err, http.ErrNoCookie) {
-			return err
-		}
 		if r.Method == "POST" {
 			return denied
 		}
@@ -111,13 +117,6 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {
 			ui.SharedAlbum = true
 			ui.Selection = q.Get("set")
 			ui.Path = "/login" + path[1:]
-			if token := q.Get("preview"); token != "" {
-				if _, err := a.previewAlbum(r); err == nil {
-					ui.PreviewURL = a.origin + a.prefix + path + "&preview=" + token
-				} else if !errors.Is(err, missing) {
-					return err
-				}
-			}
 		}
 		return a.localizedPage(w, r, *ui)
 	}

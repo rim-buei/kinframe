@@ -59,17 +59,18 @@ Instant Retrieval archive. The browser
 fetches originals directly from S3. The bucket allows browser GET and POST
 requests from the configured site origin.
 
-Shared URLs include a sealed preview token for one JPEG thumbnail, bound
-to the album, cover revision and optional selection. The web function checks
-visibility, selection expiry and media state on each public request. Rotating
-the session secret invalidates sealed previews. Earlier UUID previews remain
-valid until the cover changes. See [sharing](library.md#share-a-link-or-send-files).
+Shared URLs use a random 16-character code under `/s/`. DynamoDB maps
+the code to a link in the album partition. The web function checks the
+album and link on each request. Before serving a public JPEG thumbnail,
+it also checks the cover revision and media state. Signing in returns to
+the short URL for a fresh access check. See [sharing](library.md#share-a-link-or-send-files).
 
 | Resource | Lifetime |
 | --- | --- |
 | Single-use invitation | Seven days |
 | Session | 30 days |
 | Signed media read | Ten minutes |
+| Full album link | Until revoked or the album is permanently deleted |
 | Selection link | 14 days |
 | ZIP export record | One hour |
 | Signed ZIP download | Five minutes |

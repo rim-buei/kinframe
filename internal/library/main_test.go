@@ -74,7 +74,7 @@ func TestCloudWorkflow(t *testing.T) {
 	request(albumURL, "", "guest", 404)
 	request(albumURL+"&view=timeline&after=20250101000000-M-first", "", "guest", 404)
 	request(albumURL+"&view=timeline", "", "owner", 400)
-	request(albumURL+"&view=timeline&after=20250101000000-M-first&set=invalid", "", "owner", 400)
+	request(albumURL+"&view=timeline&after=20250101000000-M-first&set="+newCode(), "", "owner", 400)
 	request(albumURL+"&view=cover", "", "guest", 404)
 	request(albumURL+"&view=cover", "", "owner", 200)
 	invitation := request(space, "action=invite&role=viewer", "owner", 200)
@@ -142,7 +142,7 @@ func TestCloudWorkflow(t *testing.T) {
 	request(albumURL+"&view=trash", "", "guest", 403)
 	request(albumURL+"&view=trash", "action=empty-trash&confirm=1", "guest", 403)
 	request(albumURL+"&view=links", "", "guest", 403)
-	request(albumURL, "action=revoke-selection&token="+id(), "guest", 403)
+	request(albumURL, "action=revoke-link&code="+newCode(), "guest", 403)
 	request(albumURL, "action=set-cover&item=M-test", "guest", 403)
 	request(albumURL, "action=unset-cover&item=M-test", "guest", 403)
 	request(albumURL, "action=edit-date&mode=reset&item=M-test&rev=1", "guest", 403)
@@ -237,28 +237,27 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal(resp.Status)
 	}
 
-	// One migration spans multiple pages; new TTL links must survive it.
+	// Drain obsolete selections with and without TTL, leaving new links alone.
 	oldLinks := make([]item, 0, 100)
-	for range 100 {
-		oldLinks = append(oldLinks, sharedSelection{metadata: metadata{PK: "A-old", SK: "L-" + id()}})
+	for i := range 100 {
+		link := metadata{PK: "A-old", SK: "L-" + id()}
+		if i%2 == 0 {
+			link.Expires = now() + selectionLifetime
+		}
+		oldLinks = append(oldLinks, link)
 	}
 	check(a.save(ctx, oldLinks...))
-	fresh := sharedSelection{metadata: metadata{PK: "A-old", SK: "L-" + id(), Expires: now() + selectionLifetime}}
-	check(a.save(ctx, fresh))
-	check(a.collectLegacyLinks(ctx, legacySelectionDeadline-1))
-	old, err := loadItem[sharedSelection](ctx, &a, "A-old", oldLinks[0].meta().SK)
-	check(err)
-	if old.meta().Expires != legacySelectionDeadline {
-		t.Fatal("wrong legacy deadline")
-	}
+	check(a.save(ctx, metadata{PK: "A-old", SK: "H-album." + digest("cover")}))
 	for range 4 {
-		check(a.collectLegacyLinks(ctx, legacySelectionDeadline))
+		check(a.collectLegacyLinks(ctx))
 	}
-	kept, _, err := list[sharedSelection](ctx, &a, "A-old", "L-", "")
+	old, _, err := list[metadata](ctx, &a, "A-old", "L-", "")
 	check(err)
-	if len(kept) != 1 || kept[0].SK != fresh.SK {
-		t.Fatal("legacy migration", len(kept))
+	if len(old) != 0 {
+		t.Fatal("legacy links survived migration")
 	}
+	_, err = get[metadata](ctx, &a, "A-old", "H-album."+digest("cover"))
+	check(err)
 	check(a.sweep(ctx))
 	u, err := url.Parse(albumURL)
 	check(err)
@@ -322,15 +321,57 @@ func TestCloudWorkflow(t *testing.T) {
 	if strings.Contains(public(albumURL, 200).Body.String(), "og:image") {
 		t.Fatal("private cover published")
 	}
-	preview := func(body string) string {
-		token := regexp.MustCompile("preview=([a-zA-Z0-9_-]+)").FindString(body)
-		if token == "" || strings.Contains(body, "publish-cover") {
-			t.Fatal("expected automatic preview")
+	proof := func(body string) string {
+		t.Helper()
+		match := regexp.MustCompile(`data-proof="([a-zA-Z0-9_-]+)"`).FindStringSubmatch(body)
+		if len(match) != 2 || strings.Contains(body, "&amp;preview=") {
+			t.Fatal("missing private panel proof")
 		}
-		return "&" + token
+		return match[1]
 	}
-	automatic := albumURL + preview(request(albumURL, "", "owner", 200).Body.String())
-	public(automatic+"&view=shared-cover", 200)
+	// Legacy URLs stop working immediately, even before the cleanup runs.
+	oldSet := id()
+	check(a.save(ctx, metadata{PK: al, SK: "L-" + oldSet, Expires: now() + 86400}))
+	for _, path := range []string{albumURL + "&set=" + oldSet, albumURL + "&preview=" + id(), albumURL + "&view=shared-cover"} {
+		public(path, 404)
+		request(path, "", "owner", 404)
+	}
+	prepare := func(path string) string {
+		t.Helper()
+		body := request(path, "", "owner", 200).Body.String()
+		res := request(path, "action=prepare-link&proof="+proof(body), "owner", 200)
+		p, ok := strings.CutPrefix(res.Body.String(), a.origin+a.prefix)
+		if !ok || !regexp.MustCompile(`^/s/[A-Za-z0-9_-]{16}$`).MatchString(p) {
+			t.Fatal("unexpected sharing URL", res.Body.String())
+		}
+		return p
+	}
+	request(albumURL, "action=prepare-link&proof=bad", "owner", 409)
+	panelProof := proof(request(albumURL, "", "owner", 200).Body.String())
+	public(albumURL+"&preview="+panelProof+"&view=shared-cover", 404)
+	full := prepare(albumURL)
+	if prepare(albumURL) != full {
+		t.Fatal("full album link not reused")
+	}
+	code := strings.TrimPrefix(full, "/s/")
+	targetRow, err := get[shortTarget](ctx, &a, "short", code)
+	check(err)
+	if targetRow.Expires != 0 {
+		t.Fatal("full album link should not expire")
+	}
+	public(full+"?view=shared-cover", 200)
+	request(full, "", "guest", 404)
+	if dest := request(full+"?space=other&set=bad", "", "owner", 303).Header().Get("Location"); dest != albumURL {
+		t.Fatal(dest)
+	}
+	a.prefix = "/photos"
+	page := public(full, 200).Body.String()
+	a.prefix = ""
+	if !strings.Contains(page, a.origin+"/photos"+full+"?view=shared-cover") || !strings.Contains(page, "/photos/login?short="+code) || strings.Contains(page, al) {
+		t.Fatal("unexpected public short link page")
+	}
+	googleLogin(t, &a, "ok", "short="+code)
+	public("/s/invalid", 404)
 	first := mediaItem{task: task{metadata: metadata{PK: al, SK: "M-first"}, State: stateReady, Space: m.Space}, Name: "first.jpg"}
 	second := first
 	second.SK = "M-second"
@@ -359,35 +400,47 @@ func TestCloudWorkflow(t *testing.T) {
 	googleLogin(t, &a, "ok", strings.TrimPrefix(subset, "/?"))
 	request(subset, "", "guest", 404)
 	// With no manual cover, the first selected image wins over gallery order.
-	autoSelection := subset + preview(request(subset, "", "owner", 200).Body.String())
-	resolved, err := a.previewAlbum(httptest.NewRequest("GET", autoSelection, nil))
+	_, autoCode, _ := strings.Cut(subset, "&set=")
+	autoSelection, err := get[sharingLink](ctx, &a, al, "H-"+autoCode)
 	check(err)
-	if resolved.Cover != second.SK {
-		t.Fatal("wrong selection preview", resolved.Cover)
+	if autoSelection.Cover != second.SK {
+		t.Fatal("wrong selection preview")
 	}
-	public(automatic+"&view=shared-cover", 200)
+	public(full+"?view=shared-cover", 200)
 	request(albumURL, "action=set-cover&item="+signed.ID, "owner", 303)
-	public(automatic+"&view=shared-cover", 404)
-	manual := albumURL + preview(request(albumURL, "", "owner", 200).Body.String())
+	public(full+"?view=shared-cover", 404)
+	request(full, "", "owner", 303)
+	if strings.Contains(public(full, 200).Body.String(), "og:image") {
+		t.Fatal("old cover still published")
+	}
+	if prepare(albumURL) == full {
+		t.Fatal("changed cover reused old link")
+	}
+	revokeFull := "action=revoke-link&code=" + code
+	request(albumURL, revokeFull, "owner", 303)
+	public(full, 404)
+	request(full, "", "owner", 404)
+	manual := prepare(albumURL)
 	request(albumURL, "action=unset-cover&item=M-second", "owner", 409)
-	public(manual+"&view=shared-cover", 200)
+	public(manual+"?view=shared-cover", 200)
 	request(albumURL, "action=unset-cover&item="+signed.ID, "owner", 303)
-	public(manual+"&view=shared-cover", 404)
-	public(automatic+"&view=shared-cover", 404)
+	public(manual+"?view=shared-cover", 404)
 	resetHTML := request(albumURL, "", "owner", 200).Body.String()
 	if strings.Contains(resetHTML, `value="unset-cover"`) || strings.Contains(resetHTML, "<strong>Cover</strong>") {
 		t.Fatal("manual cover still present")
 	}
-	for path, want := range map[string]string{albumURL: max(signed.ID, first.SK, second.SK), subset: second.SK} {
-		link := path + preview(request(path, "", "owner", 200).Body.String())
-		resolved, err := a.previewAlbum(httptest.NewRequest("GET", link, nil))
-		check(err)
-		if resolved.Cover != want {
-			t.Fatalf("automatic preview after reset: got %s, want %s", resolved.Cover, want)
-		}
+	payload, err := a.seal.Open(proof(resetHTML))
+	check(err)
+	if !strings.HasSuffix(string(payload), ":"+max(signed.ID, first.SK, second.SK)) {
+		t.Fatal("wrong automatic cover after reset")
+	}
+	if strings.Contains(request(subset, "", "owner", 200).Body.String(), "Public link preview") {
+		t.Fatal("selection exposed a different cover")
 	}
 	request(albumURL, "action=set-cover&item="+signed.ID, "owner", 303)
-	shared := albumURL + preview(request(albumURL, "", "owner", 200).Body.String())
+	shared := prepare(albumURL)
+	location = request(albumURL, "action=share-selection&item=M-second&item=M-first", "owner", 303).Header().Get("Location")
+	subset = strings.TrimSuffix(location, "#share")
 	selectedHTML := request(subset, "", "owner", 200).Body.String()
 	fullAlbum := `class="back" href="` + strings.ReplaceAll(albumURL, "&", "&amp;") + `"`
 	if !strings.Contains(selectedHTML, "This cover is outside the selection.") ||
@@ -398,17 +451,22 @@ func TestCloudWorkflow(t *testing.T) {
 	if strings.Contains(selectedHTML, "trip.jpg") || !strings.Contains(selectedHTML, "second.jpg") || strings.Index(selectedHTML, "first.jpg") < strings.Index(selectedHTML, "second.jpg") {
 		t.Fatal("unexpected shared selection")
 	}
-	selectionURL := subset + preview(selectedHTML)
-	public(albumURL+preview(selectedHTML)+"&view=shared-cover", 404)
+	_, selectionToken, _ := strings.Cut(subset, "&set=")
+	shortSelection := "/s/" + selectionToken
+	if !strings.Contains(selectedHTML, `data-share="`+shortSelection+`"`) {
+		t.Fatal("missing selection short URL")
+	}
 	a.prefix = "/photos"
-	landing := public(selectionURL, 200).Body.String()
+	landing := public(shortSelection, 200).Body.String()
 	a.prefix = ""
-	if strings.Contains(landing, "first.jpg") || strings.Contains(landing, "second.jpg") || strings.Contains(landing, "Sign in ·") || !strings.Contains(landing, `property="og:description"`) || !strings.Contains(landing, `property="og:image" content="https://family.example/photos/?space=`) || !strings.Contains(landing, `&amp;set=`) {
+	if strings.Contains(landing, "first.jpg") || strings.Contains(landing, "second.jpg") || !strings.Contains(landing, `property="og:image" content="https://family.example/photos/s/`) || !strings.Contains(landing, "Shared selection") {
 		t.Fatal("invalid shared landing page")
 	}
-	public(selectionURL+"&view=shared-cover", 200)
-	_, selectionToken, _ := strings.Cut(subset, "&set=")
-	savedLink, err := get[sharedSelection](ctx, &a, al, "L-"+selectionToken)
+	public(shortSelection+"?view=shared-cover", 200)
+	if dest := request(shortSelection, "", "owner", 303).Header().Get("Location"); dest != subset {
+		t.Fatal(dest)
+	}
+	savedLink, err := get[sharingLink](ctx, &a, al, "H-"+selectionToken)
 	check(err)
 	if delta := savedLink.Expires - now(); delta < 14*86400-30 || delta > 14*86400 {
 		t.Fatal("selection lifetime", delta)
@@ -418,13 +476,14 @@ func TestCloudWorkflow(t *testing.T) {
 	if !strings.Contains(selectedHTML, expiryMarkup) || !strings.Contains(linksHTML, expiryMarkup) || strings.Contains(landing, "data-expiry") {
 		t.Fatal("incorrect selection expiry display")
 	}
-	if !strings.Contains(linksHTML, selectionToken) {
+	if !strings.Contains(linksHTML, a.origin+shortSelection) || !strings.Contains(linksHTML, "No expiry") || !strings.Contains(linksHTML, selectionToken) {
 		t.Fatal("missing link")
 	}
-	expiredLink := sharedSelection{metadata: metadata{PK: al, SK: "L-" + id(), Expires: now() - 1}}
-	check(a.save(ctx, expiredLink))
-	request(albumURL+"&set="+expiredLink.Token(), "", "owner", 404)
-	public(shared+"&set="+expiredLink.Token()+"&view=shared-cover", 404)
+	autoSelection.Expires = now() - 1
+	check(a.save(ctx, autoSelection))
+	request(albumURL+"&set="+autoCode, "", "owner", 404)
+	public("/s/"+autoCode, 404)
+	public("/s/"+autoCode+"?view=shared-cover", 404)
 	first, err = get[mediaItem](ctx, &a, al, first.SK)
 	check(err)
 	second, err = get[mediaItem](ctx, &a, al, second.SK)
@@ -439,19 +498,20 @@ func TestCloudWorkflow(t *testing.T) {
 	check(err)
 	first.remove = true
 	check(a.save(ctx, first))
-	request(albumURL, "action=revoke-selection&token="+selectionToken, "owner", 303)
+	request(albumURL, "action=revoke-link&code="+selectionToken, "owner", 303)
 	request(subset, "", "owner", 404)
-	public(selectionURL+"&view=shared-cover", 404)
+	public(shortSelection, 404)
+	public(shortSelection+"?view=shared-cover", 404)
 	html := public(shared, 200).Body.String()
 	if !strings.Contains(html, "og:image") || strings.Contains(html, "trip.jpg") || strings.Contains(html, "Summer") {
 		t.Fatal("invalid public metadata")
 	}
-	imageURL := shared + "&view=shared-cover"
+	imageURL := shared + "?view=shared-cover"
 	if !bytes.HasPrefix(public(imageURL, 200).Body.Bytes(), []byte{0xff, 0xd8}) {
 		t.Fatal("expected JPEG thumbnail")
 	}
 	request(albumURL, "action=set-cover&item="+signed.ID, "owner", 303)
-	shared = albumURL + preview(request(albumURL, "", "owner", 200).Body.String())
+	shared = prepare(albumURL)
 	public(imageURL, 404)
 	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), "<strong>Cover</strong>") {
 		t.Fatal("cover not marked")
@@ -638,7 +698,7 @@ func TestCloudWorkflow(t *testing.T) {
 	if albumDates(al) != (captureDates{}) || albumDates(to) != originalDates {
 		t.Fatal("dates after move")
 	}
-	public(shared+"&view=shared-cover", 404)
+	public(shared+"?view=shared-cover", 404)
 	request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", 404)
 	request(target+"&file="+signed.ID+"&view=original", "", "owner", 302)
 	request(albumURL+"&view=cover", "", "owner", 200)
@@ -686,11 +746,16 @@ func TestCloudWorkflow(t *testing.T) {
 	if usage.Size != 0 || usage.PreviewBytes != 0 {
 		t.Fatal("usage after purge", usage)
 	}
-	var legacy []item
+	// A full first page of links and lookups requires 96 deletes.
+	var batch []item
 	for range 49 {
-		legacy = append(legacy, sharedSelection{metadata: metadata{PK: to, SK: "L-" + id()}})
+		code := newCode()
+		link := sharingLink{metadata: metadata{PK: to, SK: "H-" + code, Expires: now() + selectionLifetime}, Code: code}
+		batch = append(batch, link, link.target(u.Query().Get("space")))
 	}
-	check(a.save(ctx, legacy...))
+	check(a.save(ctx, batch...))
+	purgedShort := prepare(target)
+	public(purgedShort+"?view=shared-cover", 404)
 	request(target, "action=album-trash", "owner", 303)
 	request(target, "", "owner", 404)
 	request(target, "action=album-undo", "owner", 303)
@@ -701,10 +766,13 @@ func TestCloudWorkflow(t *testing.T) {
 	run(u.Query().Get("space"), to)
 	gone, err := get[album](ctx, &a, u.Query().Get("space"), to)
 	check(err)
-	links, _, err := list[sharedSelection](ctx, &a, to, "L-", "")
+	links, _, err := list[sharingLink](ctx, &a, to, "H-", "")
 	check(err)
 	if len(links) != 0 {
-		t.Fatal("orphaned selection links")
+		t.Fatal("orphaned sharing links")
+	}
+	if _, err := loadItem[shortTarget](ctx, &a, "short", strings.TrimPrefix(purgedShort, "/s/")); err != missing {
+		t.Fatal("orphaned short link", err)
 	}
 	if gone.State != "deleted" {
 		t.Fatal(gone)

@@ -99,7 +99,11 @@ func googleLogin(t *testing.T, a *app, code, query string) string {
 		t.Fatal(err)
 	}
 	res := invoke(t, a, "GET", "/auth/callback/google", "code="+code+"&state="+url.QueryEscape(state.Value), state.Name+"="+state.Value)
-	if res.StatusCode != 303 || (query != "" && res.Headers["Location"] != "/?"+query) {
+	want := "/?" + query
+	if code, ok := strings.CutPrefix(query, "short="); ok {
+		want = "/s/" + code
+	}
+	if res.StatusCode != 303 || (query != "" && res.Headers["Location"] != want) {
 		t.Fatal(res.StatusCode)
 	}
 	for _, raw := range res.Cookies {
