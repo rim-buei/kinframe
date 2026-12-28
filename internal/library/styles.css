@@ -177,6 +177,19 @@ summary:has(> .action-icon) { list-style: none; }
 #members:not(:target), .space:has(#members:target) #albums { display: none; }
 .danger-zone { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 14px; }
 .album-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,245px),1fr)); gap: 32px 20px; list-style: none; }
+.album-tile { position: relative; min-width: 0; }
+.album-pin {
+  position: absolute; top: 6px; right: 6px; display: grid; place-items: center;
+  width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; border: 0;
+  background: var(--ink); color: var(--paper); box-shadow: 0 1px 5px #0003;
+}
+.album-pin .action-icon { fill: currentColor; }
+.album-pin[value="pin"] { background: var(--paper); color: var(--ink); }
+.album-pin[value="pin"] .action-icon { fill: none; }
+.album-tile:has(.album-pin) .state { max-width: calc(100% - 62px); }
+@media (hover: hover) and (pointer: fine) {
+  .album-tile:not(:hover):not(:focus-within) .album-pin[value="pin"] { opacity: 0; }
+}
 .album-card { display: grid; gap: 5px; align-content: start; position: relative; min-width: 0; }
 .album-card strong { font: 600 1.125rem/1.4 var(--display); letter-spacing: var(--label-spacing); }
 .album-info { text-wrap: balance; }

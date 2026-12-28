@@ -56,6 +56,12 @@ func (ui *screen) sortAndPageAlbums(after string) {
 			}
 			return -1
 		}
+		if !a.hidden() && a.Pinned != b.Pinned {
+			if a.Pinned {
+				return -1
+			}
+			return 1
+		}
 		if (ui.Sort == "captured" || ui.Sort == "captured-asc") && !a.hidden() {
 			x, y := a.CaptureDates, b.CaptureDates
 			emptyX, emptyY := x == nil || x.First == "", y == nil || y.First == ""

@@ -43,6 +43,11 @@ counts once. Storage includes originals, previews and thumbnails.
 
 ## Organize an album
 
+Owners and admins can use the pin in the upper-right corner of an album
+cover to keep it at the top of everyone’s list. Select the pin again to
+unpin it. Search shows matching pinned albums first. Your chosen sort
+order applies within each group.
+
 Choose **New album**, enter a title and select **Create album**. Albums
 default to **Date taken (newest first)**. Use **Sort by** to reverse the
 order or sort by update time or name. The browser remembers your choice

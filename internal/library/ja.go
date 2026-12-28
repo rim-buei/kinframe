@@ -50,6 +50,9 @@ var japanese = map[string]string{
 	"Internal Server Error": "サーバーでエラーが発生しました。",
 	"This item changed. Refresh the page and try again.": "この項目は変更されました。ページを更新してもう一度お試しください。",
 
+	"Pin album for everyone":          "全員の一覧にピン留め",
+	"Unpin album for everyone":        "全員の一覧からピン留めを解除",
+	"Pinned":                          "ピン留め済み",
 	"Search albums by name":           "アルバム名で検索",
 	"No matching albums.":             "一致するアルバムはありません。",
 	"No albums here yet.":             "アルバムはまだありません。",

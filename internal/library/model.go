@@ -58,6 +58,7 @@ type task struct {
 func (t *task) job() *task { return t }
 
 type album struct {
+	Pinned            bool          `dynamodbav:",omitempty"`
 	CaptureDates      *captureDates `dynamodbav:",omitempty"`
 	Auto              archivePolicy `dynamodbav:",omitempty"`
 	LastMediaChangeAt int64         `dynamodbav:",omitempty"`

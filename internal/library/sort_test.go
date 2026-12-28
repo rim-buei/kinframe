@@ -163,18 +163,24 @@ func TestAlbumNameFilter(t *testing.T) {
 	for i := range 49 {
 		ui.Albums = append(ui.Albums, album{task: task{metadata: metadata{SK: fmt.Sprintf("A-%02d", i)}, State: stateHot}, Name: fmt.Sprintf("夏旅行 & Family %02d", i)})
 	}
-	ui.Albums = append(ui.Albums, album{task: task{State: stateAlbumTrash}, Name: "旅行 & Family"})
+	ui.Albums[0].Pinned = true // A pin must still match the search.
+	ui.Albums = append(ui.Albums, album{task: task{State: stateAlbumTrash}, Name: "旅行 & Family", Pinned: true})
 	ui.filterAlbums()
 	if len(ui.Albums) != 49 {
 		t.Fatal(len(ui.Albums))
 	}
+	ui.Albums[46].Pinned = true
+	ui.Albums[48].Pinned = true
 	first := ui
 	first.sortAndPageAlbums("")
-	if first.Next != "A-47" || len(first.Albums) != 48 {
+	if first.Next != "A-45" || len(first.Albums) != 48 {
 		t.Fatal(first.Next, len(first.Albums))
 	}
+	if first.Albums[0].SK != "A-46" || first.Albums[1].SK != "A-48" || first.Albums[2].SK != "A-00" {
+		t.Fatal("matching pins should come first in name order")
+	}
 	ui.sortAndPageAlbums(first.Next)
-	if len(ui.Albums) != 1 || ui.Albums[0].SK != "A-48" || ui.Next != "" {
+	if len(ui.Albums) != 1 || ui.Albums[0].SK != "A-47" || ui.Next != "" {
 		t.Fatal(ui.Albums)
 	}
 }

@@ -156,6 +156,8 @@ function prepareReceipt(action) {
     "empty-trash": localize("Started emptying trash.", "ゴミ箱を空にする処理を開始しました。"),
     purge: localize("Permanent deletion started.", "完全削除を開始しました。"),
     cleanup: localize("Deletion started.", "削除を開始しました。"),
+    pin: localize("Album pinned for everyone.", "全員の一覧にピン留めしました。"),
+    unpin: localize("Album unpinned for everyone.", "全員の一覧からピン留めを解除しました。"),
     album: localize("Album created.", "アルバムを作成しました。"),
     space: localize("Space created.", "スペースを作成しました。"),
     rename: localize("Album name saved.", "アルバム名を保存しました。"),
@@ -314,7 +316,7 @@ function initTimeline() {
     }
     // A capture time may have changed since the preceding request.
     for (const node of fragment.querySelectorAll("[data-key]")) {
-      if (seen.has(node.dataset.key)) node.remove();
+      if (seen.has(node.dataset.key)) (node.closest(".album-tile") || node).remove();
       else seen.add(node.dataset.key);
     }
     let day = grid.querySelector(".media-day:last-of-type time")?.dateTime;

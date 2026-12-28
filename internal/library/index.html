@@ -8,6 +8,7 @@
     <g id="icon-up"><path d="M12 20V4M5 11l7-7 7 7"/></g>
     <g id="icon-search"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></g>
     <g id="icon-link"><path d="m9 15 6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2"/></g>
+    <g id="icon-pin" transform="rotate(35 12 12)"><path d="M7 3h10l-2 3v5l4 4H5l4-4V6zM12 15v7"/></g>
     <g id="icon-trash"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></g>
     <g id="icon-save"><path d="M10 6 8 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H10ZM12 9v7m-3-3 3 3 3-3"/></g>
     <g id="icon-share"><path d="M12 15V3m-4 4 4-4 4 4M7 10H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></g>
@@ -440,12 +441,23 @@
 {{define "album-grid"}}
   <div class="album-grid" data-query="{{.AlbumQuery}}" data-context="{{.BrowseKey}}/{{.Sort}}/{{.Space.Role}}/{{lang}}" data-after="{{.Next}}" data-empty="{{if .AlbumQuery}}{{t "No matching albums."}}{{else if .After}}{{t "No albums on this page."}}{{else}}{{t "No albums here yet."}}{{end}}">
     {{range .Albums}}{{if not (hidden .)}}
+    <div class="album-tile">
     <a class="album-card" data-key="{{.SK}}" href="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
       <img loading="lazy" alt="" src="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
       <strong translate="no">{{.Name}}</strong>
       {{with .CaptureDates.Label lang}}<span class="album-info">{{.}}</span>{{end}}
       {{if ne .State "hot"}}<span class="state">{{if eq .State "glacier"}}{{.ArchiveOption.Name}}{{else}}{{t .State}}{{end}}</span>{{end}}
     </a>
+    {{if $.Manage}}
+    {{$label := t "Pin album for everyone"}}{{if .Pinned}}{{$label = t "Unpin album for everyone"}}{{end}}
+    <form method="post">
+      <input type="hidden" name="item" value="{{.SK}}">
+      <button class="album-pin" name="action" value="{{if .Pinned}}unpin{{else}}pin{{end}}" aria-label="{{$label}} · {{.Name}}" title="{{$label}}">{{template "icon" "pin"}}</button>
+    </form>
+    {{else if .Pinned}}
+    <span class="album-pin" role="img" aria-label="{{t "Pinned"}}" title="{{t "Pinned"}}">{{template "icon" "pin"}}</span>
+    {{end}}
+    </div>
     {{end}}{{end}}
   </div>
   {{if .Edit}}
