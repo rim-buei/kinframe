@@ -577,6 +577,14 @@
         <option value="video"{{if eq .Filter.Kind "video"}} selected{{end}}>{{t "Videos"}}</option>
       </select>
     </label>
+    {{if .Cameras}}
+    <label class="camera-filter">{{t "Camera"}}
+      <select name="camera">
+        <option value="">{{t "All"}}</option>
+        {{range .Cameras}}<option value="{{.Value}}"{{if eq .Value $.Filter.Camera}} selected{{end}} translate="no">{{if .Name}}{{.Name}}{{else}}{{t "Unknown"}}{{end}} ({{formatCount .Count}})</option>{{end}}
+      </select>
+    </label>
+    {{end}}
     <label>{{t "Taken from"}}<input type="date" name="start" min="0001-01-01" max="9999-12-31" value="{{.Filter.Start}}"></label>
     <label>{{t "Taken through"}}<input type="date" name="end" min="0001-01-01" max="9999-12-31" value="{{.Filter.End}}"></label>
     <div class="stack">

@@ -75,8 +75,11 @@ the camera’s local date and time when available. UTC video timestamps
 stay in UTC. If capture metadata is missing, the upload time in UTC
 determines the position. Shared selections keep their original order.
 
-- Open **Filter** to choose photos or videos and set either or both capture
-  dates. Both dates are inclusive. Choose **Apply** to search the entire
+- Open **Filter** to choose a media type, camera and either or both capture
+  dates. The camera list shows counts across the whole album, most common
+  first. **Unknown** covers missing camera details. The list stays hidden
+  when there is only one choice and no camera filter is active.
+  Both dates are inclusive. Choose **Apply** to search the entire
   album or **Clear filters** to show everything again. Day selection and
   **Select all** apply to the matches. **Share album** still shares the full
   album. To share only the matches, select them and choose **Share selection**.

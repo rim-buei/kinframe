@@ -60,10 +60,10 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		if q.Has("set") || q.Get("after") == "" {
 			return invalid
 		}
+		ui.TimelineOnly = true
 		if err := a.timelinePage(ctx, &ui, q.Get("after")); err != nil {
 			return err
 		}
-		ui.TimelineOnly = true
 		return a.localizedPage(w, r, ui)
 	}
 

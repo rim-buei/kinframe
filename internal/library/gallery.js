@@ -1209,7 +1209,7 @@ let timeline = initTimeline();
     const term = params.get("q");
     return "list:" + order + ":" + (params.get("after") || "") + (term ? ":q:" + term : "");
   };
-  const filterKey = filters ? ["kind", "start", "end"].filter(k => query.get(k))
+  const filterKey = filters ? ["kind", "camera", "start", "end"].filter(k => query.get(k))
     .map(k => ":" + k + "=" + query.get(k)).join("") : "";
   const key = sort ? null : (sublist ? view : "album") + ":" + album + ":" + after + filterKey;
   function read(name) {

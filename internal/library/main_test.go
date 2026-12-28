@@ -24,6 +24,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 
+	"github.com/rim-buei/kinframe/internal/media"
 	"github.com/rim-buei/kinframe/internal/storage"
 	"github.com/rim-buei/kinframe/internal/testutil"
 )
@@ -373,7 +374,9 @@ func TestCloudWorkflow(t *testing.T) {
 	googleLogin(t, &a, "ok", "short="+code)
 	public("/s/invalid", 404)
 	first := mediaItem{task: task{metadata: metadata{PK: al, SK: "M-first"}, State: stateReady, Space: m.Space}, Name: "first.jpg"}
+	first.Details = &media.Details{Camera: "Apple iPhone 15 Pro"}
 	second := first
+	second.Details = &media.Details{Camera: "APPLE  iPhone 15 PRO"}
 	second.SK = "M-second"
 	second.Name = "second.jpg"
 	check(a.save(ctx, first, second))
@@ -389,7 +392,20 @@ func TestCloudWorkflow(t *testing.T) {
 		!strings.Contains(filteredAlbum, `data-share="`+strings.ReplaceAll(albumURL, "&", "&amp;")+`"`) {
 		t.Fatal("expected only the two corrected photos and a full album share")
 	}
-	filteredBatch := request(albumURL+dayFilter+"&view=timeline&after=20200102130005-M-second", "", "owner", 200).Body.String()
+	const cameraFilter = "&camera=model%3Aapple+iphone+15+pro"
+	byCamera := request(albumURL+dayFilter+cameraFilter, "", "owner", 200).Body.String()
+	if !strings.Contains(byCamera, "Apple iPhone 15 Pro (2)") || !strings.Contains(byCamera, "Unknown (1)") || !strings.Contains(byCamera, "2 matches") {
+		t.Fatal("camera counts must cover the entire album")
+	}
+	unknown := request(albumURL+"&camera=unknown", "", "owner", 200).Body.String()
+	if !strings.Contains(unknown, "1 match") || !strings.Contains(unknown, `data-key="`+signed.ID+`"`) || strings.Contains(unknown, `data-key="M-first"`) {
+		t.Fatal("incorrect unknown camera filter")
+	}
+	noCameraMatches := request(albumURL+dayFilter+"&camera=unknown&view=timeline&after=20200102130005-M-second", "", "owner", 200).Body.String()
+	if strings.Contains(noCameraMatches, `class="media-item"`) {
+		t.Fatal("camera filter lost in timeline fragment")
+	}
+	filteredBatch := request(albumURL+dayFilter+cameraFilter+"&view=timeline&after=20200102130005-M-second", "", "owner", 200).Body.String()
 	if strings.Count(filteredBatch, `class="media-item"`) != 1 || !strings.Contains(filteredBatch, `data-key="M-first"`) {
 		t.Fatal("filter or cursor lost in timeline fragment")
 	}

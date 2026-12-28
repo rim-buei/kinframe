@@ -29,6 +29,8 @@ var japanese = map[string]string{
 	"Album settings":                "アルバム設定",
 	"Space settings":                "スペース設定",
 	"Filter":                        "絞り込み",
+	"Camera":                        "撮影機種",
+	"Unknown":                       "不明",
 	"Media type":                    "種類",
 	"All":                           "すべて",
 	"Taken from":                    "撮影日（開始）",

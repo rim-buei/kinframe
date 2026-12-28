@@ -116,6 +116,7 @@ func (a *app) timelinePage(ctx context.Context, ui *screen, after string) error 
 		after = ""
 	}
 	var tl timeline
+	cameras := make(cameraCounts)
 	pages := dynamodb.NewQueryPaginator(a.db, in)
 	for pages.HasMorePages() {
 		out, err := pages.NextPage(ctx)
@@ -132,11 +133,17 @@ func (a *app) timelinePage(ctx context.Context, ui *screen, after string) error 
 			// Keep the automatic link preview consistent with the album cover.
 			if m.State == stateReady {
 				ui.PreviewItem = max(ui.PreviewItem, m.SK)
+				if !ui.TimelineOnly {
+					cameras.add(m)
+				}
 			}
 			if ui.visibleMedia(m) && ui.Filter.matches(m) {
 				tl.add(m, after)
 			}
 		}
+	}
+	if !ui.TimelineOnly {
+		ui.Cameras = cameras.options(ui.Filter.Camera)
 	}
 	tl.page(ui)
 	return nil

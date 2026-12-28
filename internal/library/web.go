@@ -45,6 +45,7 @@ type screen struct {
 	Spaces, Members           []membership
 	Albums, Targets           []album
 	Filter                    mediaFilter
+	Cameras                   []cameraOption
 	MediaDays                 map[string]mediaDay
 	MediaTotal, MediaOffset   int
 	Media                     []mediaItem
