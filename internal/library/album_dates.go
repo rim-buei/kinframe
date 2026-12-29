@@ -17,6 +17,7 @@ import (
 // ISO calendar days preserve the local dates used by the album timeline.
 type captureDates struct {
 	First, Last string
+	LatestKey   string
 }
 
 func (dates *captureDates) add(m mediaItem) {
@@ -24,6 +25,7 @@ func (dates *captureDates) add(m mediaItem) {
 		return
 	}
 	t := m.captureClock()
+	dates.LatestKey = max(dates.LatestKey, m.timelineKeyAt(t))
 	if t.IsZero() {
 		return
 	}
@@ -97,7 +99,7 @@ func (a *app) albumDates(ctx context.Context, al *album) error {
 	_, err = a.db.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName: &a.table, Key: key(al.PK, al.SK),
 		UpdateExpression:          aws.String("SET CaptureDates = :dates"),
-		ConditionExpression:       aws.String("Rev = :rev AND attribute_not_exists(CaptureDates)"),
+		ConditionExpression:       aws.String("Rev = :rev AND attribute_not_exists(CaptureDates.LatestKey)"),
 		ExpressionAttributeValues: attrs{":dates": value, ":rev": number(al.Rev)},
 	})
 	var conflict *d.ConditionalCheckFailedException

@@ -115,7 +115,9 @@ determines the position. Shared selections keep their original order.
 - Open the **•••** menu on a thumbnail and choose **Set as cover**.
   To return to automatic selection, choose **Reset cover** in album
   settings or in the cover thumbnail’s **•••** menu. Moving or deleting
-  that item also returns the album to automatic selection.
+  that item also returns the album to automatic selection. The automatic
+  cover is the newest photo or video by capture time, including date edits.
+  If the capture time is missing, Kinframe uses the upload time.
 
 ### View a photo or video
 

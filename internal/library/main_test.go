@@ -279,6 +279,45 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("usage after duplicate import", usage)
 	}
 	checkStatus(stateReady)
+	t.Run("automatic cover follows capture time", func(t *testing.T) {
+		const pk = "A-auto-cover"
+		row := album{task: task{metadata: metadata{PK: m.Space, SK: pk}, Space: m.Space, State: stateHot}, Album: pk}
+		early := mediaItem{task: task{metadata: metadata{PK: pk, SK: "M-1704067200000-a"}, Space: m.Space, State: stateReady}, Captured: "2023-12-31 18:04:00", Kind: "video"}
+		late := early
+		late.SK, late.Captured, late.Kind = "M-1704067201000-b", "2023-12-31 18:03:00", "photo"
+		trashed := late
+		trashed.SK, trashed.State, trashed.Captured = "M-1704067202000-c", stateTrash, "2024-01-01 00:00:00"
+		check(a.save(ctx, row, early, late, trashed))
+		path := space + "&album=" + pk
+		assertCover := func(want string) {
+			t.Helper()
+			res := request(path+"&view=cover", "", "owner", 302)
+			u, err := res.Result().Location()
+			check(err)
+			if !strings.HasSuffix(u.Path, storage.ThumbKey(m.Space, want)) {
+				t.Fatalf("expected cover %s, got %s", want, u.Path)
+			}
+		}
+		assertCover(early.SK)
+		cached, err := get[album](ctx, &a, m.Space, pk)
+		check(err)
+		if cached.CaptureDates == nil || timelineItem(cached.CaptureDates.LatestKey) != early.SK {
+			t.Fatal("automatic cover not cached")
+		}
+		request(path, "action=set-cover&item="+late.SK, "owner", 303)
+		assertCover(late.SK)
+		request(path, "action=unset-cover&item="+late.SK, "owner", 303)
+		assertCover(early.SK)
+		request(path, "action=edit-date&mode=set&dateTime=2023-12-31+18:05:00&item="+late.SK+"&rev=1", "owner", 303)
+		assertCover(late.SK)
+		// Keep the synthetic album out of subsequent space-wide assertions.
+		cached, err = get[album](ctx, &a, m.Space, pk)
+		check(err)
+		cached.remove = true
+		early.remove, late.remove, trashed.remove = true, true, true
+		early.Rev, late.Rev, trashed.Rev = 1, 2, 1
+		check(a.save(ctx, cached, early, late, trashed))
+	})
 	t.Run("interrupted upload", func(t *testing.T) {
 		const pk, sp = "A-interrupted", "S-interrupted"
 		check(a.save(ctx, album{task: task{metadata: metadata{PK: sp, SK: pk}, Space: sp, State: stateHot}, Album: pk}))
@@ -506,7 +545,7 @@ func TestCloudWorkflow(t *testing.T) {
 	}
 	payload, err := a.seal.Open(proof(resetHTML))
 	check(err)
-	if !strings.HasSuffix(string(payload), ":"+max(signed.ID, first.SK, second.SK)) {
+	if !strings.HasSuffix(string(payload), ":"+signed.ID) {
 		t.Fatal("wrong automatic cover after reset")
 	}
 	if strings.Contains(request(subset, "", "owner", 200).Body.String(), "Public link preview") {

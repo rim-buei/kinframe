@@ -37,7 +37,16 @@ func (m mediaItem) UploadedAt() time.Time {
 }
 
 func (m mediaItem) timelineKey() string {
-	return m.captureClock().Format("20060102150405") + "-" + m.SK
+	return m.timelineKeyAt(m.captureClock())
+}
+
+func (m mediaItem) timelineKeyAt(t time.Time) string {
+	return t.Format("20060102150405") + "-" + m.SK
+}
+
+func timelineItem(key string) string {
+	_, sk, _ := strings.Cut(key, "-")
+	return sk
 }
 
 type timelineEntry struct {
@@ -56,8 +65,7 @@ type timeline struct {
 	total, offset int
 }
 
-func (tl *timeline) add(m mediaItem, after string) {
-	k := m.timelineKey()
+func (tl *timeline) add(m mediaItem, k, after string) {
 	skipped := after != "" && k >= after
 	if m.State == stateReady {
 		// Count ready items across the entire album, including both sides
@@ -116,6 +124,7 @@ func (a *app) timelinePage(ctx context.Context, ui *screen, after string) error 
 		after = ""
 	}
 	var tl timeline
+	var latestKey string
 	cameras := make(cameraCounts)
 	pages := dynamodb.NewQueryPaginator(a.db, in)
 	for pages.HasMorePages() {
@@ -130,18 +139,23 @@ func (a *app) timelinePage(ctx context.Context, ui *screen, after string) error 
 		for _, m := range rows {
 			// Count the entire album before filtering or slicing the timeline.
 			ui.Usage.add(m)
+			if !ui.visibleMedia(m) {
+				continue
+			}
+			key := m.timelineKey()
 			// Keep the automatic link preview consistent with the album cover.
 			if m.State == stateReady {
-				ui.PreviewItem = max(ui.PreviewItem, m.SK)
+				latestKey = max(latestKey, key)
 				if !ui.TimelineOnly {
 					cameras.add(m)
 				}
 			}
-			if ui.visibleMedia(m) && ui.Filter.matches(m) {
-				tl.add(m, after)
+			if ui.Filter.matches(m) {
+				tl.add(m, key, after)
 			}
 		}
 	}
+	ui.PreviewItem = timelineItem(latestKey)
 	if !ui.TimelineOnly {
 		ui.Cameras = cameras.options(ui.Filter.Camera)
 	}

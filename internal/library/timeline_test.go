@@ -30,7 +30,7 @@ func TestTimelineFragment(t *testing.T) {
 			if i == 52 {
 				m.Kind = "video"
 			}
-			tl.add(m, cursor)
+			tl.add(m, m.timelineKey(), cursor)
 		}
 		b := ui
 		b.TimelineOnly = batch > 0
@@ -76,7 +76,7 @@ func TestTimeline(t *testing.T) {
 	}
 	var one timeline
 	for _, m := range items {
-		one.add(m, "")
+		one.add(m, m.timelineKey(), "")
 	}
 	var ui screen
 	one.page(&ui)
@@ -91,7 +91,7 @@ func TestTimeline(t *testing.T) {
 	for page := range 3 {
 		var tl timeline
 		for _, m := range items {
-			tl.add(m, after)
+			tl.add(m, m.timelineKey(), after)
 		}
 		var ui screen
 		tl.page(&ui)
@@ -128,7 +128,7 @@ func TestTimelineHeadings(t *testing.T) {
 			if i == 2 && multi {
 				m.Captured = "2025-06-19 12:00:00"
 			}
-			tl.add(m, "")
+			tl.add(m, m.timelineKey(), "")
 		}
 		tl.page(&ui)
 		var buf bytes.Buffer

@@ -17,7 +17,7 @@ func TestGalleryPermissions(t *testing.T) {
 		Album:   album{task: task{metadata: metadata{SK: "A-trip"}, State: stateHot}, Name: "Summer"},
 		Path:    "/?space=S-family&album=A-trip",
 		Next:    "next",
-		Targets: []album{{task: task{metadata: metadata{SK: "A-dest"}}, Name: "Autumn", CaptureDates: &captureDates{"2025-09-03", "2025-09-08"}}},
+		Targets: []album{{task: task{metadata: metadata{SK: "A-dest"}}, Name: "Autumn", CaptureDates: &captureDates{First: "2025-09-03", Last: "2025-09-08"}}},
 		Media: []mediaItem{
 			{task: task{metadata: metadata{SK: "M-photo"}, State: stateReady}, Name: "Beach.jpg"},
 			{task: task{metadata: metadata{SK: "M-video"}, State: stateReady}, Name: "Trip.mp4", Kind: "video"},

@@ -38,7 +38,7 @@ func TestAlbumOrderAcrossPages(t *testing.T) {
 		day := fmt.Sprintf("%04d-01-01", 2000+i/2)
 		rows = append(rows, album{
 			task: task{metadata: metadata{SK: fmt.Sprintf("A-%03d", i)}, State: stateHot},
-			Name: "Same", UpdatedAt: int64(i/2 + 1), CaptureDates: &captureDates{day, day},
+			Name: "Same", UpdatedAt: int64(i/2 + 1), CaptureDates: &captureDates{First: day, Last: day},
 		})
 	}
 	for _, order := range []string{"updated", "captured", "captured-asc"} {
@@ -98,10 +98,10 @@ func TestCaptureDates(t *testing.T) {
 func TestAlbumCaptureOrder(t *testing.T) {
 	rows := []album{
 		{Name: "Empty", CaptureDates: &captureDates{}},
-		{Name: "Span", CaptureDates: &captureDates{"2023-01-01", "2026-01-01"}},
-		{Name: "Beta", CaptureDates: &captureDates{"2024-01-01", "2024-01-01"}},
-		{Name: "Alpha", CaptureDates: &captureDates{"2024-01-01", "2024-01-01"}},
-		{Name: "Winter", CaptureDates: &captureDates{"2025-01-01", "2025-01-01"}},
+		{Name: "Span", CaptureDates: &captureDates{First: "2023-01-01", Last: "2026-01-01"}},
+		{Name: "Beta", CaptureDates: &captureDates{First: "2024-01-01", Last: "2024-01-01"}},
+		{Name: "Alpha", CaptureDates: &captureDates{First: "2024-01-01", Last: "2024-01-01"}},
+		{Name: "Winter", CaptureDates: &captureDates{First: "2025-01-01", Last: "2025-01-01"}},
 	}
 	for order, want := range map[string][]string{
 		"captured":     {"Span", "Winter", "Alpha", "Beta", "Empty"},

@@ -57,20 +57,21 @@ func (a *app) file(w http.ResponseWriter, r *http.Request, ui screen, sk string)
 	return a.redirectObject(w, r, key)
 }
 
-// Skip pages of removed media when looking for an album cover.
 func (a *app) cover(w http.ResponseWriter, r *http.Request, al album) error {
 	if al.Cover != "" {
 		return a.redirectObject(w, r, storage.ThumbKey(al.Space, al.Cover))
 	}
-	items, _, err := a.mediaPage(r.Context(), al.SK, "", 1, screen{}.visibleMedia)
-	if err != nil {
-		return err
+	// Older nonempty date caches lack a cover. Upgrade them on first use.
+	if al.CaptureDates == nil || (al.CaptureDates.Last != "" && al.CaptureDates.LatestKey == "") {
+		if err := a.albumDates(r.Context(), &al); err != nil {
+			return err
+		}
 	}
-	if len(items) > 0 {
-		return a.redirectObject(w, r, storage.ThumbKey(items[0].Space, items[0].SK))
+	if sk := timelineItem(al.CaptureDates.LatestKey); sk != "" {
+		return a.redirectObject(w, r, storage.ThumbKey(al.Space, sk))
 	}
 	w.Header().Set("Content-Type", "image/svg+xml")
-	_, err = w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><path fill="none" stroke="#989ba0" d="M70 43h20v14H70z M70 54l7-7 10 10"/></svg>`))
+	_, err := w.Write([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><path fill="none" stroke="#989ba0" d="M70 43h20v14H70z M70 54l7-7 10 10"/></svg>`))
 	return err
 }
 
