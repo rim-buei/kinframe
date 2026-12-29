@@ -120,13 +120,8 @@ lookups share the selection's TTL. Full album links use SK `H-album.…`
 and have no TTL. Permanent album deletion drains both kinds of links and
 their lookups in batches of 48. Treat short URLs as private in proxy logs.
 
-The web app rejects old preview URLs and selection IDs immediately.
-The scheduled worker scans up to 99 table rows per sweep and
-deletes only legacy selection records (SK starting with `L-` under an album).
-The transaction checkpoints progress at PK `migration`, SK
-`retire-long-links`. Once `Done` is true the scan stops. The
-migration code and worker Scan permission can be retired after checking
-completion in all environments. New selections use DynamoDB TTL.
+Old preview URLs and selection IDs remain inaccessible, even if the original
+selection record still exists.
 
 ## Costs
 

@@ -238,27 +238,6 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal(resp.Status)
 	}
 
-	// Drain obsolete selections with and without TTL, leaving new links alone.
-	oldLinks := make([]item, 0, 100)
-	for i := range 100 {
-		link := metadata{PK: "A-old", SK: "L-" + id()}
-		if i%2 == 0 {
-			link.Expires = now() + selectionLifetime
-		}
-		oldLinks = append(oldLinks, link)
-	}
-	check(a.save(ctx, oldLinks...))
-	check(a.save(ctx, metadata{PK: "A-old", SK: "H-album." + digest("cover")}))
-	for range 4 {
-		check(a.collectLegacyLinks(ctx))
-	}
-	old, _, err := list[metadata](ctx, &a, "A-old", "L-", "")
-	check(err)
-	if len(old) != 0 {
-		t.Fatal("legacy links survived migration")
-	}
-	_, err = get[metadata](ctx, &a, "A-old", "H-album."+digest("cover"))
-	check(err)
 	check(a.sweep(ctx))
 	u, err := url.Parse(albumURL)
 	check(err)
@@ -413,7 +392,7 @@ func TestCloudWorkflow(t *testing.T) {
 		}
 		return match[1]
 	}
-	// Legacy URLs stop working immediately, even before the cleanup runs.
+	// Old long URLs must stay inaccessible even if the selection row still exists.
 	oldSet := id()
 	check(a.save(ctx, metadata{PK: al, SK: "L-" + oldSet, Expires: now() + 86400}))
 	for _, path := range []string{albumURL + "&set=" + oldSet, albumURL + "&preview=" + id(), albumURL + "&view=shared-cover"} {
