@@ -153,6 +153,11 @@ including trash until deletion succeeds. It excludes staging objects,
 exports and failed imports. Use AWS billing data to reconcile charges.
 Keep lifecycle expiration scoped to `incoming/` and `exports/`.
 
+When upgrading a space created before v1.10.0, verify that the owner has
+opened its album list on a version from v1.10.0 through v1.23.1 to
+initialize photo and video counts. Subsequent imports and purges maintain
+these counts automatically.
+
 ### Storage examples
 
 #### US East (N. Virginia)

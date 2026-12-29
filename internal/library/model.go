@@ -44,7 +44,6 @@ type spaceUsage struct {
 	metadata
 	Size, PreviewBytes int64
 	Photos, Videos     int64
-	CountsReady        bool
 }
 
 type task struct {
@@ -117,3 +116,17 @@ func (r *task) finish(state string) {
 }
 
 func (u spaceUsage) Total() int64 { return u.Size + u.PreviewBytes }
+
+// Include trash and archived originals until the worker completes the purge.
+func (u *spaceUsage) add(m mediaItem) {
+	if !m.Accounted {
+		return
+	}
+	u.Size += m.Size
+	u.PreviewBytes += m.PreviewBytes
+	if m.Kind == "video" {
+		u.Videos++
+	} else {
+		u.Photos++
+	}
+}

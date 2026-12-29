@@ -782,21 +782,9 @@ func TestCloudWorkflow(t *testing.T) {
 	checkUsage(albumURL, 0, 0, 0)
 	checkUsage(target, 1, 0, usage.Total())
 	checkUsage(space+"&sort=name", 1, 0, usage.Total())
-	// Simulate an existing space with byte totals only. A trashed album
-	// outside the first page still contributes to the initial count.
+	// Trashed albums outside the first page still count toward space usage.
 	request(target, "action=album-trash", "owner", 303)
-	_, err = a.db.UpdateItem(ctx, &dynamodb.UpdateItemInput{
-		TableName: &a.table, Key: key(m.Space, "usage"),
-		UpdateExpression:         aws.String("REMOVE #photos, #videos, CountsReady, Rev"),
-		ExpressionAttributeNames: map[string]string{"#photos": "Photos", "#videos": "Videos"},
-	})
-	check(err)
 	checkUsage(space+"&sort=name", 1, 0, usage.Total())
-	migrated, err := get[spaceUsage](ctx, &a, m.Space, "usage")
-	check(err)
-	if !migrated.CountsReady || migrated.Photos != 1 || migrated.Videos != 0 {
-		t.Fatal("missing existing item counts", migrated)
-	}
 	request(target, "action=album-undo", "owner", 303)
 	checkFirst("", "Winter")
 	if albumDates(al) != (captureDates{}) || albumDates(to) != originalDates {
