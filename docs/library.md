@@ -92,6 +92,10 @@ determines the position. Shared selections keep their original order.
   The album reopens automatically on success. Use **Retry failed** for
   failed transfers. If processing takes over ten minutes, choose **View
   album** and check back later. Avoid uploading pending files again.
+- Kinframe skips byte-for-byte duplicates anywhere in the same space,
+  even if you rename the file or upload it to another album. Archived
+  originals count. Items and albums in trash do not. The upload panel
+  reports the number skipped. Existing copies are left untouched.
 - Hover over a thumbnail and check its circle, long-press on a touch
   screen, or use Tab and Space. You can select up to 200 items as you scroll.
   **Select all** appears when the current results or shared selection have 200 items or fewer.
@@ -147,8 +151,8 @@ only. For damaged entries, repair the archive or upload those files separately.
 - JPEG, PNG, GIF, WebP, HEIC, HEIF, MP4, MOV, M4V, WebM, MKV, AVI and OGV
   files from every folder go into the current album. Folder structure is
   discarded. Nested ZIPs, metadata sidecars and macOS resource forks are skipped.
-- Files with the same name are imported separately. Selecting the same ZIP
-  again can create duplicates.
+- The same duplicate check applies to ZIP entries. Files with the same
+  name and different contents are imported separately.
 
 ### Correct capture dates
 

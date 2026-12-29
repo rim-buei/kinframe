@@ -5,7 +5,7 @@ resource "aws_dynamodb_table" "library" {
   range_key                   = "SK"
   deletion_protection_enabled = true
   dynamic "attribute" {
-    for_each = { PK = "S", SK = "S", Work = "S", Due = "N" }
+    for_each = { PK = "S", SK = "S", Work = "S", Due = "N", Size = "N" }
     content {
       name = attribute.key
       type = attribute.value
@@ -22,6 +22,15 @@ resource "aws_dynamodb_table" "library" {
       key_type       = "RANGE"
     }
     projection_type = "KEYS_ONLY"
+  }
+  global_secondary_index {
+    name = "OriginalSize"
+    key_schema {
+      attribute_name = "Size"
+      key_type       = "HASH"
+    }
+    projection_type    = "INCLUDE"
+    non_key_attributes = ["Space", "SHA256"]
   }
   ttl {
     attribute_name = "Expires"

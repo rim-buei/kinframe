@@ -237,7 +237,7 @@ older metadata may bring back revoked access. Review the administrator,
 memberships and shared cover tokens. Invalidate restored sessions and
 invitations before allowing sign-in.
 
-Verify the `DueWork` index, TTL, PITR, backup plan, IAM, alarms and queue
+Verify the `DueWork` and `OriginalSize` indexes, TTL, PITR, backup plan, IAM, alarms and queue
 targets on the replacement resources. Review the Terraform plan against
 the replacement identifiers. Keep the old resources and state available
 until the new environment passes the acceptance checks and rollback is

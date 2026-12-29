@@ -35,7 +35,8 @@ request dynamodb "$MOTO_URL/" -H 'Content-Type: application/x-amz-json-1.0' \
     {"AttributeName":"PK","AttributeType":"S"},
     {"AttributeName":"SK","AttributeType":"S"},
     {"AttributeName":"Work","AttributeType":"S"},
-    {"AttributeName":"Due","AttributeType":"N"}
+    {"AttributeName":"Due","AttributeType":"N"},
+    {"AttributeName":"Size","AttributeType":"N"}
   ],
   "GlobalSecondaryIndexes": [{
     "IndexName":"DueWork",
@@ -44,6 +45,12 @@ request dynamodb "$MOTO_URL/" -H 'Content-Type: application/x-amz-json-1.0' \
       {"AttributeName":"Due","KeyType":"RANGE"}
     ],
     "Projection":{"ProjectionType":"KEYS_ONLY"}
+  },{
+    "IndexName":"OriginalSize",
+    "KeySchema":[
+      {"AttributeName":"Size","KeyType":"HASH"}
+    ],
+    "Projection":{"ProjectionType":"INCLUDE","NonKeyAttributes":["Space","SHA256"]}
   }]
 }
 JSON

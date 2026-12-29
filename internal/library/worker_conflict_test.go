@@ -39,7 +39,7 @@ func TestImportCommitConflict(t *testing.T) {
 		switch len(req.TransactItems) {
 		case 1:
 			claims.Add(1)
-		case 3:
+		case 4:
 			item := req.TransactItems[2].Put.Item
 			if item["State"]["S"] != "ready" || item["Rev"]["N"] != "3" {
 				t.Error("unexpected final media write", item)
@@ -59,6 +59,7 @@ func TestImportCommitConflict(t *testing.T) {
 	imports := 0
 	err := runTask(t.Context(), &a, "A-test", "M-test", true, func(_ context.Context, m *mediaItem) error {
 		imports++
+		m.claim = importClaim{metadata: metadata{PK: m.Space, SK: "import-test"}, AlbumID: m.PK, MediaID: m.SK}
 		m.Accounted = true
 		m.finish(stateReady)
 		return nil

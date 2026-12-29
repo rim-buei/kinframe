@@ -111,6 +111,25 @@ test("mixed selection retries only the failed transfer and never sends the ZIP",
   assert.equal(redirects,1);
 });
 
+test("duplicates in a ZIP are reported separately from imports and failures", async () => {
+  const nodes = {input:{files:[zip({name:"a.jpg"}, {name:"b.jpg"})]}, button:{textContent:"Upload"},
+    progress:{}, output:output(), a:{}, "[data-skipped]":{querySelector:()=>({replaceChildren(){}})}};
+  const form = {dataset:{limitMib:"1", album:"/?album=test"},querySelector:selector=>nodes[selector]};
+  Object.assign(context, {URLSearchParams, FormData, document:{querySelector:()=>form},
+    location:{replace:()=>assert.fail("show the duplicate count")}, setTimeout:fn=>fn(),
+    fetch:async (url,init)=>{
+      if (!init) return {ok:true,json:async()=>({"a.jpg":"ready","b.jpg":"duplicate"})};
+      if (url==="s3") return {ok:true};
+      return {ok:true,json:async()=>({url:"s3",fields:{},id:init.body.get("name")})};
+    }});
+  vm.runInContext(source("upload.js"),context);
+  await nodes.input.onchange();
+  await form.onsubmit({preventDefault(){}});
+  assert.match(nodes.output.textContent,/1 imported\n1 skipped/);
+  assert.doesNotMatch(nodes.output.textContent,/failed/);
+  assert.equal(nodes.a.hidden,false);
+});
+
 test("partial imports report corrupt and skipped entries without uploading them", async () => {
   const nodes = {input:{files:[zip({name:"bad.jpg",crc:0}, {name:"huge.mp4",size:2**21},
     {name:"good.jpg"})]}, button:{textContent:"Upload"}, progress:{}, output:output(), a:{},

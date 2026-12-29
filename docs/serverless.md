@@ -40,9 +40,14 @@ flowchart TD
    15 minutes. The web and worker functions enforce the same [per-file limit](terraform.md#upload-limit).
 2. The browser uploads directly to S3. A creation event under `incoming/`
    travels through EventBridge and SQS to the worker.
-3. The worker processes the file in temporary storage, computes SHA-256
-   and writes the original and JPEG derivatives. The final transaction
-   records the media state and adjusts the space's byte counts.
+3. The worker computes SHA-256 while downloading the staged object. It
+   queries the OriginalSize index for matching hashes in the same space
+   and checks the current media and album states before skipping a copy.
+   For new files, it writes the original and JPEG derivatives. The final
+   transaction updates media and usage together with a 24-hour claim
+   on the hash. This prevents concurrent imports from both succeeding
+   while the index catches up. Skipped uploads use the same cleanup
+   queue as failed imports, without adding to usage.
 4. The browser checks the uploader’s pending items and reopens the
    album when previews are ready. The timeline queries the album’s media
    metadata in upload key order and retains the 48 newest matches by capture

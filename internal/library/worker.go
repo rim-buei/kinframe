@@ -194,9 +194,13 @@ func runTask[T item, P interface {
 		err = a.save(ctx, row)
 	} else {
 		delta := spaceUsage{Size: after.Size - before.Size, PreviewBytes: after.PreviewBytes - before.PreviewBytes, Photos: after.Photos - before.Photos, Videos: after.Videos - before.Videos}
-		err = retryUsageCommit(ctx, r.SK, func() error {
-			return a.commit(ctx, r.Space, delta, row)
-		})
+		if m, ok := any(&row).(*mediaItem); ok && delta.Size > 0 {
+			err = a.publishImport(ctx, m, delta)
+		} else {
+			err = retryUsageCommit(ctx, r.SK, func() error {
+				return a.commit(ctx, r.Space, delta, row)
+			})
+		}
 	}
 	if err != nil {
 		return err
@@ -277,6 +281,11 @@ func (a *app) mediaStep(ctx context.Context, r *mediaItem) error {
 		r.Accounted = false
 		if r.FailedImport {
 			r.FailedImport = false
+			if r.Duplicate {
+				r.finish(stateDuplicate)
+				r.Expires = now() + 3600
+				return nil
+			}
 			r.finish(stateFailed)
 			return nil
 		}
@@ -313,6 +322,15 @@ func (a *app) ingest(ctx context.Context, r *mediaItem) error {
 	if n != r.Size {
 		return invalid
 	}
+	r.SHA256 = fmt.Sprintf("%x", sum.Sum(nil))
+	duplicate, err := a.duplicate(ctx, r)
+	if err != nil {
+		return err
+	}
+	if duplicate {
+		r.skipDuplicate()
+		return nil
+	}
 	th, pr, mime, info, err := media.ProcessFile(ctx, f, n, media.Kind(r.Kind), r.MIME)
 	if err != nil {
 		return err
@@ -334,7 +352,6 @@ func (a *app) ingest(ctx context.Context, r *mediaItem) error {
 	r.MIME = mime
 	r.Captured = info.Captured
 	r.Details = &info.Details
-	r.SHA256 = fmt.Sprintf("%x", sum.Sum(nil))
 	r.finish(stateReady)
 	return nil
 }

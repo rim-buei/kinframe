@@ -15,6 +15,7 @@
   let failed = [];
   let processing = 0;
   let completed = 0;
+  let duplicates = 0;
 
   function showSkipped(skipped) {
     details.hidden = !skipped.length;
@@ -69,7 +70,8 @@
         const before = pending.size;
         for (const [id, file] of pending) {
           if (!Object.hasOwn(states, id) || states[id] === "uploading") continue;
-          if (states[id] !== "ready") failed.push([nameNode(file.path || file.name)]);
+          if (states[id] === "duplicate") duplicates++;
+          else if (states[id] !== "ready") failed.push([nameNode(file.path || file.name)]);
           pending.delete(id);
         }
         progress.value = total - pending.size;
@@ -86,6 +88,7 @@
     const token = ++selection;
     queue = [];
     completed = 0;
+    duplicates = 0;
     button.disabled = true;
     button.textContent = uploadLabel;
     link.hidden = true;
@@ -165,7 +168,7 @@
     if (pending.size) await waitForPreviews(pending, failed);
     processing += pending.size;
     completed += files.length - queue.length - pending.size - (failed.length - priorFailures);
-    if (!queue.length && !failed.length && !processing && details.hidden) {
+    if (!queue.length && !failed.length && !duplicates && !processing && details.hidden) {
       const receipt = prepareReceipt("upload");
       location.replace(receipt ? album + "&receipt=" + receipt : album);
       return;
@@ -173,7 +176,8 @@
     progress.hidden = true;
     link.hidden = false;
     input.disabled = button.disabled = false;
-    const messages = [completed + localize(" imported", "件を取り込みました")];
+    const messages = [completed - duplicates + localize(" imported", "件を取り込みました")];
+    if (duplicates) messages.push("\n", duplicates + localize(" skipped because they already exist in this space.", "件はこのスペースにあるためスキップしました。"));
     if (processing) messages.push("\n", processing + localize(" still processing. No need to upload again.", "件を処理中です。再アップロードは不要です。"));
     if (failed.length) {
       messages.push("\n", localize("Import failed: ", "取り込み失敗："));

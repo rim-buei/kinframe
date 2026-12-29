@@ -207,6 +207,9 @@ func (a *app) uploadStatus(w http.ResponseWriter, r *http.Request, ui screen) er
 	for _, row := range rows {
 		if row.User == ui.User.User {
 			states[row.SK] = row.State
+			if row.Duplicate {
+				states[row.SK] = stateDuplicate
+			}
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")
