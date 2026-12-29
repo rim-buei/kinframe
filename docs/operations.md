@@ -78,6 +78,14 @@ step. Successful pages and pending Glacier retrievals reset the counter.
 SQS delivery failures have a separate five-receive limit. Never edit
 `Rev`, usage counters or leases manually to force completion.
 
+When a browser leaves before completing an upload, the first sweep after
+16 minutes checks for the staged file. Confirmed absence clears the item
+from the gallery without a failed entry or further polling. An invisible
+`interrupted` row expires after 24 hours so a late S3 creation event can
+still resume the upload if the album remains active. The worker can list
+only the `incoming/` prefix to distinguish a missing object from denied
+access. Storage errors still follow the normal retry policy.
+
 Invalid media and exports with missing items or lost access fail immediately.
 A terminal import failure queues immediate deletion of the staged copy,
 original and derivatives. The failed entry remains visible to editors after

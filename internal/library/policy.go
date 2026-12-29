@@ -17,6 +17,7 @@ const (
 	statePurging      = "purging"
 	statePurgeFailed  = "purge-failed"
 	stateUploading    = "uploading"
+	stateInterrupted  = "interrupted"
 	stateReady        = "ready"
 	stateDuplicate    = "duplicate"
 	stateFailed       = "failed"

@@ -83,6 +83,9 @@ func (a *app) redirectObject(w http.ResponseWriter, r *http.Request, key string)
 	return nil
 }
 
+const uploadValidity = 15 * time.Minute
+const uploadCheckDelay = uploadValidity + time.Minute
+
 func (a *app) upload(w http.ResponseWriter, r *http.Request, ui screen, name string) error {
 	ctx := r.Context()
 	al := ui.Album
@@ -101,9 +104,9 @@ func (a *app) upload(w http.ResponseWriter, r *http.Request, ui screen, name str
 		return invalid
 	}
 	m := mediaItem{task: task{metadata: metadata{PK: al.SK, SK: fmt.Sprintf("M-%013d-%s", time.Now().UnixMilli(), id())}, Space: al.Space, State: stateUploading}, Album: al.SK, User: ui.User.User, Name: name, Kind: kind, MIME: mime, Size: n}
-	m.schedule(960)
+	m.schedule(int64(uploadCheckDelay / time.Second))
 	signed, err := a.signer.PresignPostObject(ctx, &s3.PutObjectInput{Bucket: &a.bucket, Key: aws.String("incoming/" + m.PK + "/" + m.SK)}, func(o *s3.PresignPostOptions) {
-		o.Expires = 15 * time.Minute
+		o.Expires = uploadValidity
 		o.Conditions = []any{[]any{"content-length-range", n, n}}
 	})
 	if err != nil {

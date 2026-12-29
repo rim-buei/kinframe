@@ -279,6 +279,47 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("usage after duplicate import", usage)
 	}
 	checkStatus(stateReady)
+	t.Run("interrupted upload", func(t *testing.T) {
+		const pk, sp = "A-interrupted", "S-interrupted"
+		check(a.save(ctx, album{task: task{metadata: metadata{PK: sp, SK: pk}, Space: sp, State: stateHot}, Album: pk}))
+		stage := func(age int64) mediaItem {
+			sk := fmt.Sprintf("M-%013d-%s", (now()-age)*1000, id())
+			row := mediaItem{task: task{metadata: metadata{PK: pk, SK: sk}, Space: sp, State: stateUploading}, Album: pk, Size: int64(len(data)), Kind: "photo", MIME: "image/jpeg"}
+			row.schedule(0)
+			check(a.save(ctx, row))
+			return row
+		}
+		early := stage(60)
+		run(pk, early.SK)
+		waiting, err := get[mediaItem](ctx, &a, pk, early.SK)
+		check(err)
+		if waiting.State != stateUploading || waiting.Work != workPending || waiting.Attempts != 1 {
+			t.Fatal(waiting)
+		}
+
+		late := stage(960)
+		run(pk, late.SK)
+		stopped, err := get[mediaItem](ctx, &a, pk, late.SK)
+		check(err)
+		if stopped.State != stateInterrupted || stopped.Work != "" || stopped.Expires <= now() || stopped.Accounted || (screen{Edit: true}).visibleMedia(stopped) {
+			t.Fatal(stopped)
+		}
+		if _, err := get[spaceUsage](ctx, &a, sp, "usage"); err != missing {
+			t.Fatalf("unexpected usage: %v", err)
+		}
+
+		// A transfer started with a valid signature can finish after the sweep.
+		key := "incoming/" + pk + "/" + late.SK
+		check(obj.Put(ctx, key, bytes.NewReader(data), "image/jpeg"))
+		event := events.SQSEvent{Records: []events.SQSMessage{{Body: key}}}
+		check(a.handleWork(ctx, event))
+		check(a.handleWork(ctx, event))
+		done, err := get[mediaItem](ctx, &a, pk, late.SK)
+		check(err)
+		if done.State != stateReady || done.Expires != 0 || !done.Accounted {
+			t.Fatal(done)
+		}
+	})
 	t.Run("duplicate uploads", func(t *testing.T) {
 		testDuplicateUploads(t, &a, data)
 	})

@@ -48,6 +48,27 @@ func (s *S3Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	return out.Body, nil
 }
 
+// A prefix-restricted ListBucket grant can still leave GetObject returning
+// AccessDenied for absent keys. Never infer absence from a 403 alone.
+func (s *S3Store) UploadMissing(ctx context.Context, key string, getErr error) (bool, error) {
+	if hasCode(getErr, "NoSuchKey") {
+		return true, nil
+	}
+	if !hasCode(getErr, "AccessDenied") {
+		return false, getErr
+	}
+	out, err := s.client.ListObjectsV2(ctx, &s3.ListObjectsV2Input{
+		Bucket: &s.bucket, Prefix: &key, MaxKeys: aws.Int32(1),
+	})
+	if err != nil {
+		return false, err
+	}
+	if len(out.Contents) == 0 && !aws.ToBool(out.IsTruncated) {
+		return true, nil
+	}
+	return false, getErr
+}
+
 func (s *S3Store) Delete(ctx context.Context, key string) error {
 	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
 		Bucket: aws.String(s.bucket),

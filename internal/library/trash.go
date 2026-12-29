@@ -192,7 +192,7 @@ func (a *app) deleteAlbumPage(ctx context.Context, album *album) error {
 	}
 	for _, m := range rows {
 		switch m.State {
-		case stateDeleted, stateDuplicate:
+		case stateDeleted, stateDuplicate, stateInterrupted:
 			continue
 		case stateUploading, statePurging:
 			album.Waiting = true

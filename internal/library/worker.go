@@ -129,6 +129,23 @@ func runTask[T item, P interface {
 		return err
 	}
 	r := P(&row).job()
+	// A long POST can finish after the sweep found no staged object. Only a
+	// new S3 event can reopen it, and only while the album still accepts uploads.
+	if upload && r.State == stateInterrupted && r.Expires > now() {
+		al, err := get[album](ctx, a, r.Space, pk)
+		if errors.Is(err, missing) || (err == nil && al.State != stateHot) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		r.State, r.Expires = stateUploading, 0
+		r.schedule(0)
+		if err := a.save(ctx, al, row); err != nil {
+			return err
+		}
+		r.Rev++
+	}
 	if upload && r.State != stateUploading {
 		return nil
 	}
@@ -264,12 +281,16 @@ func (a *app) albumStep(ctx context.Context, r *album) error {
 	return invalid
 }
 
+func (m mediaItem) objectKeys() []string {
+	return []string{storage.OriginalKey(m.Space, m.SK), storage.ThumbKey(m.Space, m.SK), storage.PreviewKey(m.Space, m.SK)}
+}
+
 func (a *app) mediaStep(ctx context.Context, r *mediaItem) error {
 	switch r.State {
 	case stateUploading:
 		return a.ingest(ctx, r)
 	case stateTrash, statePurging:
-		keys := []string{storage.OriginalKey(r.Space, r.SK), storage.ThumbKey(r.Space, r.SK), storage.PreviewKey(r.Space, r.SK)}
+		keys := r.objectKeys()
 		if r.FailedImport {
 			keys = append(keys, "incoming/"+r.PK+"/"+r.SK)
 		}
@@ -300,9 +321,29 @@ func (a *app) ingest(ctx context.Context, r *mediaItem) error {
 	if !a.validUploadSize(r.Size) {
 		return invalid
 	}
-	src, err := a.objects.Get(ctx, "incoming/"+r.PK+"/"+r.SK)
+	key := "incoming/" + r.PK + "/" + r.SK
+	src, err := a.objects.Get(ctx, key)
 	if err != nil {
-		return err
+		start := r.UploadedAt()
+		if start.IsZero() || now() < start.Unix()+int64(uploadCheckDelay/time.Second) {
+			return err
+		}
+		absent, checkErr := a.objects.UploadMissing(ctx, key, err)
+		if !absent {
+			return checkErr
+		}
+		// A previous attempt may have written some final objects. Leave the
+		// incoming key alone in case the browser is still sending its POST.
+		if r.Attempts > 1 {
+			for _, k := range r.objectKeys() {
+				if err := a.objects.Delete(ctx, k); err != nil {
+					return err
+				}
+			}
+		}
+		r.finish(stateInterrupted)
+		r.Expires = now() + 86400
+		return nil
 	}
 	defer src.Close()
 	f, err := os.CreateTemp("", "import-*")
