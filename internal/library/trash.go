@@ -129,6 +129,14 @@ func (a *app) emptyTrashPage(ctx context.Context, job *trashJob) error {
 	return nil
 }
 
+// Round up so the final partial day is still shown as recoverable.
+func (t task) DaysLeft() int64 {
+	if t.State != stateTrash && t.State != stateAlbumTrash {
+		return 0
+	}
+	return max(0, (t.Due-now()+86399)/86400)
+}
+
 func (r album) hidden() bool {
 	switch r.State {
 	case stateAlbumTrash, stateDeleting, stateDeleteFailed, stateDeleted:
@@ -180,7 +188,11 @@ func (a *app) albumTrash(w http.ResponseWriter, r *http.Request, ui screen, acti
 	if al.State == stateDeleting {
 		a.notify(r.Context(), al)
 	}
-	return a.redirect(w, r, "/?space="+al.Space)
+	path := "/?space=" + al.Space
+	if action != "album-trash" {
+		path += "&view=trash"
+	}
+	return a.redirect(w, r, path)
 }
 
 // Keep the album locked until all child records have confirmed object removal.

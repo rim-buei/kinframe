@@ -73,7 +73,6 @@ for (const element of document.querySelectorAll("time[data-expiry], time[data-ar
   if (supported) {
     bindDeletes(document);
     document.querySelector(".trash-grid")?.addEventListener("media-added", event => bindDeletes(event.detail));
-    document.querySelector(".album-grid")?.addEventListener("albums-added", event => bindDeletes(event.detail));
   }
 
   document.addEventListener("submit", event => {
@@ -427,8 +426,7 @@ function initTimeline() {
     }
     if (albums) grid.dispatchEvent(new CustomEvent("albums-added", {detail: fragment}));
     for (const status of fragment.querySelectorAll(".removed")) {
-      if (albums) grid.parentElement.append(status);
-      else pager.before(status);
+      pager.before(status);
     }
     grid.dataset.after = batch.dataset.after;
     if (grid.dataset.after) {
@@ -516,7 +514,6 @@ let timeline = initTimeline();
       history.replaceState(history.state, "", url);
       timeline?.dispose();
       document.querySelector(".pager")?.remove();
-      for (const node of grid.parentElement.querySelectorAll(".removed")) node.remove();
       grid.dispatchEvent(new CustomEvent("albums-added", {detail: fragment}));
       Object.assign(grid.dataset, batch.dataset);
       grid.replaceChildren(...batch.children);
@@ -840,6 +837,7 @@ let timeline = initTimeline();
     }
   }));
   document.addEventListener("click", event => {
+    if (event.target.closest("#confirmation")) return;
     for (const menu of openMenus()) {
       if (!menu.contains(event.target)) menu.open = false;
     }
@@ -1345,6 +1343,10 @@ let timeline = initTimeline();
   // The list is paged, so remember its cursor as well as the selected order.
   let preferred;
   if (sort) {
+    document.querySelector("[data-space-trash]")?.addEventListener("click", () => {
+      const params = new URLSearchParams(location.search);
+      write("return:trash", {order, after: params.get("after"), term: params.get("q")});
+    });
     document.querySelector(".album-grid").addEventListener("click", event => {
       const card = event.target.closest(".album-card");
       if (!card) return;
@@ -1352,9 +1354,9 @@ let timeline = initTimeline();
       const params = new URLSearchParams(location.search);
       write("return:" + preferred, {order, after: params.get("after"), term: params.get("q")});
     });
-  } else if (grid) {
+  } else if (grid || sublist) {
     const back = document.querySelector("[data-back-space]");
-    const origin = read("return:" + album);
+    const origin = read("return:" + (album || "trash"));
     if (back && origin?.order) {
       const url = new URL(back.href);
       url.searchParams.set("sort", origin.order);

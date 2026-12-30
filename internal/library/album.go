@@ -31,6 +31,12 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	if action != "" {
 		return a.change(w, r, ui, action, name)
 	}
+	if q.Get("view") == "trash-cover" {
+		if !ui.Edit || ui.Album.State != stateAlbumTrash || ui.Album.Due <= now() {
+			return missing
+		}
+		return a.cover(w, r, ui.Album)
+	}
 	if ui.Album.hidden() {
 		return missing
 	}

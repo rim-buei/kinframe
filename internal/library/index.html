@@ -79,7 +79,7 @@
   <meta charset="utf-8">
   <meta name="color-scheme" content="{{if .Theme}}{{.Theme}}{{else}}light dark{{end}}">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title{{if or .Album.SK .Space.SK}} translate="no"{{end}}>{{if .Trash}}{{t "Trash"}} · {{.Album.Name}}{{else if .LinksView}}{{t "Sharing links"}} · {{.Album.Name}}{{else if and .Album.SK .Selection}}{{t "Shared selection"}} · {{.Album.Name}}{{else if .SharedAlbum}}{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}}{{else if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}{{t "Invitation"}}{{else if .User.User}}{{t "Your spaces"}}{{else}}{{t "Sign in"}}{{end}} · Kinframe</title>
+  <title{{if or .Album.SK .Space.SK}} translate="no"{{end}}>{{if and .Trash (not .Album.SK)}}{{t "Album trash"}} · {{.Space.Name}}{{else if .Trash}}{{t "Trash"}} · {{.Album.Name}}{{else if .LinksView}}{{t "Sharing links"}} · {{.Album.Name}}{{else if and .Album.SK .Selection}}{{t "Shared selection"}} · {{.Album.Name}}{{else if .SharedAlbum}}{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}}{{else if .Album.SK}}{{.Album.Name}}{{else if .Space.SK}}{{.Space.Name}}{{else if .Invite}}{{t "Invitation"}}{{else if .User.User}}{{t "Your spaces"}}{{else}}{{t "Sign in"}}{{end}} · Kinframe</title>
   {{if .SharedAlbum}}
   <meta name="robots" content="noindex, noarchive">
   <meta property="og:type" content="website">
@@ -366,6 +366,7 @@
 <nav class="tabs">
   <a href="#albums">{{t "Albums"}}</a>
   {{if .Manage}}<a href="#members">{{t "Members"}}</a>{{end}}
+  {{if .Edit}}<a class="gallery-trash" data-space-trash href="{{.Prefix}}/?space={{.Space.SK}}&amp;view=trash">{{template "icon" "trash"}}{{t "Trash"}}</a>{{end}}
 </nav>
 {{if .Manage}}
 <section id="members">
@@ -474,25 +475,6 @@
     </div>
     {{end}}{{end}}
   </div>
-  {{if .Edit}}
-  {{range .Albums}}{{if or (eq .State "album-trash") (eq .State "delete-failed")}}
-  <article class="removed" data-key="{{.SK}}">
-    <strong translate="no">{{.Name}}</strong> · {{if eq .State "album-trash"}}{{t "Trash"}}{{else}}{{t "Deletion failed"}}{{end}}
-    {{if eq .State "album-trash"}}
-    <form method="post" action="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}"><button class="ghost" name="action" value="album-undo">{{template "icon" "recover"}}{{t "Recover album"}}</button></form>
-    {{end}}
-    {{if $.Manage}}
-    <details class="danger-zone" data-delete data-title="{{.Name}}">
-      <summary>{{template "icon" "trash"}}{{t "Delete forever"}}</summary><p>{{t "Permanent deletion cannot be undone."}}</p>
-      <form method="post" class="stack" action="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
-        <input required name="confirm" aria-label="{{t "Confirm album title"}}" placeholder="{{t "Type the album title"}}">
-        <button class="danger" name="action" value="album-purge">{{t "Delete album forever"}}</button>
-      </form>
-    </details>
-    {{end}}
-  </article>
-  {{end}}{{end}}
-  {{end}}
   {{if and .AlbumsOnly (not .After)}}{{template "pager" .}}{{end}}
 {{end}}
 
@@ -815,7 +797,11 @@
 {{end}}
 
 {{define "trash"}}
-<a class="back" translate="no" href="{{.Path}}">{{template "icon" "back"}}{{.Album.Name}}</a>
+<a class="back" translate="no" {{if not .Album.SK}}data-back-space{{end}} href="{{.Path}}">{{if .Album.SK}}{{.Album.Name}}{{else}}{{.Space.Name}}{{end}}</a>
+{{if not .Album.SK}}
+<h1>{{t "Album trash"}}</h1>
+<p class="meta">{{t "Albums and their contents are permanently deleted after 30 days."}}</p>
+{{else}}
 <h1>{{t "Trash"}}</h1>
 <p class="meta">{{t "Photos and videos are permanently deleted after 30 days."}}</p>
 {{if .TrashJob.Work}}
@@ -831,15 +817,58 @@
   </form>
 </details>
 {{end}}
-{{if .Media}}
+{{end}}
+{{if or .Media .Albums}}
 {{template "trash-grid" .}}
 {{template "photo-sheet" .}}
 {{else}}
-  <p class="empty">{{if .After}}{{t "No deleted items on this page."}}{{else}}{{t "No deleted items."}}{{end}}</p>
+  <p class="empty">{{if .After}}{{t "No deleted items on this page."}}{{else if not .Album.SK}}{{t "No deleted albums."}}{{else}}{{t "No deleted items."}}{{end}}</p>
 {{end}}
 {{end}}
 
+{{define "trash-deadline"}}
+<small class="trash-deadline">{{if eq .DaysLeft 0}}{{t "Deletion pending"}}{{else if eq lang "ja"}}残り{{.DaysLeft}}日{{else if eq .DaysLeft 1}}1 day left{{else}}{{.DaysLeft}} days left{{end}}</small>
+{{end}}
+
 {{define "trash-grid"}}
+{{if not .Album.SK}}
+<section class="media-grid trash-grid album-trash" data-context="albums-trash/{{.BrowseKey}}/{{.Space.Role}}/{{lang}}" data-after="{{.Next}}">
+{{range .Albums}}
+  <figure class="media-item" data-key="{{.SK}}">
+    <div class="trash-tile">
+      {{if .DaysLeft}}<img loading="lazy" alt="" src="{{$.Path}}&amp;album={{.SK}}&amp;view=trash-cover">
+      {{else}}{{template "icon" "trash"}}{{end}}
+    </div>
+    <div class="trash-caption">
+      <strong translate="no">{{.Name}}</strong>
+      {{if eq .State "delete-failed"}}<small class="flash-err">{{t "Deletion failed"}}</small>{{else}}{{template "trash-deadline" .}}{{end}}
+    </div>
+    {{if or .DaysLeft $.Manage}}
+    <details class="photo-actions" name="photo-actions">
+      <summary aria-label="{{t "Options for"}} {{.Name}}">{{template "icon" "more"}}</summary>
+      <div class="menu">
+        <strong translate="no">{{.Name}}</strong>
+        {{$url := printf "%s&album=%s" $.Path .SK}}
+        {{if .DaysLeft}}
+        <form method="post" action="{{$url}}"><button class="ghost" name="action" value="album-undo">{{template "icon" "recover"}}{{t "Recover album"}}</button></form>
+        {{end}}
+        {{if $.Manage}}
+        <details data-delete data-title="{{.Name}}">
+          <summary>{{template "icon" "trash"}}{{if eq .State "delete-failed"}}{{t "Retry deletion"}}{{else}}{{t "Delete forever"}}{{end}}</summary>
+          <p>{{t "Permanent deletion cannot be undone."}}</p>
+          <form method="post" class="stack" action="{{$url}}">
+            <input required name="confirm" aria-label="{{t "Confirm album title"}}" placeholder="{{t "Type the album title"}}">
+            <button class="danger" name="action" value="album-purge">{{t "Delete album forever"}}</button>
+          </form>
+        </details>
+        {{end}}
+      </div>
+    </details>
+    {{end}}
+  </figure>
+{{end}}
+</section>
+{{else}}
 <section class="media-grid trash-grid" data-context="trash/{{.Album.SK}}/{{.Album.State}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}">
 {{range .Media}}
   <figure class="media-item" data-key="{{.SK}}">
@@ -876,6 +905,7 @@
   </figure>
 {{end}}
 </section>
+{{end}}
 {{end}}
 
 {{define "pager"}}

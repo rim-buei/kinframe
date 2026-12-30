@@ -91,6 +91,10 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 		return err
 	}
 	ui.Space.Name = profile.Name
+	ui.Trash = r.URL.Query().Get("view") == "trash"
+	if ui.Trash && (!ui.Edit || action != "") {
+		return denied
+	}
 	switch action {
 	case "auto-archive":
 		return a.saveArchivePolicy(w, r, ui)
@@ -131,7 +135,9 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 			}
 		}
 		// The old cursor may now refer to a different page.
-		ui.applyAlbumSort(a, w, r)
+		if !ui.Trash {
+			ui.applyAlbumSort(a, w, r)
+		}
 		if term := strings.TrimSpace(r.URL.Query().Get("q")); term != "" {
 			ui.Path += "&q=" + url.QueryEscape(term)
 		}
@@ -166,7 +172,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 	q := r.URL.Query()
 	ui.AlbumsOnly = r.Method == "GET" && q.Get("view") == "albums"
 	ui.AlbumQuery = strings.TrimSpace(q.Get("q"))
-	if !ui.AlbumsOnly && ui.Space.Role == roleOwner {
+	if !ui.Trash && !ui.AlbumsOnly && ui.Space.Role == roleOwner {
 		cursor := ""
 		for {
 			rows, next, e := list[membership](ctx, a, sp, "U-", cursor)
@@ -198,6 +204,12 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 			break
 		}
 		cursor = next
+	}
+	if ui.Trash {
+		ui.TrashOnly = q.Get("part") == "grid"
+		ui.Sort = "updated"
+		ui.sortAndPageAlbums(q.Get("after"))
+		return a.localizedPage(w, r, ui)
 	}
 	ui.filterAlbums()
 	// Only date ordering needs ranges outside the requested page.

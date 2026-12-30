@@ -184,3 +184,31 @@ func TestAlbumNameFilter(t *testing.T) {
 		t.Fatal(ui.Albums)
 	}
 }
+
+func TestAlbumTrashPagination(t *testing.T) {
+	rows := []album{
+		{task: task{State: stateHot}}, {task: task{State: stateGlacier}},
+		{task: task{State: stateDeleting}}, {task: task{State: stateDeleted}},
+		{task: task{State: stateDeleteFailed, metadata: metadata{SK: "A-failed"}}},
+	}
+	for i := 1; i <= 49; i++ {
+		rows = append(rows, album{task: task{metadata: metadata{SK: fmt.Sprintf("A-%02d", i)}, State: stateAlbumTrash}, UpdatedAt: int64(i), Pinned: i == 1})
+	}
+	for _, tc := range []struct {
+		trash, edit       bool
+		after             string
+		count             int
+		first, last, next string
+	}{
+		{true, true, "", 48, "A-49", "A-02", "A-02"},
+		{true, true, "A-02", 2, "A-01", "A-failed", ""},
+		{true, false, "", 0, "", "", ""},
+		{false, true, "", 2, "", "", ""},
+	} {
+		ui := screen{Albums: slices.Clone(rows), Trash: tc.trash, Edit: tc.edit}
+		ui.sortAndPageAlbums(tc.after)
+		if len(ui.Albums) != tc.count || ui.Next != tc.next || tc.count > 0 && (ui.Albums[0].SK != tc.first || ui.Albums[tc.count-1].SK != tc.last) {
+			t.Errorf("trash=%t edit=%t after=%q: got %d albums, next %q", tc.trash, tc.edit, tc.after, len(ui.Albums), ui.Next)
+		}
+	}
+}

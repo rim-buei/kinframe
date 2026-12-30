@@ -47,22 +47,22 @@ func (ui *screen) filterAlbums() {
 // Sort the entire space before slicing. DynamoDB orders albums by random ID.
 func (ui *screen) sortAndPageAlbums(after string) {
 	rows := slices.DeleteFunc(ui.Albums, func(al album) bool {
-		return al.hidden() && !(ui.Edit && (al.State == stateAlbumTrash || al.State == stateDeleteFailed))
+		if ui.Trash {
+			return !ui.Edit || (al.State != stateAlbumTrash && al.State != stateDeleteFailed)
+		}
+		return al.hidden()
 	})
 	slices.SortFunc(rows, func(a, b album) int {
-		if a.hidden() != b.hidden() {
-			if a.hidden() {
-				return 1
-			}
-			return -1
+		if ui.Trash {
+			return cmp.Or(cmp.Compare(b.UpdatedAt, a.UpdatedAt), strings.Compare(a.SK, b.SK))
 		}
-		if !a.hidden() && a.Pinned != b.Pinned {
+		if a.Pinned != b.Pinned {
 			if a.Pinned {
 				return -1
 			}
 			return 1
 		}
-		if (ui.Sort == "captured" || ui.Sort == "captured-asc") && !a.hidden() {
+		if ui.Sort == "captured" || ui.Sort == "captured-asc" {
 			x, y := a.CaptureDates, b.CaptureDates
 			emptyX, emptyY := x == nil || x.First == "", y == nil || y.First == ""
 			if emptyX && !emptyY {

@@ -374,10 +374,11 @@ func TestPermanentDeletionPrompts(t *testing.T) {
 			}
 		}
 	}
+	ui.Trash = true
 	check(`data-delete data-title="Summer &amp; Fall"`, `required name="confirm"`, `value="album-purge">Delete album forever`)
 	ui.Trash, ui.Album = true, al
 	ui.Album.State = stateHot
-	ui.Media = []mediaItem{{task: task{State: stateTrash}, Name: "one.jpg"}}
+	ui.Media = []mediaItem{{task: task{State: stateTrash, Due: now() + 86400}, Name: "one.jpg"}}
 	check(`class="media-grid trash-grid"`, `alt="one.jpg"`, `&amp;view=thumb`, `data-delete data-subject="one.jpg"`, `value="purge">Delete forever`, `value="empty-trash">Delete all items forever`)
 	ui.Media[0].Kind = "video"
 	check(`class="trash-tile video-tile"`, `id="photo-sheet"`, `value="undo"`)
@@ -476,6 +477,17 @@ func TestListNavigation(t *testing.T) {
 			!strings.Contains(body, `data-share="/photos/s/picked"`) ||
 			strings.Contains(body, "H-earlier") || strings.Contains(body, `rel="first"`) {
 			t.Fatal("incorrect preview navigation or shared URL")
+		}
+	}
+}
+
+func TestTrashDaysLeft(t *testing.T) {
+	for _, state := range []string{stateAlbumTrash, stateTrash} {
+		for seconds, want := range map[int64]int64{-1: 0, 0: 0, 60: 1, 86400: 1, 86460: 2, 30 * 86400: 30} {
+			row := task{State: state, Due: now() + seconds}
+			if got := row.DaysLeft(); got != want {
+				t.Fatalf("%s %d seconds: got %d want %d", state, seconds, got, want)
+			}
 		}
 	}
 }

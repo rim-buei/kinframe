@@ -87,6 +87,9 @@ func TestCloudWorkflow(t *testing.T) {
 	request(space, "action=rename-space&name=Family2026", "owner", 303)
 	guest := googleLogin(t, &a, "guest", "invite="+token[1])
 	request("/?invite="+token[1], "action=accept", guest, 303)
+	request(space+"&view=trash", "", "guest", 403)
+	request(space+"&view=trash&part=grid", "", "guest", 403)
+	request(albumURL+"&view=trash-cover", "", "guest", 404)
 	request("/?invite="+token[1], "action=accept", "guest", 404)
 	googleLogin(t, &a, "guest", strings.TrimPrefix(albumURL, "/?"))
 	seen := request(albumURL, "", "guest", 200).Result().Cookies()[0]
@@ -806,10 +809,33 @@ func TestCloudWorkflow(t *testing.T) {
 	checkUsage(albumURL, 0, 0, 0)
 	checkUsage(target, 1, 0, usage.Total())
 	checkUsage(space+"&sort=name", 1, 0, usage.Total())
-	// Trashed albums outside the first page still count toward space usage.
+	// Moving an album to its own trash view does not change storage usage.
 	request(target, "action=album-trash", "owner", 303)
 	checkUsage(space+"&sort=name", 1, 0, usage.Total())
-	request(target, "action=album-undo", "owner", 303)
+	bin := space + "&view=trash"
+	if body := request(space+"&q=Winter", "", "owner", 200).Body.String(); strings.Contains(body, `data-key="`+to+`"`) || !strings.Contains(body, "data-space-trash") {
+		t.Fatal("deleted album in search or missing trash shortcut")
+	}
+	for _, suffix := range []string{"", "&part=grid"} {
+		body := request(bin+suffix, "", "owner", 200).Body.String()
+		for _, marker := range []string{`data-key="` + to + `"`, "30 days left", "view=trash-cover", `value="album-undo"`, `data-title="Winter"`} {
+			if !strings.Contains(body, marker) {
+				t.Fatal("missing album trash marker", marker)
+			}
+		}
+		if strings.Contains(body, `id="album-search"`) || strings.Contains(body, `value="empty-trash"`) {
+			t.Fatal("unexpected album trash controls")
+		}
+	}
+	request(target+"&view=cover", "", "owner", 404)
+	request(target+"&view=trash-cover", "", "owner", 302)
+	if got := request(target, "action=album-undo", "owner", 303).Header().Get("Location"); got != bin {
+		t.Fatal("restore left trash", got)
+	}
+	request(target+"&view=trash-cover", "", "owner", 404)
+	if !strings.Contains(request(bin, "", "owner", 200).Body.String(), "No deleted albums.") {
+		t.Fatal("restored album still in trash")
+	}
 	checkFirst("", "Winter")
 	if albumDates(al) != (captureDates{}) || albumDates(to) != originalDates {
 		t.Fatal("dates after move")

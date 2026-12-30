@@ -122,7 +122,6 @@ summary:has(> .action-icon) { list-style: none; }
   font-size: 14px; font-weight: 500; border: 0; border-radius: 5px;
   color: var(--ink); background: transparent;
 }
-.danger-zone summary, .removed summary { color: var(--danger); }
 .menu :is(a,button):hover { background: var(--soft); text-decoration: none; }
 .back, .trail { font-size: 14px; color: var(--muted); margin-bottom: 18px; }
 .back { display: inline-flex; align-items: center; gap: 9px; }
@@ -173,11 +172,10 @@ summary:has(> .action-icon) { list-style: none; }
 .tabs a { color: var(--muted); padding: 12px 0; border-bottom: 2px solid transparent; font-weight: 500; }
 .tabs a:hover { color: var(--ink); text-decoration: none; }
 .tabs span { font-size: 13px; margin-left: 4px; color: var(--muted); }
-.tabs a:last-child[href$="/trash"] { margin-left: auto; }
+.tabs .gallery-trash { margin-left: auto; }
 .space:not(:has(#members:target)) [href="#albums"], .space:has(#members:target) [href="#members"] { color: var(--ink); border-color: currentColor; }
 #members, #albums { scroll-margin-top: 22rem; }
 #members:not(:target), .space:has(#members:target) #albums { display: none; }
-.danger-zone { border-top: 1px solid var(--line); margin-top: 40px; padding-top: 14px; }
 .album-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,245px),1fr)); gap: 32px 20px; list-style: none; }
 .album-tile { position: relative; min-width: 0; }
 .album-pin {
@@ -709,3 +707,16 @@ summary.member-line:hover strong { text-decoration: underline; }
   .job:not(.settled)::before { animation: job-progress .9s linear infinite; }
 }
 @keyframes job-progress { to { transform: rotate(360deg); } }
+
+.trash-grid { margin-top: 22px; row-gap: 18px; }
+.trash-deadline { display: block; margin-top: 6px; color: var(--muted); font-size: .8125rem; }
+.album-trash { grid-template-columns: repeat(auto-fill,minmax(min(100%,245px),1fr)); gap: 28px 20px; }
+.album-trash .trash-tile { aspect-ratio: 4/3; border-radius: 10px; color: var(--muted); }
+.trash-caption { margin-top: 10px; overflow-wrap: anywhere; }
+.trash-caption strong { display: block; font: 600 1.125rem/1.4 var(--display); letter-spacing: var(--label-spacing); }
+.trash-caption small { display: block; margin-top: 3px; }
+@media (max-width: 760px) {
+  .album-trash { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px 12px; }
+  .trash-caption strong { font-size: 1rem; }
+  .trash-deadline { font-size: .75rem; }
+}
