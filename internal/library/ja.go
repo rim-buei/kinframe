@@ -187,6 +187,7 @@ var japanese = map[string]string{
 	"Revoke link":                                              "リンクを無効にする",
 	"Revoke this link?":                                        "この共有リンクを無効にしますか？",
 	"Role for":                                                 "権限の設定",
+	"Next batch":                                               "次のグループへ",
 	"Save files":                                               "ファイルを保存",
 	"Save image":                                               "画像を保存",
 	"Save individually":                                        "個別に保存",

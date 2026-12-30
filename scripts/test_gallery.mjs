@@ -297,15 +297,16 @@ test("a completed upload clears the old album position", () => {
 });
 
 const saveScript = readFileSync(new URL("../internal/library/save.js", import.meta.url), "utf8");
-function saves(userAgent, inputs) {
+function saves(userAgent, inputs, globals = {}) {
+  const skip = {}, primary = {querySelector: () => ({style: {}})};
   const zip = {dataset: {limit: 300 * 1024 * 1024}}, note = {}, label = {};
   const form = Object.assign(new EventTarget(), {querySelector: key => key === "[data-zip-note]" ? note : zip});
   const start = {title: "Save files", form, querySelector: () => label};
-  const status = {replaceChildren: (...parts) => status.text = parts.join("")};
+  const status = {replaceChildren: (...parts) => status.textContent = parts.join("")};
   const list = {append() {}, replaceChildren() {}};
   const dialog = {
     showModal() { this.open = true; },
-    querySelector: key => ({"[role=status]": status, ul: list, "[data-primary]": {querySelector: () => ({style: {}})}})[key] ?? {}
+    querySelector: key => ({"[role=status]": status, ul: list, "[data-primary]": primary, "[data-skip-batch]": skip})[key] ?? {}
   };
   const document = {
     querySelector: key => ({"#save-files": dialog, "[data-save]": start, "[data-save-current]": new EventTarget()})[key],
@@ -314,8 +315,8 @@ function saves(userAgent, inputs) {
   };
   const location = {href: "https://example.org/", assign(url) { this.download = url; }};
   vm.runInNewContext(saveScript, {document, location, navigator: {userAgent}, URL, AbortController,
-    onMedia() {}, localize: en => en});
-  return {zip, note, start, label, location, dialog, status};
+    onMedia() {}, localize: en => en, ...globals});
+  return {skip, primary, zip, note, start, label, location, dialog, status};
 }
 
 function original(size, video = false) {
@@ -332,7 +333,7 @@ test("desktop keeps individual saves available up to and beyond the ZIP limit", 
     assert.equal(ui.label.textContent, "Save individually");
     ui.start.onclick();
     assert.equal(ui.dialog.open, true);
-    assert.equal(ui.status.text.includes("300 MiB"), extra === 1);
+    assert.equal(ui.status.textContent.includes("300 MiB"), extra === 1);
   }
 });
 
@@ -355,4 +356,20 @@ test("mobile saves stay in the save dialog without ZIP controls or limit notices
     assert.equal(ui.dialog.open, true);
     assert.equal(ui.location.download, undefined);
   }
+});
+
+for (const fail of [true, false]) test("mobile can skip a batch after " + (fail ? "failure" : "cancel"), async () => {
+  const ui = saves("iPhone", Array.from({length: 11}, () => original(1)), {
+    navigator: {userAgent: "iPhone", canShare: () => true, share: async () => { throw new DOMException("", "AbortError"); }},
+    fetch: async () => fail ? {ok: false} : ({ok:true, headers:{get: () => "image/jpeg"}, blob: async () => new Blob(["x"], {type:"image/jpeg"})}),
+    File, nameNode: name => name
+  });
+  ui.start.onclick();
+  await new Promise(resolve => setImmediate(resolve));
+  if (!fail) await ui.primary.onclick();
+  assert.equal(ui.skip.hidden, false);
+  ui.skip.onclick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(ui.status.textContent, /11–11/);
+  assert.equal(ui.skip.hidden, true);
 });

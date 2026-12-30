@@ -6,6 +6,7 @@
   const progress = dialog.querySelector("progress");
   const primary = dialog.querySelector("[data-primary]");
   const dismiss = dialog.querySelector("[data-dismiss]");
+  const skip = dialog.querySelector("[data-skip-batch]");
   const details = dialog.querySelector("details");
   const list = dialog.querySelector("ul");
   const help = dialog.querySelector("[data-save-help]");
@@ -30,6 +31,8 @@
   function release() {
     controller?.abort();
     controller = null;
+    skip.hidden = true;
+    skip.onclick = null;
     primary.onclick = null;
     primary.hidden = true;
     progress.hidden = true;
@@ -95,7 +98,14 @@
     const links = listDownloads(group);
     dialog.scrollTop = 0;
 
+    function allowSkip() {
+      if (end === items.length) return;
+      skip.onclick = () => batch(items, end);
+      skip.hidden = false;
+    }
+
     function next() {
+      skip.hidden = true;
       primary.hidden = true;
       dismiss.textContent = localize("Close", "閉じる");
       if (end < items.length) action(localize("Next batch", "次のグループへ"), () => batch(items, end));
@@ -117,6 +127,7 @@
     const usedNames = new Set();
     progress.max = bytes || 1;
     async function prepare() {
+      skip.hidden = true;
       primary.hidden = true;
       dismiss.textContent = localize("Cancel", "キャンセル");
       progress.hidden = false;
@@ -153,6 +164,7 @@
           individual(range, localize("Could not prepare ", ""), nameNode(item.name),
             localize(". Retry or open the originals below.", " を準備できませんでした。再試行するか、以下から原本を開いてください。"));
           action(localize("Retry", "再試行"), prepare);
+          allowSkip();
           return;
         }
       }
@@ -183,6 +195,7 @@
           next();
         } catch (error) {
           if (signal.aborted) return;
+          allowSkip();
           if (error.name === "AbortError") {
             individual(range + localize("Share canceled. Try again or save individually.", "共有をキャンセルしました。再試行するか、個別に保存してください。"));
           } else {

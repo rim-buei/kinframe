@@ -97,6 +97,10 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 		return a.redirect(w, r, path+"&set="+token+"#share")
 	}
 	if action == "zip" {
+		q := r.URL.Query()
+		if q.Has("set") && !shortCode.MatchString(q.Get("set")) {
+			return invalid
+		}
 		if !fitsExport(rows) {
 			return invalid
 		}
@@ -106,7 +110,14 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 			return err
 		}
 		a.notify(ctx, job)
-		path = ui.GalleryReturn() + "&export=" + job.SK
+		path = ui.GalleryReturn()
+		if q.Has("set") {
+			path += "&set=" + q.Get("set")
+			if ui.Manage && q.Get("from") == "links" {
+				path += "&from=links"
+			}
+		}
+		path += "&export=" + job.SK
 	} else {
 		return a.writeSelection(w, r, ui, action, rows)
 	}

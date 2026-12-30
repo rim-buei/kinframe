@@ -590,6 +590,10 @@ func TestCloudWorkflow(t *testing.T) {
 	}
 	_, selectionToken, _ := strings.Cut(subset, "&set=")
 	shortSelection := "/s/" + selectionToken
+	zipSelection := request(subset+"&from=links", "action=zip&item=M-second&item=M-first", "owner", 303).Header().Get("Location")
+	if !strings.HasPrefix(zipSelection, subset+"&from=links&export=Z-") || !strings.Contains(request(zipSelection, "", "owner", 200).Body.String(), "data-back-links") {
+		t.Fatal("ZIP export lost the shared selection")
+	}
 	if !strings.Contains(selectedHTML, `data-share="`+shortSelection+`"`) {
 		t.Fatal("missing selection short URL")
 	}
