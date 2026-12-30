@@ -9,6 +9,7 @@
     <g id="icon-filter"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></g>
     <g id="icon-search"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></g>
     <g id="icon-link"><path d="m9 15 6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2"/></g>
+    <g id="icon-archive"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8m-9 5h4"/></g>
     <g id="icon-pin" transform="rotate(35 12 12)"><path d="M7 3h10l-2 3v5l4 4H5l4-4V6zM12 15v7"/></g>
     <g id="icon-trash"><path d="M3 6h18M9 6V3h6v3M5 6l1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></g>
     <g id="icon-save"><path d="M10 6 8 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2H10ZM12 9v7m-3-3 3 3 3-3"/></g>
@@ -326,8 +327,7 @@
   </details>
   {{else}}
   {{if eq .Album.State "glacier"}}
-  <p>{{.Album.ArchiveOption.Name}}</p>
-  <p class="meta">{{t .Album.ArchiveOption.Access}}</p>
+  {{template "archive-summary" .Album}}
   {{else}}<p>{{t .Album.State}}</p>{{end}}
   {{if not .Busy}}
   <form method="post" data-confirm="{{t "Return all originals to S3 Standard. Retrieval and early deletion charges may apply."}}">
@@ -453,6 +453,12 @@
 
 {{define "album-dates"}}{{with .CaptureDates.Label lang}}<span class="album-info">{{.}}</span>{{end}}{{end -}}
 
+{{define "archive-access"}}{{if .OriginalsAvailable}}{{t "Instant access"}}{{else}}{{t "Preview only"}}{{end}}{{end}}
+
+{{define "archive-summary"}}
+<p class="meta"><strong>{{template "archive-access" .}}</strong> · {{.ArchiveOption.Name}}<br>{{t .ArchiveOption.Access}}</p>
+{{end}}
+
 {{define "album-grid"}}
   <div class="album-grid" data-query="{{.AlbumQuery}}" data-context="{{.BrowseKey}}/{{.Sort}}/{{.Space.Role}}/{{lang}}" data-after="{{.Next}}" data-empty="{{if .AlbumQuery}}{{t "No matching albums."}}{{else if .After}}{{t "No albums on this page."}}{{else}}{{t "No albums here yet."}}{{end}}">
     {{range .Albums}}{{if not (hidden .)}}
@@ -461,7 +467,9 @@
       <img loading="lazy" alt="" src="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
       <strong translate="no">{{.Name}}</strong>
       {{template "album-dates" .}}
-      {{if ne .State "hot"}}<span class="state">{{if eq .State "glacier"}}{{.ArchiveOption.Name}}{{else}}{{t .State}}{{end}}</span>{{end}}
+      {{if eq .State "glacier"}}
+      <span class="state" title="{{.ArchiveOption.Name}}">{{template "icon" "archive"}}{{template "archive-access" .}}</span>
+      {{else if ne .State "hot"}}<span class="state">{{t .State}}</span>{{end}}
     </a>
     {{if $.Manage}}
     {{$label := t "Pin album for everyone"}}{{if .Pinned}}{{$label = t "Unpin album for everyone"}}{{end}}
@@ -515,8 +523,8 @@
     <p class="meta link-expiry">{{template "expiry" .SelectionExpiry}}</p>
     {{end}}
     {{if eq .Album.State "glacier"}}
-    <p class="meta"><strong>{{.Album.ArchiveOption.Name}}</strong> · {{t .Album.ArchiveOption.Access}}</p>
-    {{else if and (not $hot) (not .Album.Work)}}<p class="meta">{{t "Storage status"}} · {{t .Album.State}}</p>{{end}}
+    {{template "archive-summary" .Album}}
+    {{else if and (not $hot) (not .Album.Work)}}<p class="meta">{{t "Storage status"}} · {{t .Album.State}} · {{t "Preview only"}}</p>{{end}}
   </div>
   {{if and .Edit $hot}}
   <details class="upload" name="album-tools">
@@ -544,7 +552,7 @@
 {{if .ExportURL}}<a class="zip-export btn" href="{{.ExportURL}}">{{template "icon" "download"}}{{t "Download ZIP"}}</a>
 {{else if eq .ExportState "export"}}<p class="zip-export flash job" role="status" data-job="export"><span>{{t "Preparing ZIP"}}…</span> <a href="">{{t "Refresh status"}}</a></p>
 {{else if .ExportState}}<p class="zip-export flash flash-err">{{t "Export failed"}}</p>{{end}}
-{{if .Album.Work}}<p class="flash job" role="status" data-job="{{.Album.State}}"><span>{{if eq .Album.State "archiving"}}{{t "Archiving originals…"}}{{else}}{{t "Restoring originals…"}}{{end}}</span> <a href="">{{t "Refresh status"}}</a></p>{{end}}
+{{if .Album.Work}}<p class="flash job" role="status" data-job="{{.Album.State}}"><span>{{if eq .Album.State "archiving"}}{{t "Archiving originals…"}}{{else}}{{t "Restoring originals…"}}{{end}} {{t "Preview only"}}</span> <a href="">{{t "Refresh status"}}</a></p>{{end}}
 {{if .PendingUploads}}<p class="flash job" role="status" data-job="previews" data-pending="{{range .PendingUploads}}{{.}} {{end}}"><span>{{t "Preparing previews"}} (<b>{{len .PendingUploads}}</b>)</span> <a href="">{{t "Refresh status"}}</a></p>{{end}}
 </div>
 {{if not .Selection}}
@@ -712,6 +720,8 @@
       <button type="button" data-step="-1" aria-label="{{t "Previous"}}">{{template "icon" "previous"}}</button>
       {{if $readable}}
       <button type="button" data-save-current hidden>{{template "icon" "save"}}<span>{{t "Save image"}}</span></button>
+      {{else}}
+      <span class="preview-only">{{t "Preview only"}}</span>
       {{end}}
       <button type="button" data-step="1" aria-label="{{t "Next"}}">{{template "icon" "next"}}</button>
     </div>

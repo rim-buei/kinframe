@@ -520,3 +520,41 @@ func TestTrashMenusRequireAnAction(t *testing.T) {
 		}
 	}
 }
+
+func TestArchiveAccessLabels(t *testing.T) {
+	for _, opt := range archiveOptions {
+		al := album{task: task{metadata: metadata{SK: "A-trip"}, State: stateGlacier}, ArchiveClass: opt.Class}
+		ui := screen{Album: al, Albums: []album{al}, Selection: "picked",
+			Media: []mediaItem{{task: task{State: stateReady}, Kind: "video"}}}
+		label := "Preview only"
+		if opt.Class == "GLACIER_IR" {
+			label = "Instant access"
+		}
+		for _, name := range []string{"album-grid", "album"} {
+			for _, ja := range []bool{false, true} {
+				tmpl, want := page, label
+				if ja {
+					tmpl, want = japanesePage, japanese[label]
+				}
+				var out bytes.Buffer
+				if err := tmpl.ExecuteTemplate(&out, name, ui); err != nil {
+					t.Fatal(err)
+				}
+				body := out.String()
+				if want == "" || !strings.Contains(body, want) || !strings.Contains(body, opt.Name) {
+					t.Errorf("%s ja=%t missing %q or %q", name, ja, want, opt.Name)
+				}
+				if name == "album" {
+					for _, marker := range []string{`class="photo-actions"`, "data-save-item", "data-video"} {
+						if strings.Contains(body, marker) != al.OriginalsAvailable() {
+							t.Errorf("%s inconsistent availability of %s", opt.Name, marker)
+						}
+					}
+					if strings.Contains(body, `<span class="preview-only">`+want+`</span>`) == al.OriginalsAvailable() {
+						t.Errorf("%s incorrect viewer preview label", opt.Name)
+					}
+				}
+			}
+		}
+	}
+}

@@ -254,8 +254,10 @@ in progress or restore archived originals.
 Open **Settings** at the top of the album to change its title. Owners
 and admins can expand **Archive now** under **Storage** for active albums.
 Choose a class, select **Archive originals** and confirm the class name.
-Previews remain available in every class. Restore before adding, moving
-or editing media.
+Archived album cards show **Instant access** when originals are available and
+**Preview only** when playback and downloads require a restore. Open the
+album to see its storage class. Restore before adding, moving
+or deleting media. You can still edit capture dates in archived albums.
 
 | Glacier class | Original access | Minimum storage |
 | --- | --- | --- |

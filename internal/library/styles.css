@@ -199,7 +199,7 @@ summary:has(> .action-icon) { list-style: none; }
 }
 .album-card:hover { text-decoration: none; }
 a.album-card:hover img, .media-item > a:hover img { filter: brightness(.93); }
-.state { position: absolute; left: 10px; top: 10px; font-size: 12px; background: var(--paper); border-radius: 5px; padding: 4px 9px; }
+.state { display: inline-flex; align-items: center; gap: 4px; position: absolute; left: 10px; top: 10px; font-size: 12px; background: var(--paper); border-radius: 5px; padding: 4px 9px; }
 
 /* Gallery */
 .media-filter { margin-bottom: 12px; }
@@ -389,6 +389,7 @@ html:has(.viewer[open]) { overflow: hidden; }
 .viewer-bar { display: flex; gap: 6px; align-items: center; justify-content: center; font-size: 14px; }
 .viewer-bar:first-child > span { margin-right: auto; font-variant-numeric: tabular-nums; padding-left: 10px; }
 .viewer-bar:last-child { gap: clamp(12px, 5vw, 52px); padding-bottom: env(safe-area-inset-bottom); }
+.viewer-bar .preview-only { color: var(--muted); text-align: center; }
 .viewer-bar button { border: 0; background: var(--paper); color: var(--ink); min-height: 44px; }
 .viewer-bar button:not([data-save-current]) { width: 44px; padding: 0; border-radius: 50%; }
 .viewer-bar button:not([data-save-current]) svg { width: 22px; height: 22px; }
@@ -604,6 +605,14 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
 .archive-options input { width: 17px; height: 17px; flex: none; margin: 2px 0 0; cursor: pointer; }
 .archive-options small { display: block; color: var(--muted); margin-top: 3px; }
 .state { max-width: calc(100% - 20px); }
+.state .icon-archive { width: 14px; height: 14px; }
+@media (max-width: 480px) {
+  .album-tile .state { top: 6px; left: 6px; padding: 3px 6px; }
+  .album-tile:has(.album-pin) .state { max-width: calc(100% - 46px); }
+}
+@media (max-width: 365px) {
+  .album-tile:has(.album-pin) .icon-archive { display: none; }
+}
 
 .auto-archive summary {
   display: flex; align-items: center; justify-content: space-between; width: 100%;

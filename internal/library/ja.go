@@ -212,6 +212,8 @@ var japanese = map[string]string{
 	"Sort by":          "並び順",
 	"Space invitation": "スペースへの招待",
 	"Space name":       "スペース名",
+	"Instant access":   "原本利用可",
+	"Preview only":     "プレビューのみ",
 	"Storage status":   "保存状態",
 	"Storage usage":    "ストレージ使用量",
 	"Stored originals": "原本",
