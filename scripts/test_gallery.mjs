@@ -373,3 +373,22 @@ for (const fail of [true, false]) test("mobile can skip a batch after " + (fail 
   assert.match(ui.status.textContent, /11–11/);
   assert.equal(ui.skip.hidden, true);
 });
+
+test("swipe between photos and videos without hijacking the video controls", () => {
+  const bind = vm.runInNewContext(script.slice(script.indexOf("function bindSwipe"), script.indexOf("\n}", script.indexOf("function bindSwipe")) + 2) + "\nbindSwipe", {document: {}});
+  for (const controls of [true, false]) {
+    const media = Object.assign(new EventTarget(), {controls, getBoundingClientRect: () => ({bottom: 400})});
+    const steps = [];
+    bind(media, step => steps.push(step));
+    function swipe(y, x, dy = 0) {
+      media.dispatchEvent(Object.assign(new Event("touchstart"), {touches: [{clientX: 100, clientY: y}]}));
+      media.dispatchEvent(Object.assign(new Event("touchend"), {touches: [], changedTouches: [{clientX: x, clientY: y + dy}]}));
+    }
+    swipe(120, 10);
+    swipe(120, 190);
+    swipe(120, 120);
+    swipe(120, 10, 100);
+    swipe(390, 10);
+    assert.deepEqual(steps, controls ? [1, -1] : [1, -1, 1]);
+  }
+});

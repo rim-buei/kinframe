@@ -564,6 +564,31 @@ let timeline = initTimeline();
   });
 })();
 
+function bindSwipe(media, navigate) {
+  let start;
+  media.addEventListener("touchstart", event => {
+    start = null;
+    if (event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    // Leave native video scrubbing and fullscreen controls alone.
+    if (media.controls && (document.fullscreenElement || media.webkitDisplayingFullscreen ||
+        touch.clientY >= media.getBoundingClientRect().bottom - 64)) return;
+    start = touch;
+  });
+  media.addEventListener("touchcancel", () => { start = null; });
+  media.addEventListener("touchend", event => {
+    const gesture = start;
+    start = null;
+    if (!gesture || event.touches.length) return;
+    const end = event.changedTouches[0];
+    const dx = end.clientX - gesture.clientX;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(end.clientY - gesture.clientY)) {
+      if (event.cancelable) event.preventDefault();
+      navigate(-Math.sign(dx));
+    }
+  }, {passive: false});
+}
+
 (() => {
   const viewer = document.querySelector(".viewer");
   if (!viewer?.showModal) return;
@@ -773,21 +798,7 @@ let timeline = initTimeline();
     if (event.key === "ArrowLeft") show(current - 1);
     if (event.key === "ArrowRight") show(current + 1);
   });
-  let start;
-  image.addEventListener("touchstart", event => {
-    start = event.touches.length === 1 ? event.touches[0] : null;
-  });
-  image.addEventListener("touchcancel", () => { start = null; });
-  image.addEventListener("touchend", event => {
-    const gesture = start;
-    start = null;
-    if (!gesture || event.touches.length) return;
-    const end = event.changedTouches[0];
-    const dx = end.clientX - gesture.clientX;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(end.clientY - gesture.clientY)) {
-      show(current - Math.sign(dx));
-    }
-  });
+  for (const media of [image, video]) bindSwipe(media, step => show(current + step));
   if (links.length && ["#view-first", "#view-last"].includes(location.hash)) {
     viewer.showModal();
     show(location.hash === "#view-first" ? 0 : links.length - 1);
@@ -1023,7 +1034,9 @@ let timeline = initTimeline();
       box.indeterminate = count > 0 && !full;
       box.disabled = partial || group.loading || (blocked && !count);
       if (box === all) {
-        box.parentElement.hidden = partial || !total || total > limit;
+        box.disabled = partial || group.loading || total > limit;
+        box.parentElement.hidden = partial || !total;
+        box.parentElement.querySelector("small").hidden = total <= limit;
         continue;
       }
       let text = localize(total + (total === 1 ? " item" : " items"), total + "件");

@@ -101,7 +101,7 @@ determines the position. Shared selections keep their original order.
   attention. Existing copies are left untouched.
 - Hover over a thumbnail and check its circle, long-press on a touch
   screen, or use Tab and Space. You can select up to 200 items as you scroll.
-  **Select all** appears when the current results or shared selection have 200 items or fewer.
+  **Select all** is disabled when more than 200 items match. Narrow the results to select them all.
   Select a date to include the whole day, even if some thumbnails still need
   to load. If the day exceeds the remaining limit, choose individual items.
   For a partially selected day that cannot fit, the date control clears
@@ -124,7 +124,7 @@ determines the position. Shared selections keep their original order.
 
 ### View a photo or video
 
-Use the arrows below the viewer to browse, or swipe across a photo. Choose
+Use the arrows below the viewer to browse, or swipe across a photo or the video above its playback controls. Choose
 the information icon at the top right to see the filename, capture and upload
 times, format, original size, album and storage class. Upload times appear in
 your local time zone. When the capture time is missing, the panel also shows

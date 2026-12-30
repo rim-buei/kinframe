@@ -613,7 +613,7 @@
     {{template "icon" "more"}}
   </button>
   <div id="selection-actions">
-    <label hidden><input type="checkbox" data-all> {{t "Select all"}}</label>
+    <label hidden><input type="checkbox" data-all> <span>{{t "Select all"}}<small hidden>{{if eq lang "ja"}}一度に{{selectionLimit}}件まで{{else}}Up to {{selectionLimit}} at a time{{end}}</small></span></label>
     {{if and .Edit $hot .Targets}}
     <button type="button" class="ghost" data-move aria-haspopup="dialog">
       {{template "icon" "move"}}

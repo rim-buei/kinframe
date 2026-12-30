@@ -277,6 +277,8 @@ input::file-selector-button { color: var(--ink); background: var(--paper); borde
 #selection [data-actions] { display: none; }
 #selection-actions { gap: 4px; }
 #selection-actions label { display: flex; align-items: center; gap: 8px; padding: 10px; font-size: 14px; }
+#selection-actions label:has(:disabled) { color: var(--muted); cursor: default; }
+#selection-actions label small { display: block; font-size: 12px; }
 #selection-actions .danger { border-color: transparent; }
 #move-items .album-search { margin-top: 16px; }
 #move-items fieldset {
