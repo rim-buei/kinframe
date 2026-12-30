@@ -39,11 +39,7 @@ func testDuplicateUploads(t *testing.T, a *app, data []byte) {
 	}
 	verifySkipped := func(m mediaItem) {
 		t.Helper()
-		if got := read(m); !got.Duplicate || got.Accounted || got.State != statePurging {
-			t.Fatalf("expected cleanup, got %+v", got)
-		}
-		check(runTask(ctx, a, m.PK, m.SK, false, a.mediaStep))
-		if got := read(m); got.State != stateDuplicate || got.Expires <= now() || got.Work != "" {
+		if got := read(m); !got.Duplicate || got.Accounted || got.State != stateDuplicate || got.Expires <= now() || got.Work != "" {
 			t.Fatalf("unexpected result %+v", got)
 		}
 		for _, key := range []string{"incoming/" + m.PK + "/" + m.SK, storage.OriginalKey(sp, m.SK), storage.ThumbKey(sp, m.SK), storage.PreviewKey(sp, m.SK)} {
@@ -60,6 +56,9 @@ func testDuplicateUploads(t *testing.T, a *app, data []byte) {
 	// Both workers pass the lookup before either can publish.
 	first, second := stage("A-one", "M-first"), stage("A-two", "M-second")
 	check(runTask(ctx, a, second.PK, second.SK, true, func(ctx context.Context, m *mediaItem) error {
+		if m.State == statePurging {
+			return a.mediaStep(ctx, m)
+		}
 		if err := a.ingest(ctx, m); err != nil {
 			return err
 		}

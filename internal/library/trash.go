@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	av "github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
@@ -103,21 +104,34 @@ func (job trashJob) Includes(m mediaItem) bool {
 		(m.State == stateTrash || m.State == statePurgeFailed)
 }
 
+// Save the independent recovery task before touching S3. Process it here
+// instead of sending a child message back to the triggering queue.
+func (a *app) purgeMedia(ctx context.Context, m mediaItem) error {
+	m.finish(statePurging)
+	m.schedule(0)
+	if err := a.save(ctx, m); err != nil {
+		return err
+	}
+	_, err := runStep(ctx, a, m.PK, m.SK, false, a.mediaStep)
+	return err
+}
+
 func (a *app) emptyTrashPage(ctx context.Context, job *trashJob) error {
 	rows, next, err := list[mediaItem](ctx, a, job.PK, "M-", job.Cursor)
 	if err != nil {
 		return err
 	}
-	for _, m := range rows {
+	for i, m := range rows {
+		if i > 0 && !timeLeft(ctx, 30*time.Second) {
+			next = rows[i-1].SK
+			break
+		}
 		if !job.Includes(m) {
 			continue
 		}
-		m.finish(statePurging)
-		m.schedule(0)
-		if err := a.save(ctx, m); err != nil {
+		if err := a.purgeMedia(ctx, m); err != nil {
 			return err
 		}
-		a.notify(ctx, m)
 	}
 	job.Cursor = next
 	if next != "" {
@@ -202,7 +216,11 @@ func (a *app) deleteAlbumPage(ctx context.Context, album *album) error {
 	if err != nil {
 		return err
 	}
-	for _, m := range rows {
+	for i, m := range rows {
+		if i > 0 && !timeLeft(ctx, 30*time.Second) {
+			next = rows[i-1].SK
+			break
+		}
 		switch m.State {
 		case stateDeleted, stateDuplicate, stateInterrupted:
 			continue
@@ -214,12 +232,9 @@ func (a *app) deleteAlbumPage(ctx context.Context, album *album) error {
 			}
 			fallthrough
 		default:
-			m.State = statePurging
-			m.schedule(0)
-			if err := a.save(ctx, m); err != nil {
+			if err := a.purgeMedia(ctx, m); err != nil {
 				return err
 			}
-			a.notify(ctx, m)
 			album.Waiting = true
 		}
 	}

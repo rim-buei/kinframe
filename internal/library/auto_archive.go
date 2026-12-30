@@ -187,15 +187,15 @@ func (s *archiveSchedule) wakeAt(at int64) {
 
 // Limit work even for spaces with many albums or large, sparse galleries.
 // Check every page for pending uploads before locking the album.
-func (a *app) autoArchive(ctx context.Context, sp string) error {
+func (a *app) autoArchivePage(ctx context.Context, sp string) (bool, error) {
 	s, err := a.archiveSchedule(ctx, sp)
 	at := now()
 	if err != nil || s.Work != workPending || s.Due > at {
-		return err
+		return false, err
 	}
 	rows, next, err := list[album](ctx, a, sp, "A-", s.After)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if s.Policy.Enabled() {
 		s.wakeAt(at + daySeconds)
@@ -219,7 +219,7 @@ albums:
 			for budget > 0 {
 				media, cursor, e := list[mediaItem](ctx, a, al.SK, "M-", s.MediaAfter)
 				if e != nil {
-					return e
+					return false, e
 				}
 				budget--
 				if slices.ContainsFunc(media, func(m mediaItem) bool { return m.State == stateUploading }) {
@@ -266,15 +266,10 @@ albums:
 	}
 	if err = a.save(ctx, writes...); err != nil {
 		if writeConflict(err) {
-			return nil
+			return false, nil
 		}
-		return err
+		return false, err
 	}
-	for _, al := range start {
-		a.notify(ctx, al)
-	}
-	if more {
-		a.notify(ctx, s)
-	}
-	return nil
+	// Newly eligible albums are due for independent dispatch by the sweep.
+	return more, nil
 }

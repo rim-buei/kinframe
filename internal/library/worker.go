@@ -58,7 +58,7 @@ func (a *app) handleWork(ctx context.Context, event events.SQSEvent) error {
 		case sk == emptyTrashKey && !upload:
 			err = runTask(ctx, a, pk, sk, false, a.emptyTrashPage)
 		case sk == autoArchiveKey && !upload:
-			err = a.autoArchive(ctx, pk)
+			err = runSteps(ctx, func() (bool, error) { return a.autoArchivePage(ctx, pk) })
 		case strings.HasPrefix(sk, "M-"):
 			err = runTask(ctx, a, pk, sk, upload, a.mediaStep)
 		case strings.HasPrefix(sk, "A-") && !upload:
@@ -114,19 +114,56 @@ func failTask(row interface {
 	row.finish(failureState(row.job().State))
 }
 
-// Claim a revision before performing side effects. Roll back in-memory changes
-// on failure so the next attempt starts at the last committed checkpoint.
-func runTask[T item, P interface {
+// Only the scheduled sweep dispatches work from the worker to SQS. Each
+// successful step commits its cursor before requesting another local step.
+// A budget stop therefore leaves a due, unclaimed job for the next sweep.
+const maxWorkerSteps = 32
+
+func timeLeft(ctx context.Context, minimum time.Duration) bool {
+	deadline, ok := ctx.Deadline()
+	return !ok || time.Until(deadline) >= minimum
+}
+
+func runSteps(ctx context.Context, next func() (bool, error)) error {
+	for range maxWorkerSteps {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if !timeLeft(ctx, time.Minute) {
+			break
+		}
+		more, err := next()
+		if err != nil || !more {
+			return err
+		}
+	}
+	return nil
+}
+
+type taskPointer[T item] interface {
 	*T
 	job() *task
 	finish(string)
-}](ctx context.Context, a *app, pk, sk string, upload bool, step func(context.Context, P) error) error {
+}
+
+func runTask[T item, P taskPointer[T]](ctx context.Context, a *app, pk, sk string, upload bool, step func(context.Context, P) error) error {
+	return runSteps(ctx, func() (bool, error) {
+		more, err := runStep(ctx, a, pk, sk, upload, step)
+		// Only the initial S3 notification may reopen an interrupted upload.
+		upload = false
+		return more, err
+	})
+}
+
+// Claim a revision before performing side effects. Roll back in-memory changes
+// on failure so the next attempt starts at the last committed checkpoint.
+func runStep[T item, P taskPointer[T]](ctx context.Context, a *app, pk, sk string, upload bool, step func(context.Context, P) error) (bool, error) {
 	row, err := loadItem[T](ctx, a, pk, sk)
 	if errors.Is(err, missing) {
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	r := P(&row).job()
 	// A long POST can finish after the sweep found no staged object. Only a
@@ -134,30 +171,30 @@ func runTask[T item, P interface {
 	if upload && r.State == stateInterrupted && r.Expires > now() {
 		al, err := get[album](ctx, a, r.Space, pk)
 		if errors.Is(err, missing) || (err == nil && al.State != stateHot) {
-			return nil
+			return false, nil
 		}
 		if err != nil {
-			return err
+			return false, err
 		}
 		r.State, r.Expires = stateUploading, 0
 		r.schedule(0)
 		if err := a.save(ctx, al, row); err != nil {
-			return err
+			return false, err
 		}
 		r.Rev++
 	}
 	if upload && r.State != stateUploading {
-		return nil
+		return false, nil
 	}
 	firstUpload := upload && r.Attempts == 0
 	if r.Work != workPending || (r.Due > now() && !firstUpload) {
-		return nil
+		return false, nil
 	}
 	// TTL deletion is asynchronous. Retire expired exports immediately so
 	// the earliest 100 due keys cannot crowd out newer work.
 	if r.Expires != 0 && r.Expires <= now() {
 		P(&row).finish(stateFailed)
-		return a.save(ctx, row)
+		return false, a.save(ctx, row)
 	}
 	if r.State == stateAlbumTrash {
 		r.State = stateDeleting
@@ -170,18 +207,15 @@ func runTask[T item, P interface {
 	if r.Attempts >= maxAttempts {
 		failTask(P(&row))
 		if err := a.save(ctx, row); err != nil {
-			return err
+			return false, err
 		}
 		log.Printf("task_exhausted state=%s item=%s reason=expired_lease", r.State, r.SK)
-		if r.Work == workPending {
-			return a.send(ctx, row)
-		}
-		return nil
+		return r.Work == workPending, nil
 	}
 	r.Due = now() + 360
 	r.Attempts++
 	if err = a.save(ctx, row); err != nil {
-		return err
+		return false, err
 	}
 	r.Rev++
 	original := row
@@ -220,15 +254,12 @@ func runTask[T item, P interface {
 		}
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
 	if exhausted {
 		log.Printf("task_exhausted state=%s item=%s reason=step_error", r.State, r.SK)
 	}
-	if r.Work != "" && r.Due <= now() {
-		return a.send(ctx, row)
-	}
-	return nil
+	return r.Work == workPending && r.Due <= now(), nil
 }
 
 // Concurrent imports share the space counter and often the same album.
@@ -412,10 +443,13 @@ func (a *app) transition(ctx context.Context, r *album) error {
 		}
 		state = stateGlacier
 	}
-	waiting := false
-	for _, m := range rows {
+	for i, m := range rows {
+		if i > 0 && !timeLeft(ctx, 30*time.Second) {
+			next = rows[i-1].SK
+			break
+		}
 		if m.State == stateUploading {
-			waiting = true
+			r.Waiting = true
 			continue
 		}
 		if m.State != stateReady {
@@ -426,10 +460,9 @@ func (a *app) transition(ctx context.Context, r *album) error {
 			return err
 		}
 		if actual != target {
-			waiting = true
+			r.Waiting = true
 		}
 	}
-	r.Waiting = r.Waiting || waiting
 	if next != "" {
 		r.Cursor = next
 		r.schedule(0)

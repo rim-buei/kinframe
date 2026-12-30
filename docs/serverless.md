@@ -18,8 +18,9 @@ flowchart TD
     DB -->|Daily metadata snapshots| Vault["AWS Backup"]
     S3 -->|New uploads| Events["EventBridge"] --> Queue
     Queue --> Worker["Worker Lambda"]
-    Schedule["EventBridge schedule"] -->|Every 5 minutes| Worker
-    Worker -->|Retry due jobs| Queue
+    Schedule["EventBridge schedule"] -->|Every 5 minutes| Sweep["Worker Lambda scheduled sweep"]
+    Sweep -->|Read due jobs| DB
+    Sweep -->|Dispatch due jobs| Queue
     Worker <-->|Media processing and archiving| S3
     Worker <-->|Metadata and job state| DB
 ```
@@ -47,7 +48,7 @@ flowchart TD
    transaction updates media and usage together with a 24-hour claim
    on the hash. This prevents concurrent imports from both succeeding
    while the index catches up. Skipped uploads use the same cleanup
-   queue as failed imports, without adding to usage.
+   procedure as failed imports, without adding to usage.
 4. The browser checks the uploader’s pending items and reopens the
    album when previews are ready. The timeline queries the album’s media
    metadata in upload key order and retains the 48 newest matches by capture
@@ -93,11 +94,12 @@ The existing DueWork sweep queues a pass at least daily while rules are
 enabled, or sooner for an upcoming deadline. Saving a changed rule restarts
 the pass. With no enabled rules left, the row leaves the index.
 
-Each invocation queries one page of albums in that space and at most eight
+Each step queries one page of albums in that space and at most eight
 media pages to check for ready items and outstanding uploads. A continuation
 resumes the media check only if the album revision still matches. A transaction
 advances the cursor and schedules eligible albums using the same state as
-manual archiving. A concurrent policy or album edit invalidates the transaction,
+manual archiving. The scheduled sweep dispatches these albums independently.
+A concurrent policy or album edit invalidates the transaction,
 leaving the last checkpoint due for retry.
 
 ### Archive and restore
@@ -115,8 +117,16 @@ back to Standard. The worker reschedules pending retrievals and clears
 the class after the entire restore succeeds. A failed transition keeps
 originals locked until recovery.
 
-The five-minute sweep queries the sparse `DueWork` index for missed or
-interrupted work. Revision checks and job leases protect against duplicate
+### Worker checkpoints
+
+An SQS invocation never sends messages back to the queue. It processes up
+to 32 steps locally and stops starting new steps with less than a minute
+remaining. Trash and album deletion persist each file's cleanup task before
+removing its objects inline. Deletion, archiving and restoration can save
+a cursor partway through a page when time runs low.
+
+The five-minute sweep queries the sparse `DueWork` index for continuations,
+missed jobs and interrupted work. Revision checks and job leases protect against duplicate
 delivery. See [Alerts and response](operations.md#alerts-and-response)
 for retry limits and terminal failures.
 

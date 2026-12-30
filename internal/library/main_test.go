@@ -260,15 +260,46 @@ func TestCloudWorkflow(t *testing.T) {
 	check(a.sweep(ctx))
 	u, err := url.Parse(albumURL)
 	check(err)
+	// SQS-triggered work must never need a queue client, even for child jobs.
+	worker := a
+	worker.queue = nil
 	run := func(pk, sk string) {
 		event := events.SQSEvent{Records: []events.SQSMessage{{Body: pk + "/" + sk}}}
-		check(a.handleWork(ctx, event))
-		check(a.handleWork(ctx, event))
+		check(worker.handleWork(ctx, event))
+		check(worker.handleWork(ctx, event))
 	}
+	t.Run("bounded page recovery", func(t *testing.T) {
+		job := trashJob{task: task{metadata: metadata{PK: "A-budget", SK: emptyTrashKey}, State: emptyTrashKey}}
+		job.schedule(0)
+		check(a.save(ctx, job))
+		pages := 0
+		page := func(_ context.Context, j *trashJob) error {
+			pages++
+			if pages > maxWorkerSteps {
+				t.Fatal("exceeded step budget")
+			}
+			j.Cursor = fmt.Sprintf("M-%03d", pages)
+			j.schedule(0)
+			return nil
+		}
+		check(runTask(ctx, &worker, job.PK, job.SK, false, page))
+		saved, err := get[trashJob](ctx, &a, job.PK, job.SK)
+		check(err)
+		if pages != maxWorkerSteps || saved.Cursor != fmt.Sprintf("M-%03d", pages) || saved.Work != workPending || saved.Due > now() || saved.Attempts != 0 {
+			t.Fatal(saved)
+		}
+		// A new delivery can resume and finish without a stale lease.
+		run(job.PK, job.SK)
+		done, err := get[trashJob](ctx, &a, job.PK, job.SK)
+		check(err)
+		if done.State != stateDeleted || done.Work != "" {
+			t.Fatal(done)
+		}
+	})
 	al := u.Query().Get("album")
 	upload := events.SQSEvent{Records: []events.SQSMessage{{Body: fmt.Sprintf("%q", signed.Fields["key"])}}}
-	check(a.handleWork(ctx, upload))
-	check(a.handleWork(ctx, upload))
+	check(worker.handleWork(ctx, upload))
+	check(worker.handleWork(ctx, upload))
 	m, err := get[mediaItem](ctx, &a, al, signed.ID)
 	check(err)
 	usage, err := get[spaceUsage](ctx, &a, u.Query().Get("space"), "usage")
@@ -352,8 +383,8 @@ func TestCloudWorkflow(t *testing.T) {
 		key := "incoming/" + pk + "/" + late.SK
 		check(obj.Put(ctx, key, bytes.NewReader(data), "image/jpeg"))
 		event := events.SQSEvent{Records: []events.SQSMessage{{Body: key}}}
-		check(a.handleWork(ctx, event))
-		check(a.handleWork(ctx, event))
+		check(worker.handleWork(ctx, event))
+		check(worker.handleWork(ctx, event))
 		done, err := get[mediaItem](ctx, &a, pk, late.SK)
 		check(err)
 		if done.State != stateReady || done.Expires != 0 || !done.Accounted {
@@ -992,12 +1023,16 @@ func TestCloudWorkflow(t *testing.T) {
 		for _, key := range keys {
 			check(obj.Put(ctx, key, bytes.NewReader(data), "image/jpeg"))
 		}
-		check(runTask(ctx, &a, al, bad.SK, false, func(context.Context, *mediaItem) error {
+		more, err := runStep(ctx, &a, al, bad.SK, false, func(context.Context, *mediaItem) error {
 			if attempts == 0 {
 				return invalid
 			}
 			return context.DeadlineExceeded
-		}))
+		})
+		check(err)
+		if !more {
+			t.Fatal("missing immediate cleanup")
+		}
 		pending, err := get[mediaItem](ctx, &a, al, bad.SK)
 		check(err)
 		if pending.State != statePurging || !pending.FailedImport || pending.Attempts != 0 || pending.Due > now() {
@@ -1104,13 +1139,13 @@ func TestCloudWorkflow(t *testing.T) {
 		for i := range 52 {
 			m, err := get[mediaItem](ctx, &a, pk, fmt.Sprintf("M-%02d", i))
 			check(err)
-			want := statePurging
+			want := stateDeleted
 			if i == 0 {
 				want = stateReady
 			} else if i < 3 {
 				want = stateTrash
 			}
-			if m.State != want || (want == statePurging && (m.Work != workPending || m.Due > now())) {
+			if m.State != want || (want == stateDeleted && m.Work != "") {
 				t.Fatalf("unexpected state for %s: %s", m.SK, m.State)
 			}
 		}
@@ -1118,7 +1153,7 @@ func TestCloudWorkflow(t *testing.T) {
 		deleted, err := get[mediaItem](ctx, &a, pk, "M-03")
 		check(err)
 		if deleted.State != stateDeleted {
-			t.Fatal("queued item not deleted")
+			t.Fatal("replayed purge changed deleted item")
 		}
 		request(trash+"&part=status", "", "owner", 204)
 		// More than eight old query pages of non-trash rows must not hide
