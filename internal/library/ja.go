@@ -181,7 +181,7 @@ var japanese = map[string]string{
 	"Refresh status":                                           "状態を更新",
 	"Remove failed item":                                       "失敗した項目を削除",
 	"Restore originals":                                        "原本を復元",
-	"Restore the album to manage this item.":                   "この項目を管理するにはアルバムを復元してください。",
+	"Restore the album to recover or delete items.":            "項目を元に戻す、または削除するには、アルバムの原本を復元してください。",
 	"Retry deletion":                                           "削除を再試行",
 	"Revoke link":                                              "リンクを無効にする",
 	"Revoke this link?":                                        "この共有リンクを無効にしますか？",

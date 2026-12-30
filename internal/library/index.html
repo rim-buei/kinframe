@@ -679,7 +679,7 @@
 </dialog>
 {{end}}
 {{template "media-grid" .}}
-{{template "photo-sheet" .}}
+{{if $readable}}{{template "photo-sheet" .}}{{end}}
   {{if .Selection}}<div class="pager"><a class="outline" href="{{.Path}}">{{t "View full album"}}{{template "icon" "forward"}}</a></div>{{end}}
   <dialog class="viewer" data-total="{{.MediaTotal}}" data-offset="{{.MediaOffset}}" aria-label="{{t "Media viewer"}}">
     <div class="viewer-bar">
@@ -751,13 +751,12 @@
     <figcaption>
       {{if eq .SK $.Album.Cover}}<strong>{{t "Cover"}}</strong>{{end}}
       {{if .DisplayCapture}}<time>{{.DisplayCapture}}</time>{{end}}
-      <details class="photo-actions" name="photo-actions">
+      {{if $readable}}
+      <details class="photo-actions" name="photo-actions"{{if not (and $hot $.Edit)}} hidden{{end}}>
         <summary aria-label="{{t "Options for"}} {{.Name}}">{{template "icon" "more"}}</summary>
         <div class="menu">
           <strong translate="no">{{.Name}}</strong>
-          {{if $readable}}
           <button type="button" data-save-item hidden>{{template "icon" "save"}}{{if eq .Kind "video"}}{{t "Save video"}}{{else}}{{t "Save image"}}{{end}}</button>
-          {{end}}
           {{if and $hot $.Edit}}
           {{if eq .SK $.Album.Cover}}
           {{template "unset-cover" .SK}}
@@ -770,6 +769,7 @@
           {{end}}
         </div>
       </details>
+      {{end}}
     </figcaption>
   </figure>
   {{end}}{{end}}
@@ -804,6 +804,7 @@
 {{else}}
 <h1>{{t "Trash"}}</h1>
 <p class="meta">{{t "Photos and videos are permanently deleted after 30 days."}}</p>
+{{if and .Media (ne .Album.State "hot") (not .Album.Work)}}<p class="meta">{{t "Restore the album to recover or delete items."}}</p>{{end}}
 {{if .TrashJob.Work}}
 <p class="flash job" role="status" data-job="trash"><span>{{t "Emptying trash…"}}</span> <a href="{{.ListBase "trash"}}">{{t "Refresh status"}}</a></p>
 {{else if .CanEmptyTrash}}
@@ -871,38 +872,39 @@
 {{else}}
 <section class="media-grid trash-grid" data-context="trash/{{.Album.SK}}/{{.Album.State}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}">
 {{range .Media}}
+    {{$processing := and $.TrashJob.Work ($.TrashJob.Includes .)}}
   <figure class="media-item" data-key="{{.SK}}">
     <div class="trash-tile{{if eq .Kind "video"}} video-tile{{end}}">
       {{if eq .State "trash"}}
       <img loading="lazy" translate="no" alt="{{.Name}}" src="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb">
       {{if eq .Kind "video"}}<span>{{template "icon" "play"}}{{t "Video"}}</span>{{end}}
-      {{else}}<small>{{t "Deletion failed"}}</small>{{end}}
+      {{else if $processing}}{{template "icon" "trash"}}{{else}}<small>{{t "Deletion failed"}}</small>{{end}}
     </div>
-    {{if eq .State "trash"}}{{template "trash-deadline" .}}{{end}}
+    {{$recover := and (eq .State "trash") .DaysLeft (eq $.Album.State "hot")}}
+    {{$retry := and (eq .State "purge-failed") $.Manage}}
+    {{if $processing}}<small class="trash-deadline">{{t "Processing"}}</small>
+    {{else if eq .State "trash"}}{{template "trash-deadline" .}}{{end}}
+    {{if and (not $processing) (or $recover $retry)}}
     <details class="photo-actions" name="photo-actions">
       <summary aria-label="{{t "Options for"}} {{.Name}}">{{template "icon" "more"}}</summary>
       <div class="menu">
         <strong translate="no">{{.Name}}</strong>
         <form method="post">
           <input type="hidden" name="item" value="{{.SK}}">
-          {{if and $.TrashJob.Work ($.TrashJob.Includes .)}}
-            <small>{{t "Processing"}}</small>
-          {{else if eq .State "trash"}}
-            {{if not .DaysLeft}}<small>{{t "Deletion pending"}}</small>{{else if eq $.Album.State "hot"}}
-              <button class="ghost" name="action" value="undo">{{template "icon" "recover"}}{{t "Recover"}}</button>
-              {{if $.Manage}}
-              <details data-delete data-subject="{{.Name}}"><summary>{{template "icon" "trash"}}{{t "Delete forever"}}</summary><p>{{t "Permanent deletion cannot be undone."}}</p>
-                <button class="danger" name="action" value="purge">{{t "Delete forever"}}</button>
-              </details>
-              {{end}}
-            {{else}}<small>{{t "Restore the album to manage this item."}}</small>{{end}}
-          {{else if eq .State "purge-failed"}}
-            <small>{{t "Deletion failed"}}</small>
-            {{if $.Manage}}<button class="danger" name="action" value="cleanup" data-subject="{{.Name}}" data-confirm="{{t "Permanent deletion cannot be undone."}}">{{t "Retry deletion"}}</button>{{end}}
+          {{if $recover}}
+            <button class="ghost" name="action" value="undo">{{template "icon" "recover"}}{{t "Recover"}}</button>
+            {{if $.Manage}}
+            <details data-delete data-subject="{{.Name}}"><summary>{{template "icon" "trash"}}{{t "Delete forever"}}</summary><p>{{t "Permanent deletion cannot be undone."}}</p>
+              <button class="danger" name="action" value="purge">{{t "Delete forever"}}</button>
+            </details>
+            {{end}}
+          {{else}}
+            <button class="danger" name="action" value="cleanup" data-subject="{{.Name}}" data-confirm="{{t "Permanent deletion cannot be undone."}}">{{template "icon" "trash"}}{{t "Retry deletion"}}</button>
           {{end}}
         </form>
       </div>
     </details>
+    {{end}}
   </figure>
 {{end}}
 </section>

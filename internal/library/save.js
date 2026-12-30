@@ -237,6 +237,7 @@
       // The mobile sheet temporarily moves the button outside its figure.
       const figure = button.closest("figure");
       const menu = button.closest("details");
+      menu.hidden = false;
       button.hidden = false;
       button.onclick = () => {
         button.closest("dialog")?.close();

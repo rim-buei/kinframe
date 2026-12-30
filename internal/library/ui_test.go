@@ -19,7 +19,7 @@ func TestGalleryPermissions(t *testing.T) {
 		Next:    "next",
 		Targets: []album{{task: task{metadata: metadata{SK: "A-dest"}}, Name: "Autumn", CaptureDates: &captureDates{First: "2025-09-03", Last: "2025-09-08"}}},
 		Media: []mediaItem{
-			{task: task{metadata: metadata{SK: "M-photo"}, State: stateReady}, Name: "Beach.jpg"},
+			{task: task{metadata: metadata{SK: "M-photo"}, State: stateReady}, Name: "Beach.jpg", Captured: "2025-08-12 14:30:00"},
 			{task: task{metadata: metadata{SK: "M-video"}, State: stateReady}, Name: "Trip.mp4", Kind: "video"},
 			{task: task{metadata: metadata{SK: "M-trash"}, State: "trash"}, Name: "Removed.jpg"},
 		},
@@ -62,6 +62,7 @@ func TestGalleryPermissions(t *testing.T) {
 			}
 			settings := (hot && tc.edit) || tc.manage
 			for token, want := range map[string]bool{
+				`class="photo-actions"`: hot, `id="photo-sheet"`: hot, `<time>2025-08-12 14:30:00</time>`: true,
 				`data-exit`: hot || tc.edit, `data-actions`: hot || tc.edit, `data-all`: hot || tc.edit,
 				`value="share-selection"`: hot, "Share selection": hot, `data-move`: hot && tc.edit,
 				`id="move-items"`: hot && tc.edit, `placeholder="Search albums by name"`: hot && tc.edit, `<fieldset disabled aria-label="Destination album">`: hot && tc.edit,
@@ -493,6 +494,29 @@ func TestTrashDaysLeft(t *testing.T) {
 			if got := row.DaysLeft(); got != want {
 				t.Fatalf("%s %d seconds: got %d want %d", state, seconds, got, want)
 			}
+		}
+	}
+}
+
+func TestTrashMenusRequireAnAction(t *testing.T) {
+	for _, tc := range []struct {
+		state, album, work, marker string
+		manage, menu               bool
+	}{
+		{stateTrash, stateHot, "", "Recover", false, true},
+		{stateTrash, stateGlacier, "", "1 day left", true, false},
+		{stateTrash, stateHot, workPending, "Processing", true, false},
+		{statePurgeFailed, stateHot, "", "Deletion failed", false, false},
+		{statePurgeFailed, stateHot, "", "Retry deletion", true, true},
+	} {
+		ui := screen{Album: album{task: task{metadata: metadata{SK: "A-one"}, State: tc.album}}, Manage: tc.manage,
+			TrashJob: trashJob{task: task{Work: tc.work}}, Media: []mediaItem{{task: task{State: tc.state, Due: now() + 3600}}}}
+		var out bytes.Buffer
+		if err := page.ExecuteTemplate(&out, "trash-grid", ui); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out.String(), `class="photo-actions"`) != tc.menu || !strings.Contains(out.String(), tc.marker) {
+			t.Errorf("unexpected trash controls for %+v: %s", tc, out.String())
 		}
 	}
 }
