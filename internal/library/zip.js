@@ -61,7 +61,7 @@ const zipMedia = (() => {
 
   return async function readArchive(archive, limit) {
     const invalid = localize("Invalid or unsupported ZIP.", "破損しているか、対応していないZIPです。");
-    if (archive.size > 2 * 1024 ** 3) throw Error(localize("ZIP exceeds 2 GiB.", "ZIP が 2 GiB を超えています。"));
+    if (archive.size > 2 * 1024 ** 3) throw Error(localize("ZIP exceeds the limit (about 2.1 GB).", "ZIP が上限（約2.1 GB）を超えています。"));
     const tail = await view(archive, Math.max(0, archive.size - 65557), 65557);
     // The end record is 22 bytes plus a comment of up to 65535 bytes.
     let p = tail.byteLength - 22;
@@ -90,7 +90,7 @@ const zipMedia = (() => {
       offsets.add(offset);
       if (flags & 1) throw Error(localize("Encrypted ZIPs aren't supported.", "暗号化されたZIPには対応していません。"));
       total += size;
-      if (total > 5 * 1024 ** 3) throw Error(localize("Expanded ZIP exceeds 5 GiB.", "展開後の容量が 5 GiB を超えています。"));
+      if (total > 5 * 1024 ** 3) throw Error(localize("Expanded ZIP exceeds the limit (about 5.4 GB).", "展開後の容量が上限（約5.4 GB）を超えています。"));
       const bytes = new Uint8Array(dir.buffer, pos + 46, nameLength);
       pos = next;
       let path;

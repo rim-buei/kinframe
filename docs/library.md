@@ -85,7 +85,7 @@ determines the position. Shared selections keep their original order.
   album. To share only the matches, select them and choose **Share selection**.
   Returning from **Trash** or **Sharing links** in the same tab
   restores your filters and scroll position.
-- **Upload** accepts multiple photos and videos, up to the limit shown in the upload panel (100 MiB by default). Oversized files are skipped and listed by name.
+- **Upload** accepts multiple photos and videos, up to the limit shown in the upload panel (about 104.9 MB by default). Oversized files are skipped and listed by name.
   For JPEG and HEIC/HEIF panoramas with a long side at least twice the short
   side, the limits are 80 megapixels and 32,768 pixels per side. Other photos
   are limited to 52 megapixels and 16,384 pixels per side. HEIC/HEIF conversion
@@ -147,7 +147,7 @@ files go to S3. Keep the page open. **Retry failed** resends failed transfers
 only. For damaged entries, repair the archive or upload those files separately.
 
 - Each ZIP may contain up to 2,000 entries, including folders, with a maximum
-  archive size of 2 GiB and a total expanded size of 5 GiB. The configured
+  archive size of about 2.1 GB and a total expanded size of about 5.4 GB. The configured
   per-file limit applies to each extracted photo or video. Large entries may
   exceed browser memory, especially on phones.
 - Use a single-volume ZIP32 archive with stored or Deflate entries. Deflate
@@ -222,14 +222,16 @@ Messaging apps may retain cached copies.
 | Keep a file in Downloads | Choose **Save individually → Save to Downloads**. |
 | Send several originals on a phone | Select the items and choose **Save** (**Save files** on wide screens). Once ready, tap **Open share sheet** and choose an app or save option. |
 | Save files individually | On a computer, choose **Save individually** even when ZIP is available. On a phone, open **Save individually** in **Save files**. Available destinations depend on your device. |
-| Download a ZIP on a computer | Select two or more items totaling up to 300 MiB and choose **Download ZIP**. Above that limit, choose **Save individually** or select fewer items. Files keep their download names. Duplicates receive ` (1)`, ` (2)`, etc. before the extension, skipping names already in the selection. The download link appears automatically when ready. |
+| Download a ZIP on a computer | Select two or more items totaling up to about 314.6 MB and choose **Download ZIP**. Above that limit, choose **Save individually** or select fewer items. Files keep their download names. Duplicates receive ` (1)`, ` (2)`, etc. before the extension, skipping names already in the selection. The download link appears automatically when ready. |
+
+If a batch fails or you cancel sharing, choose **Next batch** to skip it. Skipped items are not saved.
 
 If your device offers no save option, choose **Save individually → Open original**.
 On iPhone, press and hold the full-size photo to see saving options. On Android,
 look for downloaded files in Google Photos under **Collections → On this device**.
 The browser cannot guarantee that a shared file was added to your photo library.
 
-On mobile, **Save files** prepares up to 10 files and 50 MB per batch. A single video can use up to 100 MiB if supported by the device. Open larger
+On mobile, **Save files** prepares up to 10 files and 50 MB per batch. A single video can use up to about 104.9 MB if supported by the device. Open larger
 files individually. Originals can include location data. Anyone who
 receives a copy can keep it after you revoke access to the space.
 

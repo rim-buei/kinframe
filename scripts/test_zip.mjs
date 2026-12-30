@@ -13,6 +13,8 @@ function output() {
 }
 const context = vm.createContext({File, TextDecoder, TextEncoder, Response, TransformStream,
   DecompressionStream, localize: en => en, nameNode: textContent => ({textContent, translate:false})});
+const gallerySource = source("gallery.js");
+vm.runInContext(gallerySource.slice(gallerySource.indexOf("function formatBytes"), gallerySource.indexOf("// Keep user-provided")), context);
 const readZip = vm.runInContext(source("zip.js") + "\nzipMedia", context);
 
 // Small ZIP32 fixtures, including the data descriptors written by Go's ZIP exporter.
@@ -70,8 +72,8 @@ test("nested media, duplicate basenames, Japanese names and macOS metadata", asy
 test("reject broken archives and guard declared and actual sizes", async () => {
   await assert.rejects(readZip(new File(["bad"], "bad.zip"), 10));
   await assert.rejects(readZip(zip({name:"x.jpg", flags:1}), 10), /Encrypted/);
-  await assert.rejects(readZip({size: 2 * 1024 ** 3 + 1}, 10), /2 GiB/);
-  await assert.rejects(readZip(zip({name:"a.jpg", size:3e9}, {name:"b.jpg", size:3e9}), 10), /5 GiB/);
+  await assert.rejects(readZip({size: 2 * 1024 ** 3 + 1}, 10), /2\.1 GB/);
+  await assert.rejects(readZip(zip({name:"a.jpg", size:3e9}, {name:"b.jpg", size:3e9}), 10), /5\.4 GB/);
   await assert.rejects(readZip(zip(...Array(2001).fill({name:"a.jpg"})), 10), /2,000/);
   const {files, skipped} = await readZip(zip({name:"large.mov",size:11},
     {name:"bad.jpg",crc:1},{name:"wrong.jpg",method:8,size:4}), 10);

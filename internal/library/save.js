@@ -136,7 +136,7 @@
       while (files.length < group.length) {
         const index = files.length;
         const item = group[index];
-        status.replaceChildren(range, `${localize("Preparing", "準備中")} ${index + 1}${localize(" of ", " / ")}${group.length} · ${(done / 1e6).toFixed(1)} / ${(bytes / 1e6).toFixed(1)} MB · `, nameNode(item.name));
+        status.replaceChildren(range, `${localize("Preparing", "準備中")} ${index + 1}${localize(" of ", " / ")}${group.length} · ${formatBytes(done)} / ${formatBytes(bytes)} · `, nameNode(item.name));
         try {
           const response = await fetch(item.url, {signal});
           if (!response.ok || !/^(image|video)\//.test(response.headers.get("content-type"))) {
@@ -226,8 +226,8 @@
       release();
       listDownloads(items);
       individual(items.reduce((sum, item) => sum + item.size, 0) > zipLimit
-        ? localize(`This selection exceeds the ${zipMiB} MiB ZIP limit. Save files individually or select fewer items.`,
-          `ZIPの上限（${zipMiB} MiB）を超えています。個別に保存するか、選択する件数を減らしてください。`)
+        ? localize(`This selection exceeds the ZIP limit of about ${zipSize}. Save files individually or select fewer items.`,
+          `ZIPの上限（約${zipSize}）を超えています。個別に保存するか、選択する件数を減らしてください。`)
         : localize("Choose the files to download below.", "以下から保存するファイルを選んでください。"));
     }
     document.body.append(dialog);
@@ -238,8 +238,8 @@
   const zip = start.form.querySelector('[value="zip"]');
   const zipLimit = Number(zip.dataset.limit);
   const zipNote = start.form.querySelector("[data-zip-note]");
-  const zipMiB = zipLimit / 1024 / 1024;
-  zipNote.textContent = localize(`Over ${zipMiB} MiB ZIP limit`, `ZIP上限（${zipMiB} MiB）超過`);
+  const zipSize = formatBytes(zipLimit);
+  zipNote.textContent = localize(`ZIP limit exceeded (~${zipSize})`, `ZIP上限（約${zipSize}）超過`);
   const saveLabel = start.title;
   function updateSave(inputs) {
     const multiple = !mobile && inputs.length > 1;

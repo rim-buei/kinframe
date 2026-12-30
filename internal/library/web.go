@@ -263,6 +263,8 @@ func (a *app) renderPage(w http.ResponseWriter, ui screen) error {
 	return tmpl.Execute(w, ui)
 }
 
+func (ui screen) UploadLimitLabel() string { return formatSize(ui.MaxUploadMiB << 20) }
+
 func formatSize(n int64) string {
 	if n < 1000 {
 		return fmt.Sprintf("%d B", n)

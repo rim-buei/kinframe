@@ -296,7 +296,7 @@ test("a completed upload clears the old album position", () => {
   assert.equal(next.timers.length, 0);
 });
 
-const saveScript = readFileSync(new URL("../internal/library/save.js", import.meta.url), "utf8");
+const saveScript = script.slice(script.indexOf("function formatBytes"), script.indexOf("// Keep user-provided")) + readFileSync(new URL("../internal/library/save.js", import.meta.url), "utf8");
 function saves(userAgent, inputs, globals = {}) {
   const skip = {}, primary = {querySelector: () => ({style: {}})};
   const zip = {dataset: {limit: 300 * 1024 * 1024}}, note = {}, label = {};
@@ -333,7 +333,7 @@ test("desktop keeps individual saves available up to and beyond the ZIP limit", 
     assert.equal(ui.label.textContent, "Save individually");
     ui.start.onclick();
     assert.equal(ui.dialog.open, true);
-    assert.equal(ui.status.textContent.includes("300 MiB"), extra === 1);
+    assert.equal(ui.status.textContent.includes("314.6 MB"), extra === 1);
   }
 });
 

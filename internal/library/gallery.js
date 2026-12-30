@@ -3,8 +3,7 @@ function localize(english, japanese) {
   return document.documentElement.lang === "ja" ? japanese : english;
 }
 
-function selectionSize(inputs) {
-  let size = inputs.reduce((sum, input) => sum + Number(input.dataset.size), 0);
+function formatBytes(size) {
   const units = ["B", "kB", "MB", "GB", "TB"];
   let unit = 0;
   while (size >= 999.95 && unit < units.length - 1) {
@@ -1069,7 +1068,7 @@ function bindSwipe(media, navigate) {
     selected = new Set(checked);
     refreshGroups();
     form.querySelector("output strong").textContent = localize(count + " selected", count + "件選択中");
-    form.querySelector("output small").textContent = selectionSize(checked) + localize(" · Max " + limit, " · 上限" + limit + "件");
+    form.querySelector("output small").textContent = formatBytes(checked.reduce((sum, input) => sum + Number(input.dataset.size), 0)) + localize(" · Max " + limit, " · 上限" + limit + "件");
     closeMenu();
     form.dispatchEvent(new CustomEvent("items-selected", {detail: checked}));
     preview(false);

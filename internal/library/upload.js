@@ -31,8 +31,7 @@
   function describe(files) {
     const videos = files.filter(file => file.type.startsWith("video/")).length;
     const bytes = files.reduce((sum, file) => sum + file.size, 0);
-    const size = bytes >= 1024 ** 3 ? (bytes / 1024 ** 3).toFixed(2) + " GiB" :
-      Math.ceil(bytes / 1024 ** 2 * 10) / 10 + " MiB";
+    const size = formatBytes(bytes);
     return localize("Photos: ", "写真 ") + (files.length - videos) +
       localize(" · Videos: ", " · 動画 ") + videos + " · " + size;
   }
