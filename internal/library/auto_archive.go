@@ -133,7 +133,7 @@ func (a *app) saveArchivePolicy(w http.ResponseWriter, r *http.Request, ui scree
 	}
 	p.Since = previous.Since
 	if p == previous {
-		return a.redirect(w, r, ui.Path)
+		return a.redirect(w, r, ui.GalleryReturn())
 	}
 	// A new or changed rule never counts time before it was selected.
 	p.Since = now()
@@ -149,7 +149,7 @@ func (a *app) saveArchivePolicy(w http.ResponseWriter, r *http.Request, ui scree
 		return err
 	}
 	a.notify(r.Context(), s)
-	return a.redirect(w, r, ui.Path)
+	return a.redirect(w, r, ui.GalleryReturn())
 }
 
 func (a *app) loadArchivePolicy(r *http.Request, ui *screen) error {

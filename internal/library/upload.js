@@ -169,7 +169,7 @@
     processing += pending.size;
     completed += files.length - queue.length - pending.size - (failed.length - priorFailures);
     if (!queue.length && !failed.length && !processing && details.hidden) {
-      const receipt = prepareReceipt("upload", {imported: completed - duplicates, duplicates});
+      const receipt = prepareReceipt("upload", {imported: completed - duplicates, duplicates, resetGallery: true});
       if (receipt) {
         location.replace(album + "&receipt=" + receipt);
         return;

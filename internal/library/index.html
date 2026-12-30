@@ -139,7 +139,7 @@
 </dialog>
 <main class="wrap {{if .Album.SK}}album{{else if .Space.SK}}space{{else}}spaces{{end}}" data-browse="{{.BrowseKey}}">
   {{if .LinksView}}
-    <a class="back" translate="no" href="{{.Prefix}}/?space={{.Space.SK}}&amp;album={{.Album.SK}}">{{template "icon" "back"}}{{.Album.Name}}</a>
+    <a class="back" translate="no" href="{{.GalleryReturn}}">{{template "icon" "back"}}{{.Album.Name}}</a>
     <h1>{{t "Sharing links"}}</h1>
     <p class="meta">{{t "Album links have no expiry. Selections expire after 14 days. Revoking a link does not change membership."}}</p>
     {{range .Links}}
@@ -502,7 +502,7 @@
   {{end}}
   {{if .Selection}}<p class="link-expiry">{{template "expiry" .SelectionExpiry}}</p>{{end}}
   <button type="button" data-share="{{if .Selection}}{{.Prefix}}/s/{{.Selection}}{{else}}{{.Path}}{{end}}"{{if .Selection}} data-selection{{else}} data-proof="{{.PreviewKey}}"{{end}}>{{template "icon" "link"}}{{t "Share link"}}</button>
-  {{if .Manage}}<a class="ghost" href="{{.Path}}&amp;view=links">{{t "Manage sharing links"}}</a>{{end}}
+  {{if .Manage}}<a class="ghost" href="{{.ListBase "links"}}">{{t "Manage sharing links"}}</a>{{end}}
   <div data-share-result role="status" hidden></div>
 </section>
 <div class="album-header">
@@ -538,7 +538,7 @@
   {{template "settings" .}}
   {{end}}
   {{if .Edit}}
-  <a class="gallery-trash" href="{{.Path}}&amp;view=trash">{{template "icon" "trash"}}{{t "Trash"}}</a>
+  <a class="gallery-trash" href="{{.ListBase "trash"}}">{{template "icon" "trash"}}{{t "Trash"}}</a>
   {{end}}
 </div>
 {{if .ExportURL}}<a class="zip-export btn" href="{{.ExportURL}}">{{template "icon" "download"}}{{t "Download ZIP"}}</a>
@@ -582,7 +582,7 @@
   <p id="selection-status" role="status"></p>
   <button type="button" hidden>{{t "Close"}}</button>
 </dialog>
-<form method="post" data-album="{{.GalleryPath}}" id="selection" class="stack" data-limit="{{selectionLimit}}" data-total="{{.MediaTotal}}">
+<form method="post" data-album="{{.GalleryReturn}}" id="selection" class="stack" data-limit="{{selectionLimit}}" data-total="{{.MediaTotal}}">
   <button type="reset" class="ghost" data-exit aria-label="{{t "Cancel"}}">
     {{template "icon" "close"}}
   </button>
@@ -797,7 +797,7 @@
 {{end}}
 
 {{define "trash"}}
-<a class="back" translate="no" {{if not .Album.SK}}data-back-space{{end}} href="{{.Path}}">{{if .Album.SK}}{{.Album.Name}}{{else}}{{.Space.Name}}{{end}}</a>
+<a class="back" translate="no" {{if not .Album.SK}}data-back-space{{end}} href="{{.GalleryReturn}}">{{if .Album.SK}}{{.Album.Name}}{{else}}{{.Space.Name}}{{end}}</a>
 {{if not .Album.SK}}
 <h1>{{t "Album trash"}}</h1>
 <p class="meta">{{t "Albums and their contents are permanently deleted after 30 days."}}</p>
@@ -805,7 +805,7 @@
 <h1>{{t "Trash"}}</h1>
 <p class="meta">{{t "Photos and videos are permanently deleted after 30 days."}}</p>
 {{if .TrashJob.Work}}
-<p class="flash job" role="status" data-job="trash"><span>{{t "Emptying trash…"}}</span> <a href="{{.Path}}&amp;view=trash">{{t "Refresh status"}}</a></p>
+<p class="flash job" role="status" data-job="trash"><span>{{t "Emptying trash…"}}</span> <a href="{{.ListBase "trash"}}">{{t "Refresh status"}}</a></p>
 {{else if .CanEmptyTrash}}
 {{if eq .TrashJob.State "failed"}}<p class="flash flash-err" role="alert">{{t "Could not finish emptying trash. Please try again."}}</p>{{end}}
 <details class="empty-trash" data-delete data-subject="{{.Album.Name}}">
@@ -913,8 +913,8 @@
   {{$first := and .After (or (not .Album.SK) .Trash .LinksView)}}
   {{if or .Next $first}}
   <nav class="pager">
-    {{if $first}}<a rel="first" href="{{.Path}}{{if .Trash}}&amp;view=trash{{end}}">{{template "icon" "back"}}{{t "First page"}}</a>{{end}}
-    {{if .Next}}<a rel="next" href="{{.GalleryPath}}&amp;after={{.Next}}{{if .Trash}}&amp;view=trash{{end}}"><span>{{t "Next page"}}</span>{{template "icon" "forward"}}</a>{{end}}
+    {{if $first}}<a rel="first" href="{{.PagerPath}}">{{template "icon" "back"}}{{t "First page"}}</a>{{end}}
+    {{if .Next}}<a rel="next" href="{{.PagerPath}}&amp;after={{.Next}}"><span>{{t "Next page"}}</span>{{template "icon" "forward"}}</a>{{end}}
   </nav>
   {{end}}
 {{end}}

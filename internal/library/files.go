@@ -189,7 +189,7 @@ func (a *app) changeMedia(w http.ResponseWriter, r *http.Request, ui screen, act
 	if r.URL.Query().Get("view") == "trash" {
 		return a.redirect(w, r, ui.listPage("trash"))
 	}
-	return a.redirect(w, r, ui.GalleryPath())
+	return a.redirect(w, r, ui.GalleryReturn())
 }
 
 // Both the uploader and the album poll a bounded range instead of rebuilding

@@ -131,6 +131,7 @@ window.addEventListener("pagehide", () => {
 // Only a successful redirect echoes the random receipt. Store no names or
 // media IDs and never use a message supplied by a URL.
 const receiptKey = "kinframe:receipt:" + location.pathname;
+let freshUpload = false;
 function importMessage({imported, duplicates} = {}) {
   if (!Number.isSafeInteger(imported) || !Number.isSafeInteger(duplicates) || imported < 0 || duplicates < 0 || !(imported + duplicates)) {
     return localize("Import complete.", "取り込みが完了しました。");
@@ -211,6 +212,7 @@ function prepareReceipt(action, counts) {
     const pending = JSON.parse(sessionStorage.getItem(receiptKey));
     if (pending?.id !== receipt || !Object.hasOwn(messages, pending.action)) return;
     sessionStorage.removeItem(receiptKey);
+    freshUpload = pending.action === "upload" && pending.counts?.resetGallery === true;
     notify(pending.action === "upload" ? importMessage(pending.counts) : messages[pending.action]);
   } catch { /* Storage may be disabled. */ }
 })();
@@ -1307,8 +1309,9 @@ let timeline = initTimeline();
     const term = params.get("q");
     return "list:" + order + ":" + (params.get("after") || "") + (term ? ":q:" + term : "");
   };
-  const filterKey = filters ? ["kind", "camera", "start", "end"].filter(k => query.get(k))
-    .map(k => ":" + k + "=" + query.get(k)).join("") : "";
+  const filterNames = ["kind", "camera", "start", "end"];
+  const filterKey = filters ? filterNames.filter(k => query.get(k))
+    .map(k => ":" + k + "=" + encodeURIComponent(query.get(k))).join("") : "";
   const key = sort ? null : (sublist ? view : "album") + ":" + album + ":" + after + filterKey;
   function read(name) {
     try { return JSON.parse(sessionStorage.getItem(prefix + name)); } catch { return null; }
@@ -1326,19 +1329,25 @@ let timeline = initTimeline();
     }
   });
 
-  // The links cursor contains another selection's token. Keep it out of
-  // the preview URL, even when someone copies the address bar directly.
+  // Keep private navigation state (including the links cursor) out of
+  // selection previews and shared URLs. Only rebuild the local back link.
+  const linkParams = [...filterNames, "galleryAfter", "after"];
   const backLinks = document.querySelector("[data-back-links]");
   if (backLinks) {
-    const cursor = read("return-links:" + album);
-    if (cursor) {
+    const origin = read("return-links:" + album);
+    if (origin) {
       const url = new URL(backLinks.href);
-      url.searchParams.set("after", cursor);
+      if (typeof origin === "string") url.searchParams.set("after", origin);
+      for (const name of linkParams) {
+        if (origin[name]) url.searchParams.set(name, origin[name]);
+      }
       backLinks.href = url.href;
     }
   }
   if (query.has("set") || (!grid && !sort && !sublist)) return;
-  if (view === "links") write("return-links:" + album, after);
+  if (view === "links") {
+    write("return-links:" + album, Object.fromEntries(linkParams.filter(k => query.get(k)).map(k => [k, query.get(k)])));
+  }
 
   // The list is paged, so remember its cursor as well as the selected order.
   let preferred;
@@ -1397,6 +1406,14 @@ let timeline = initTimeline();
   window.addEventListener("pageshow", async event => {
     if (sort) sort.value = order;
     if (event.persisted || location.hash || query.has("export")) return;
+    // Only a redirect from the upload form starts at the unfiltered top.
+    // Background preview completion should keep the user's reading position.
+    if (freshUpload && album && !sublist) {
+      freshUpload = false;
+      write(key, null);
+      window.scrollTo(0, 0);
+      return;
+    }
     const saved = read(sort ? listKey() : key);
     if (!saved) return;
     const stop = new AbortController();

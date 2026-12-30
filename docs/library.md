@@ -83,13 +83,15 @@ determines the position. Shared selections keep their original order.
   album or **Clear filters** to show everything again. Day selection and
   **Select all** apply to the matches. **Share album** still shares the full
   album. To share only the matches, select them and choose **Share selection**.
+  Returning from **Trash** or **Manage sharing links** in the same tab
+  restores your filters and scroll position.
 - **Upload** accepts multiple photos and videos, up to the limit shown in the upload panel (100 MiB by default). Oversized files are skipped and listed by name.
   For JPEG and HEIC/HEIF panoramas with a long side at least twice the short
   side, the limits are 80 megapixels and 32,768 pixels per side. Other photos
   are limited to 52 megapixels and 16,384 pixels per side. HEIC/HEIF conversion
   also depends on available decoder memory.
   Keep the page open while files transfer and previews are prepared.
-  The album reopens automatically on success. Use **Retry failed** for
+  Successful uploads reopen the unfiltered album at the top. Use **Retry failed** for
   failed transfers. If processing takes over ten minutes, choose **View
   album** and check back later. Avoid uploading pending files again.
 - Kinframe skips byte-for-byte duplicates anywhere in the same space,

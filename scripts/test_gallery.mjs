@@ -4,14 +4,14 @@ import {test} from "node:test";
 import vm from "node:vm";
 
 const script = readFileSync(new URL("../internal/library/gallery.js", import.meta.url), "utf8");
-function gallery({button, reduced = false, elements = {}, globals = {}} = {}) {
+function gallery({storage = new Map(), cards = [], button, reduced = false, elements = {}, globals = {}} = {}) {
   const window = new EventTarget(), grid = new EventTarget(), viewer = new EventTarget();
   Object.assign(window, {innerHeight: 800, scrollY: 0});
-  const timers = [], storage = new Map();
+  const timers = [];
   let intersect, reloads = 0;
   const document = Object.assign(new EventTarget(), {
     documentElement: {lang: "en"},
-    querySelectorAll: () => [], getElementsByClassName: () => [],
+    querySelectorAll: () => [], getElementsByClassName: () => cards,
     querySelector: name => elements[name] ?? ({"#back-to-top": button, ".mast": {focus() {}}, ".media-grid": grid, ".viewer": viewer,
       "main[data-browse]": {dataset: {browse: "scope"}}})[name]
   });
@@ -24,7 +24,7 @@ function gallery({button, reduced = false, elements = {}, globals = {}} = {}) {
   location.reload = () => reloads++;
   vm.runInNewContext(script, {window, document, location, URL, URLSearchParams,
     navigator: {onLine:true}, matchMedia: query => ({matches: reduced && query.includes("prefers-reduced-motion")}), IntersectionObserver: window.IntersectionObserver,
-    sessionStorage: {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)},
+    sessionStorage: {removeItem: key => storage.delete(key), getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)},
     setTimeout: fn => timers.push(fn), ...globals});
   function append() {
     const img = Object.assign(new EventTarget(), {complete:true, naturalWidth:0,
@@ -185,4 +185,54 @@ test("background operations back off, notify on completion and reveal refresh on
   await p.tick();
   assert.equal(p.link.hidden,false);
   assert.equal(p.result().target,undefined);
+});
+
+test("selection previews only restore gallery context on the management back link", () => {
+  const storage = new Map();
+  const base = "https://example.org/?album=A-one";
+  const params = "&kind=photo&camera=model%3Ax&start=2026-01-01&end=2026-01-02&galleryAfter=M-one&after=H-one";
+  const back = {href: base + "&view=links"};
+  gallery({storage, globals: {location: new URL(back.href + params + "&extra=ignore")}});
+  const preview = base + "&set=abc&from=links";
+  const location = new URL(preview);
+  gallery({storage, elements: {"[data-back-links]": back}, globals: {location}});
+  assert.equal(back.href, base + "&view=links" + params);
+  assert.equal(location.href, preview);
+});
+
+test("restore the same row only for matching gallery filters", async () => {
+  const storage = new Map();
+  function open(query, top) {
+    const form = Object.assign(new EventTarget(), {elements: {start: {value: ""}, end: {setCustomValidity() {}}}});
+    const card = {dataset: {key: "M-one"}, getBoundingClientRect: () => ({top, bottom: top + 200})};
+    const location = new URL("https://example.org/?album=A-one&" + query);
+    return gallery({storage, cards: [card], elements: {".media-filter form": form},
+      globals: {location, scrollY: 500, innerHeight: 800, AbortController}});
+  }
+  open("kind=photo&camera=unknown", -20).window.dispatchEvent(new Event("pagehide"));
+  const other = open("kind=photo", 100);
+  other.window.dispatchEvent(new Event("pageshow"));
+  assert.equal(other.timers.length, 0);
+  const restored = open("camera=unknown&kind=photo", 100);
+  let delta;
+  restored.window.scrollBy = (_, y) => delta = y;
+  restored.window.dispatchEvent(new Event("pageshow"));
+  restored.timers.shift()();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(delta, 120);
+});
+
+test("a completed upload clears the old album position", () => {
+  const storage = new Map();
+  gallery({storage, globals: {scrollY: 500}}).window.dispatchEvent(new Event("pagehide"));
+  storage.set("kinframe:receipt:/", JSON.stringify({id: "ok", action: "upload", counts: {imported: 1, duplicates: 0, resetGallery: true}}));
+  const location = new URL("https://example.org/?album=A-one&receipt=ok");
+  const {window} = gallery({storage, globals: {location, history: {replaceState() {}}}});
+  let position;
+  window.scrollTo = (_, y) => position = y;
+  window.dispatchEvent(new Event("pageshow"));
+  assert.equal(position, 0);
+  const next = gallery({storage});
+  next.window.dispatchEvent(new Event("pageshow"));
+  assert.equal(next.timers.length, 0);
 });

@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -476,6 +477,25 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("expected only the two corrected photos and a full album share")
 	}
 	const cameraFilter = "&camera=model%3Aapple+iphone+15+pro"
+	// Gallery filters and its cursor survive both sublists, but neither
+	// affects their results or becomes part of a public link.
+	const galleryCursor = "20200102130005-M-second"
+	filterPath := albumURL + cameraFilter + "&end=2020-01-02&kind=photo&start=2020-01-02"
+	gallery := filterPath + "&after=" + galleryCursor
+	filteredPage := request(gallery, "", "owner", 200).Body.String()
+	for _, view := range []string{"trash", "links"} {
+		path := filterPath + "&view=" + view + "&galleryAfter=" + galleryCursor
+		if !strings.Contains(html.UnescapeString(filteredPage), `href="`+path+`"`) {
+			t.Fatal("missing filtered navigation", view)
+		}
+		sub := request(path, "", "owner", 200).Body.String()
+		if !strings.Contains(html.UnescapeString(sub), `href="`+gallery+`"`) {
+			t.Fatal("lost gallery context returning from", view)
+		}
+	}
+	if !strings.Contains(filteredPage, `data-share="`+strings.ReplaceAll(albumURL, "&", "&amp;")+`"`) {
+		t.Fatal("gallery context leaked into sharing")
+	}
 	byCamera := request(albumURL+dayFilter+cameraFilter, "", "owner", 200).Body.String()
 	if !strings.Contains(byCamera, "Apple iPhone 15 Pro (2)") || !strings.Contains(byCamera, "Unknown (1)") || !strings.Contains(byCamera, "2 matches") {
 		t.Fatal("camera counts must cover the entire album")

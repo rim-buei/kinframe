@@ -129,6 +129,7 @@ for (const ready of [0,1]) test("ZIP duplicates return to the album with counts,
   await form.onsubmit({preventDefault(){}});
   assert.equal(count.imported,ready);
   assert.equal(count.duplicates,2-ready);
+  assert.equal(count.resetGallery,true);
   assert.equal(dest,"/?album=test&receipt=result");
 });
 

@@ -27,7 +27,7 @@ type screen struct {
 	PreviewItem, PreviewKey   string
 	CoverOutsideSelection     bool
 	LinksView, FromLinks      bool
-	After                     string
+	After, GalleryAfter       string
 	TimelineOnly, AlbumsOnly  bool
 	Links                     []sharingLink
 	Prefix                    string
@@ -184,9 +184,35 @@ func (a *app) route(w http.ResponseWriter, r *http.Request, ui *screen) error {
 	return a.albumPage(w, r, *ui, al, action, name)
 }
 
-// Keep the current list cursor separate from the canonical album and share URLs.
+// An album, its trash and its links have independent pagination cursors.
+func (ui screen) GalleryReturn() string {
+	path := ui.GalleryPath()
+	if ui.GalleryAfter != "" {
+		path += "&after=" + url.QueryEscape(ui.GalleryAfter)
+	}
+	return path
+}
+
+func (ui screen) ListBase(view string) string {
+	path := ui.GalleryPath() + "&view=" + view
+	if ui.GalleryAfter != "" {
+		path += "&galleryAfter=" + url.QueryEscape(ui.GalleryAfter)
+	}
+	return path
+}
+
+func (ui screen) PagerPath() string {
+	if ui.Trash {
+		return ui.ListBase("trash")
+	}
+	if ui.LinksView {
+		return ui.ListBase("links")
+	}
+	return ui.GalleryPath()
+}
+
 func (ui screen) listPage(view string) string {
-	path := ui.Path + "&view=" + view
+	path := ui.ListBase(view)
 	if ui.After != "" {
 		path += "&after=" + url.QueryEscape(ui.After)
 	}

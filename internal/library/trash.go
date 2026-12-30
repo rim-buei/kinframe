@@ -93,7 +93,7 @@ func (a *app) emptyTrash(w http.ResponseWriter, r *http.Request, ui screen) erro
 		return err
 	}
 	a.notify(ctx, job)
-	return a.redirect(w, r, ui.Path+"&view=trash")
+	return a.redirect(w, r, ui.ListBase("trash"))
 }
 
 // Each move to trash records the new album revision. Zero denotes legacy

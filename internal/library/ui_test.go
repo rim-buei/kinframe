@@ -458,7 +458,6 @@ func TestListNavigation(t *testing.T) {
 	if ui.listPage("links") != albumPath+"&view=links&after=H-earlier" {
 		t.Fatal("lost cursor when revoking a link")
 	}
-	ui.Path += "&view=links"
 	body := render()
 	for _, marker := range []string{
 		`rel="first" href="` + base + `&amp;view=links"`,
@@ -469,6 +468,12 @@ func TestListNavigation(t *testing.T) {
 			t.Error("missing", marker)
 		}
 	}
+	ui.Filter.Kind, ui.GalleryAfter, ui.Next = "video", "M-page", "H-next"
+	if ui.listPage("links") != albumPath+"&kind=video&view=links&galleryAfter=M-page&after=H-earlier" ||
+		!strings.Contains(render(), `rel="next" href="`+base+`&amp;kind=video&amp;view=links&amp;galleryAfter=M-page&amp;after=H-next"`) {
+		t.Fatal("link pagination must keep its own cursor separate from the gallery cursor")
+	}
+	ui.Filter.Kind, ui.GalleryAfter, ui.Next = "", "", ""
 	ui.Path, ui.LinksView, ui.Selection = albumPath, false, "picked"
 	for _, fromLinks := range []bool{true, false} {
 		ui.FromLinks = fromLinks

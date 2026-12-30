@@ -17,7 +17,6 @@ func (a *app) sharingLinks(w http.ResponseWriter, r *http.Request, ui screen) er
 	}
 	ui.LinksView = true
 	ui.Link = a.origin + a.prefix + "/s/"
-	ui.Path += "&view=links"
 	rows, next, err := list[sharingLink](r.Context(), a, ui.Album.SK, "H-", r.URL.Query().Get("after"))
 	if err != nil {
 		return err
