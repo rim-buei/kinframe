@@ -628,6 +628,9 @@ func TestCloudWorkflow(t *testing.T) {
 	if strings.Contains(request(subset, "", "owner", 200).Body.String(), "data-photo") {
 		t.Fatal("removed items in selection")
 	}
+	if !strings.Contains(request(albumURL+"&view=links", "", "owner", 200).Body.String(), "2 items at creation") {
+		t.Fatal("link management must report the original count after items disappear")
+	}
 	first, err = get[mediaItem](ctx, &a, al, first.SK)
 	check(err)
 	first.remove = true

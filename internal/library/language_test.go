@@ -61,8 +61,8 @@ func TestLinkAndArchiveLabels(t *testing.T) {
 		Links: []sharingLink{{Code: "one", Items: []string{"M-one"}}, {Code: "two", Items: []string{"M-one", "M-two"}}},
 	}
 	for lang, labels := range map[string][]string{
-		"en": {"View selection · 1 item</a>", "View selection · 2 items</a>", "30 days"},
-		"ja": {"共有内容を表示 · 1件</a>", "共有内容を表示 · 2件</a>", "30日"},
+		"en": {"View selection · 1 item at creation</a>", "View selection · 2 items at creation</a>", "30 days"},
+		"ja": {"共有内容を表示 · 作成時1件</a>", "共有内容を表示 · 作成時2件</a>", "30日"},
 	} {
 		var out strings.Builder
 		tmpl := localizedTemplate(lang)

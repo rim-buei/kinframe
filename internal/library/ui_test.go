@@ -558,3 +558,30 @@ func TestArchiveAccessLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestLinkPaginationSkipsExpiredSelections(t *testing.T) {
+	var ui screen
+	const cutoff = 100
+	expired := make([]sharingLink, 48)
+	for i := range expired {
+		expired[i].Expires = cutoff
+	}
+	ui.appendLiveLinks(expired, cutoff)
+	if len(ui.Links) != 0 || ui.Next != "" {
+		t.Fatal("expired selections occupied the first page")
+	}
+	active := make([]sharingLink, 48)
+	for i := range active {
+		active[i].SK = fmt.Sprintf("H-%02d", i)
+		active[i].Expires = cutoff + 1
+	}
+	ui.appendLiveLinks(active, cutoff)
+	ui.appendLiveLinks(expired, cutoff)
+	if len(ui.Links) != 48 || ui.Next != "" {
+		t.Fatal("expired selections created a phantom page")
+	}
+	ui.appendLiveLinks([]sharingLink{{metadata: metadata{SK: "H-album.full"}}}, cutoff)
+	if len(ui.Links) != 48 || ui.Next != "H-47" {
+		t.Fatal("expected a cursor at the last visible selection")
+	}
+}

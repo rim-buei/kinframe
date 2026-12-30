@@ -151,7 +151,7 @@
         {{if .Full}}
         <a href="{{$.Link}}{{.Code}}">{{t "Full album"}}</a> <small>{{t "No expiry"}}</small>
         {{else}}
-        <a href="{{$.Prefix}}/?space={{$.Space.SK}}&amp;album={{$.Album.SK}}&amp;set={{.Code}}&amp;from=links">{{t "View selection"}} · {{if eq lang "ja"}}{{len .Items}}件{{else}}{{len .Items}} {{if eq (len .Items) 1}}item{{else}}items{{end}}{{end}}</a>
+        <a href="{{$.Prefix}}/?space={{$.Space.SK}}&amp;album={{$.Album.SK}}&amp;set={{.Code}}&amp;from=links">{{t "View selection"}} · {{if eq lang "ja"}}作成時{{len .Items}}件{{else}}{{len .Items}} {{if eq (len .Items) 1}}item{{else}}items{{end}} at creation{{end}}</a>
         <small>{{template "expiry" .Expiry}}</small>
         {{end}}
       </header>
