@@ -8,6 +8,8 @@
     <g id="icon-up"><path d="M12 20V4M5 11l7-7 7 7"/></g>
     <g id="icon-filter"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></g>
     <g id="icon-search"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></g>
+    <g id="icon-copy"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></g>
+    <g id="icon-unlink"><path d="m4 4 16 16M9 5l-2-2m-3 7-2-2m18 6 2 2m-7 3 2 2M7 11l-2 2a4 4 0 0 0 6 6l2-2M11 7l2-2a4 4 0 0 1 6 6l-2 2"/></g>
     <g id="icon-link"><path d="m9 15 6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2"/></g>
     <g id="icon-archive"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8m-9 5h4"/></g>
     <g id="icon-pin" transform="rotate(35 12 12)"><path d="M7 3h10l-2 3v5l4 4H5l4-4V6zM12 15v7"/></g>
@@ -85,7 +87,7 @@
   <meta name="robots" content="noindex, noarchive">
   <meta property="og:type" content="website">
   <meta property="og:title" content="{{if .Selection}}{{t "Shared selection"}}{{else}}{{t "Shared album"}}{{end}} · Kinframe">
-  <meta property="og:description" content="{{if .Selection}}{{t "Open kinframe to view the selected photos and videos. Space membership required."}}{{else}}{{t "Open kinframe to view this family album. Space membership required."}}{{end}}">
+  <meta property="og:description" content="{{if .Selection}}{{t "Open Kinframe to view the selected photos and videos. Space membership required."}}{{else}}{{t "Open Kinframe to view this family album. Space membership required."}}{{end}}">
   {{if .PreviewURL}}
   <meta property="og:url" content="{{.PreviewURL}}">
   <meta property="og:image" content="{{.PreviewURL}}?view=shared-cover">
@@ -93,7 +95,7 @@
   {{end}}
   <link rel="icon" type="image/svg+xml" href="{{$.Prefix}}/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="{{$.Prefix}}/icon-180.png">
-  <meta name="apple-mobile-web-app-title" content="kinframe">
+  <meta name="apple-mobile-web-app-title" content="Kinframe">
   <link rel="manifest" href="{{$.Prefix}}/site.webmanifest">
   <link rel="stylesheet" href="{{$.Prefix}}/styles.css">
   {{if ne .Theme "light"}}<link rel="stylesheet" href="{{$.Prefix}}/dark.css"{{if not .Theme}} media="(prefers-color-scheme: dark)"{{end}}>{{end}}
@@ -144,26 +146,28 @@
     <h1>{{t "Sharing links"}}</h1>
     <p class="meta">{{t "Album links have no expiry. Selections expire after 14 days. Revoking a link does not change membership."}}</p>
     {{range .Links}}
-    <article class="removed">
-      {{if .Full}}
-      <a href="{{$.Link}}{{.Code}}">{{t "Full album"}}</a> · <small>{{t "No expiry"}}</small>
-      {{else}}
-      <a href="{{$.Prefix}}/?space={{$.Space.SK}}&amp;album={{$.Album.SK}}&amp;set={{.Code}}&amp;from=links">{{t "View selection"}} · {{len .Items}} {{t "selected"}} · {{printf "%.8s" .Code}}</a>
-      <small>{{template "expiry" .Expiry}}</small>
-      {{end}}
+    <article class="sharing-link">
+      <header>
+        {{if .Full}}
+        <a href="{{$.Link}}{{.Code}}">{{t "Full album"}}</a> <small>{{t "No expiry"}}</small>
+        {{else}}
+        <a href="{{$.Prefix}}/?space={{$.Space.SK}}&amp;album={{$.Album.SK}}&amp;set={{.Code}}&amp;from=links">{{t "View selection"}} · {{if eq lang "ja"}}{{len .Items}}件{{else}}{{len .Items}} {{if eq (len .Items) 1}}item{{else}}items{{end}}{{end}}</a>
+        <small>{{template "expiry" .Expiry}}</small>
+        {{end}}
+      </header>
       <div class="link-result">
         <div class="stack">
           <input readonly translate="no" aria-label="{{t "Sharing link"}}" value="{{$.Link}}{{.Code}}">
-          <button type="button" class="ghost" hidden>{{t "Copy link"}}</button>
+          <button type="button" class="ghost" hidden>{{template "icon" "copy"}}{{t "Copy link"}}</button>
         </div>
         <span class="meta" role="status"></span>
       </div>
-      <form method="post" data-confirm="{{t "Revoke this link?"}}">
+      <form method="post" data-subject="{{$.Link}}{{.Code}}" data-confirm="{{t "Revoke this link?"}}">
         <input type="hidden" name="code" value="{{.Code}}">
-        <button class="danger" name="action" value="revoke-link">{{t "Revoke link"}}</button>
+        <button class="danger" name="action" value="revoke-link">{{template "icon" "unlink"}}{{t "Revoke link"}}</button>
       </form>
     </article>
-    {{else}}<p class="empty">{{t "No active links on this page."}}</p>{{end}}
+    {{else}}<p class="empty">{{if .After}}{{t "No active links on this page."}}{{else}}{{t "No active sharing links."}}{{end}}</p>{{end}}
   {{else if .Trash}}{{template "trash" .}}{{else if .Album.SK}}{{template "album" .}}
   {{else if .Space.SK}}{{template "space" .}}
   {{else}}
@@ -211,6 +215,8 @@
 </details>
 {{end}}
 
+{{define "days"}}{{.}}{{if eq lang "ja"}}日{{else}} days{{end}}{{end}}
+
 {{define "auto-archive"}}
 {{$album := .Album.SK}}
 {{$inherit := and $album (eq .Policy.Mode "")}}
@@ -228,11 +234,11 @@
         </select>
       </label>
       {{if $album}}
-      <p class="meta inherited">{{t "Space default"}} · {{if .SpacePolicy.Enabled}}{{.SpacePolicy.Days}} {{t "days"}} · {{.SpacePolicy.Option.Name}}{{else}}{{t "Off"}}{{end}}</p>
+      <p class="meta inherited">{{t "Space default"}} · {{if .SpacePolicy.Enabled}}{{template "days" .SpacePolicy.Days}} · {{.SpacePolicy.Option.Name}}{{else}}{{t "Off"}}{{end}}</p>
       {{end}}
       <div class="custom-rule">
         <label>{{t "After the last media change"}}
-          <select name="days">{{range .ArchivePeriods}}<option value="{{.}}" {{if eq . $.Policy.DaysValue}}selected{{end}}>{{.}} {{t "days"}}</option>{{end}}</select>
+          <select name="days">{{range .ArchivePeriods}}<option value="{{.}}" {{if eq . $.Policy.DaysValue}}selected{{end}}>{{template "days" .}}</option>{{end}}</select>
         </label>
         <label>{{t "Storage class"}}
           <select name="class">{{range .ArchiveOptions}}<option value="{{.Class}}" {{if eq .Class $.Policy.ClassValue}}selected{{end}}>{{.Name}}</option>{{end}}</select>
@@ -243,7 +249,7 @@
     </form>
   </details>
   <div class="meta rule-status">
-    {{if $inherit}}{{t "Use space settings"}} · {{end}}{{if $effective.Enabled}}{{$effective.Days}} {{t "days"}} · {{$effective.Option.Name}}{{else}}{{t "Off"}}{{end}}
+    {{if $inherit}}{{t "Use space settings"}} · {{end}}{{if $effective.Enabled}}{{template "days" $effective.Days}} · {{$effective.Option.Name}}{{else}}{{t "Off"}}{{end}}
   </div>
   {{if not .ArchiveDate.IsZero}}<div class="meta">{{t "Scheduled for"}} <time data-archive-date datetime="{{.ArchiveDate.Format "2006-01-02T15:04:05Z07:00"}}">{{.ArchiveDate.Format "2006-01-02 15:04 UTC"}}</time></div>{{end}}
 </section>
@@ -390,8 +396,8 @@
     <div class="invite-result">
       <label for="invite-url">{{t "Invite link"}} · {{t .InviteRole}}</label>
       <div class="stack">
-        <input id="invite-url" readonly value="{{.Link}}">
-        <button type="button" class="ghost" hidden>{{t "Copy link"}}</button>
+        <input id="invite-url" translate="no" readonly value="{{.Link}}">
+        <button type="button" class="ghost" hidden>{{template "icon" "copy"}}{{t "Copy link"}}</button>
       </div>
       <p class="meta" role="status"></p>
     </div>
@@ -792,7 +798,7 @@
   {{if or (eq .State "uploading") (eq .State "failed")}}
   <article class="removed" data-key="{{.SK}}"><span translate="no">{{.Name}}</span> · {{t .State}}
     {{if and $.Manage (ne .State "uploading")}}
-    <form method="post"><input type="hidden" name="item" value="{{.SK}}"><button class="danger" name="action" value="cleanup" data-subject="{{.Name}}" data-confirm="{{t "Permanent deletion cannot be undone."}}">{{t "Remove failed item"}}</button></form>
+    <form method="post"><input type="hidden" name="item" value="{{.SK}}"><button class="danger" name="action" value="cleanup" data-subject="{{.Name}}" data-confirm="{{t "Permanent deletion cannot be undone."}}">{{template "icon" "trash"}}{{t "Remove failed item"}}</button></form>
     {{end}}
   </article>
   {{end}}

@@ -54,3 +54,28 @@ func TestNamesKeepTheirOriginalLanguage(t *testing.T) {
 		}
 	}
 }
+
+func TestLinkAndArchiveLabels(t *testing.T) {
+	ui := screen{
+		User: session{User: "U-owner"}, LinksView: true, Link: "https://example.org/s/",
+		Links: []sharingLink{{Code: "one", Items: []string{"M-one"}}, {Code: "two", Items: []string{"M-one", "M-two"}}},
+	}
+	for lang, labels := range map[string][]string{
+		"en": {"View selection · 1 item</a>", "View selection · 2 items</a>", "30 days"},
+		"ja": {"共有内容を表示 · 1件</a>", "共有内容を表示 · 2件</a>", "30日"},
+	} {
+		var out strings.Builder
+		tmpl := localizedTemplate(lang)
+		if err := tmpl.Execute(&out, ui); err != nil {
+			t.Fatal(err)
+		}
+		if err := tmpl.ExecuteTemplate(&out, "days", 30); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range append(labels, `data-subject="https://example.org/s/one"`, `data-subject="https://example.org/s/two"`) {
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("%s missing %q", lang, want)
+			}
+		}
+	}
+}

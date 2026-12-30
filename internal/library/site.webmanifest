@@ -1,6 +1,6 @@
 {
-  "name": "kinframe",
-  "short_name": "kinframe",
+  "name": "Kinframe",
+  "short_name": "Kinframe",
   "start_url": "./",
   "scope": "./",
   "display": "browser",

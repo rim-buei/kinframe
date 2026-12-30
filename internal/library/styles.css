@@ -123,6 +123,8 @@ summary:has(> .action-icon) { list-style: none; }
   color: var(--ink); background: transparent;
 }
 .menu :is(a,button):hover { background: var(--soft); text-decoration: none; }
+.menu button.danger { color: var(--danger); }
+.menu button.danger:hover { background: var(--danger-soft); }
 .back, .trail { font-size: 14px; color: var(--muted); margin-bottom: 18px; }
 .back { display: inline-flex; align-items: center; gap: 9px; }
 .trail { justify-content: space-between; }
@@ -163,10 +165,24 @@ summary:has(> .action-icon) { list-style: none; }
 .removed { padding-block: 20px; border-bottom: 1px solid var(--line); }
 .empty-trash { margin-block: 18px; }
 .empty-trash[open] > summary { color: var(--danger); border-color: currentColor; }
-.removed .stack { margin-top: 12px; align-items: end; }
 .removed form { margin-top: 10px; }
-.link-result input { flex: 1 1 18rem; }
-.link-result .stack { max-width: 40rem; }
+.sharing-link {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px;
+  max-width: 56rem; margin-top: 16px; padding: 16px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.sharing-link header {
+  grid-column: 1 / -1; display: flex; align-items: baseline;
+  flex-wrap: wrap; gap: 4px 16px; justify-content: space-between;
+}
+.sharing-link header a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+:is(.link-result, .invite-result) .stack { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.link-result [role=status]:not(:empty) { display: block; margin-top: 6px; }
+@media (max-width: 700px) {
+  .sharing-link { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  :is(.link-result, .invite-result) .stack { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  :is(.sharing-link, .invite-result) :is(button, input) { width: 100%; }
+}
 .tabs { gap: clamp(14px, 2.4vw, 30px); font-size: .9375rem; }
 .tabs { margin-bottom: 26px; border-bottom: 1px solid var(--line); }
 .tabs a { color: var(--muted); padding: 12px 0; border-bottom: 2px solid transparent; font-weight: 500; }
@@ -668,7 +684,7 @@ summary.member-line:hover strong { text-decoration: underline; }
 }
 @media (max-width: 540px) {
   #members :is(select,input) { font-size: 16px; }
-  .member-actions form, .invite-result button, .member-actions .danger { width: 100%; }
+  .member-actions form, .member-actions .danger { width: 100%; }
   .member-actions select { flex: 1; }
   .member-line .role-tag { flex: none; }
 }

@@ -94,8 +94,9 @@ for (const element of document.querySelectorAll("time[data-expiry], time[data-ar
     if (button.value === "trash" && !form.hasAttribute("data-viewer-trash")) {
       const count = new FormData(form).getAll("item").length;
       message = localize(
-        "Move " + count + (count === 1 ? " item" : " items") + " to trash? You can recover them for 30 days.",
-        count + "件をゴミ箱に移動しますか？30日間は復元できます。");
+        count === 1 ? "Move this item to trash? You can recover it for 30 days."
+          : "Move " + count + " items to trash? You can recover them for 30 days.",
+        count + "件をゴミ箱に移動しますか？30日間は元に戻せます。");
     }
     if (!message) return;
     const option = form.querySelector('input[name="archive-class"]:checked');
@@ -169,9 +170,9 @@ function prepareReceipt(action, counts) {
     "edit-date": localize("Capture date and time updated.", "撮影日時を更新しました。"),
     move: localize("Moved to the destination album.", "別のアルバムに移動しました。"),
     trash: localize("Moved to trash.", "ゴミ箱に移動しました。"),
-    undo: localize("Recovered from trash.", "ゴミ箱から復元しました。"),
+    undo: localize("Recovered from trash.", "ゴミ箱から元に戻しました。"),
     "album-trash": localize("Album moved to trash.", "アルバムをゴミ箱に移動しました。"),
-    "album-undo": localize("Album recovered.", "アルバムを復元しました。"),
+    "album-undo": localize("Album recovered.", "アルバムを元に戻しました。"),
     "album-purge": localize("Album deletion started.", "アルバムの完全削除を開始しました。"),
     "empty-trash": localize("Started emptying trash.", "ゴミ箱を空にする処理を開始しました。"),
     purge: localize("Permanent deletion started.", "完全削除を開始しました。"),
@@ -712,7 +713,7 @@ let timeline = initTimeline();
       trash.querySelector("input").value = link.closest("figure").querySelector(".pick input").value;
       trash.dataset.subject = link.dataset.filename;
       trash.dataset.confirm =
-        localize("Move this item to trash? You can recover it for 30 days.", "ゴミ箱に移動しますか？30日間は復元できます。");
+        localize("Move this item to trash? You can recover it for 30 days.", "ゴミ箱に移動しますか？30日間は元に戻せます。");
     }
     if (!panel.hidden) toggleInfo(true);
     if (movie) {
@@ -967,7 +968,7 @@ let timeline = initTimeline();
     move?.close();
     source.closest("dialog")?.close();
     dismiss.hidden = true;
-    status.textContent = localize("Processing " + ids.length + " items…", ids.length + "件を処理中…");
+    status.textContent = localize("Processing " + ids.length + (ids.length === 1 ? " item…" : " items…"), ids.length + "件を処理中…");
     progress.showModal();
     let response;
     try {
@@ -1292,8 +1293,9 @@ let timeline = initTimeline();
     } catch {
       const input = document.createElement("input");
       input.readOnly = true;
+      input.translate = false;
       input.value = url;
-      input.setAttribute("aria-label", localize("Album link", "アルバムのリンク"));
+      input.setAttribute("aria-label", localize("Sharing link", "共有リンク"));
       result.replaceChildren(localize("Copy this link for space members: ", "スペースのメンバー用にこのリンクをコピーしてください。"), input);
       result.hidden = false;
       input.select();
