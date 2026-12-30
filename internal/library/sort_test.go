@@ -72,6 +72,7 @@ func TestCaptureDates(t *testing.T) {
 	var dates captureDates
 	for _, m := range []mediaItem{
 		{task: task{State: stateTrash}, Captured: "2019-01-01 00:00:00"},
+		{task: task{State: stateUploading}, Kind: "video"},
 		{task: task{State: stateFailed}, Captured: "2030-01-01 00:00:00"},
 		{task: task{State: stateReady}, Kind: "video", Captured: "2022-12-31 15:00:00", CapturedOverride: "2024-01-04T00:01:00+09:00"},
 		{task: task{State: stateReady, metadata: metadata{SK: "M-1704067200000-x"}}},
@@ -79,7 +80,7 @@ func TestCaptureDates(t *testing.T) {
 	} {
 		dates.add(m)
 	}
-	if dates.First != "2024-01-01" || dates.Last != "2024-01-04" {
+	if dates.Photos != 2 || dates.Videos != 1 || dates.First != "2024-01-01" || dates.Last != "2024-01-04" {
 		t.Fatal(dates)
 	}
 	for _, tc := range []struct{ last, en, ja string }{

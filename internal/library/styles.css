@@ -220,6 +220,9 @@ summary:has(> .action-icon) { list-style: none; }
 .album-card { display: grid; gap: 5px; align-content: start; position: relative; min-width: 0; }
 .album-card strong { font: 600 1.125rem/1.4 var(--display); letter-spacing: var(--label-spacing); }
 .album-info { text-wrap: balance; }
+.album-counts { display: flex; flex-wrap: wrap; gap: 2px 12px; font-variant-numeric: tabular-nums; }
+.album-counts > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.album-counts .action-icon { width: 1.15em; height: 1.15em; }
 .album-card img {
   width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px;
   background: var(--soft); margin-bottom: 9px;

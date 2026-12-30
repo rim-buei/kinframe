@@ -149,7 +149,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 		al := "A-" + id()
 		created := album{task: task{metadata: metadata{PK: sp, SK: al}, Space: sp, State: stateHot}, Album: al, Name: name}
 		created.touch()
-		created.CaptureDates = &captureDates{}
+		created.CaptureDates = &captureDates{CountsReady: true}
 		if err = a.save(ctx, checkRevision(ui.Space), created); err != nil {
 			return err
 		}

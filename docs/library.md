@@ -69,6 +69,10 @@ the last day, and **Date taken (oldest first)** uses the first day.
 Empty albums appear last in both orders. Moving items, correcting dates,
 or sending items to the trash changes the range on the next visit.
 
+The photo and video icons show how many items you can browse, including
+archived media. These counts exclude trash, pending uploads and failed
+imports. Empty albums show **0 items**.
+
 Inside an album, photos and videos appear together, newest first. Day
 headings appear only when the album spans multiple dates. kinframe uses
 the camera’s local date and time when available. UTC video timestamps

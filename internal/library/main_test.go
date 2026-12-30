@@ -319,7 +319,13 @@ func TestCloudWorkflow(t *testing.T) {
 		late.SK, late.Captured, late.Kind = "M-1704067201000-b", "2023-12-31 18:03:00", "photo"
 		trashed := late
 		trashed.SK, trashed.State, trashed.Captured = "M-1704067202000-c", stateTrash, "2024-01-01 00:00:00"
+		// A pre-count cache already has a valid date range and cover.
+		row.CaptureDates = &captureDates{First: "2023-12-31", Last: "2023-12-31", LatestKey: early.timelineKeyAt(early.captureClock())}
 		check(a.save(ctx, row, early, late, trashed))
+		grid := request(space+"&view=albums", "", "owner", 200).Body.String()
+		if !strings.Contains(grid, `aria-label="Videos 1"`) {
+			t.Fatal("missing video count in the album grid")
+		}
 		path := space + "&album=" + pk
 		assertCover := func(want string) {
 			t.Helper()
@@ -335,6 +341,9 @@ func TestCloudWorkflow(t *testing.T) {
 		check(err)
 		if cached.CaptureDates == nil || timelineItem(cached.CaptureDates.LatestKey) != early.SK {
 			t.Fatal("automatic cover not cached")
+		}
+		if !cached.CaptureDates.CountsReady || cached.CaptureDates.Photos != 1 || cached.CaptureDates.Videos != 1 || cached.Rev != 1 {
+			t.Fatal("unexpected refreshed cache", cached.CaptureDates, cached.Rev)
 		}
 		request(path, "action=set-cover&item="+late.SK, "owner", 303)
 		assertCover(late.SK)
@@ -415,7 +424,7 @@ func TestCloudWorkflow(t *testing.T) {
 		}
 		return *row.CaptureDates
 	}
-	var originalDates captureDates
+	originalDates := captureDates{CountsReady: true}
 	originalDates.add(m)
 	if got := albumDates(al); got != originalDates || got.First == "" {
 		t.Fatal("dates after upload", got)
@@ -898,7 +907,7 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("restored album still in trash")
 	}
 	checkFirst("", "Winter")
-	if albumDates(al) != (captureDates{}) || albumDates(to) != originalDates {
+	if albumDates(al) != (captureDates{CountsReady: true}) || albumDates(to) != originalDates {
 		t.Fatal("dates after move")
 	}
 	public(shared+"?view=shared-cover", 404)
@@ -914,7 +923,7 @@ func TestCloudWorkflow(t *testing.T) {
 			t.Fatal("dates after restore")
 		}
 		if action == "trash" {
-			if albumDates(to) != (captureDates{}) {
+			if albumDates(to) != (captureDates{CountsReady: true}) {
 				t.Fatal("trashed media still contributes to album dates")
 			}
 			request(target+"&file="+signed.ID+"&view=thumb", "", "owner", 302)

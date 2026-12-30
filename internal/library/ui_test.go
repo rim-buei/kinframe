@@ -613,3 +613,27 @@ func TestEmptyGalleryActions(t *testing.T) {
 		}
 	}
 }
+
+func TestAlbumCardCounts(t *testing.T) {
+	for _, tc := range []struct {
+		photos, videos     int64
+		lang, want, absent string
+	}{
+		{0, 0, "ja", "0件", "role=\"img\""},
+		{0, 0, "en", "0 items", "role=\"img\""},
+		{1250, 0, "ja", `aria-label="写真 1,250"`, "icon-video"},
+		{0, 3, "en", `aria-label="Videos 3"`, "icon-cover"},
+		{42, 7, "ja", `aria-label="動画 7"`, "0件"},
+	} {
+		ui := screen{Albums: []album{{task: task{State: stateGlacier}, Name: "Summer", CaptureDates: &captureDates{
+			CountsReady: true, Photos: tc.photos, Videos: tc.videos,
+		}}}}
+		var out bytes.Buffer
+		if err := localizedTemplate(tc.lang).ExecuteTemplate(&out, "album-grid", ui); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out.String(), tc.want) || strings.Contains(out.String(), tc.absent) {
+			t.Errorf("expected %q without %q in %s", tc.want, tc.absent, out.String())
+		}
+	}
+}

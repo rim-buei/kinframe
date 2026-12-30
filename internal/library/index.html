@@ -31,6 +31,7 @@
     <g id="icon-forward"><path d="M4 12h16m-7-7 7 7-7 7"/></g>
     <g id="icon-chevron"><path d="m6 9 6 6 6-6"/></g>
     <g id="icon-play"><path fill="currentColor" stroke="none" d="M6 4a1 1 0 0 1 1.5-.87l13 8a1 1 0 0 1 0 1.74l-13 8A1 1 0 0 1 6 20Z"/></g>
+    <g id="icon-video"><rect x="2" y="5" width="13" height="14" rx="2"/><path d="m15 10 7-4v12l-7-4z"/></g>
     <g id="icon-cover"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="15.5" cy="9" r="1.5"/><path d="m3 16 5-5 9 9"/></g>
     <g id="icon-reset"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></g>
     <g id="icon-recover"><path d="m9 5-6 6 6 6M3 11h12a6 6 0 0 1 6 6v2"/></g>
@@ -485,6 +486,13 @@
       <img loading="lazy" alt="" src="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}&amp;view=cover">
       <strong translate="no">{{.Name}}</strong>
       {{template "album-dates" .}}
+      {{with .CaptureDates}}
+      <span class="album-info album-counts">
+        {{with .Photos}}<span role="img" aria-label="{{t "Photos"}} {{formatCount .}}" title="{{t "Photos"}}">{{template "icon" "cover"}}{{formatCount .}}</span>{{end}}
+        {{with .Videos}}<span role="img" aria-label="{{t "Videos"}} {{formatCount .}}" title="{{t "Videos"}}">{{template "icon" "video"}}{{formatCount .}}</span>{{end}}
+        {{if not (or .Photos .Videos)}}{{t "0 items"}}{{end}}
+      </span>
+      {{end}}
       {{if eq .State "glacier"}}
       <span class="state" title="{{.ArchiveOption.Name}}">{{template "icon" "archive"}}{{template "archive-access" .}}</span>
       {{else if ne .State "hot"}}<span class="state">{{t .State}}</span>{{end}}

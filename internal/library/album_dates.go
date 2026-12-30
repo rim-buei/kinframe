@@ -16,13 +16,20 @@ import (
 // A nil range needs a refresh. An empty range is a known empty album.
 // ISO calendar days preserve the local dates used by the album timeline.
 type captureDates struct {
-	First, Last string
-	LatestKey   string
+	First, Last    string
+	LatestKey      string
+	Photos, Videos int64 `dynamodbav:",omitempty"`
+	CountsReady    bool  `dynamodbav:",omitempty"` // Older caches contain only dates and the cover key.
 }
 
 func (dates *captureDates) add(m mediaItem) {
 	if m.State != stateReady {
 		return
+	}
+	if m.Kind == "video" {
+		dates.Videos++
+	} else {
+		dates.Photos++
 	}
 	t := m.captureClock()
 	dates.LatestKey = max(dates.LatestKey, m.timelineKeyAt(t))
@@ -69,12 +76,12 @@ func (dates *captureDates) Label(lang string) string {
 }
 
 func (a *app) albumDates(ctx context.Context, al *album) error {
-	var dates captureDates
+	dates := captureDates{CountsReady: true}
 	in := &dynamodb.QueryInput{TableName: &a.table, ConsistentRead: aws.Bool(true),
 		KeyConditionExpression:    aws.String("PK = :p AND begins_with(SK,:s)"),
 		ExpressionAttributeValues: attrs{":p": str(al.SK), ":s": str("M-")},
-		ProjectionExpression:      aws.String("SK, #state, Captured, CapturedOverride"),
-		ExpressionAttributeNames:  map[string]string{"#state": "State"}}
+		ProjectionExpression:      aws.String("SK, #state, #kind, Captured, CapturedOverride"),
+		ExpressionAttributeNames:  map[string]string{"#state": "State", "#kind": "Kind"}}
 	pages := dynamodb.NewQueryPaginator(a.db, in)
 	for pages.HasMorePages() {
 		out, err := pages.NextPage(ctx)
@@ -99,7 +106,7 @@ func (a *app) albumDates(ctx context.Context, al *album) error {
 	_, err = a.db.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName: &a.table, Key: key(al.PK, al.SK),
 		UpdateExpression:          aws.String("SET CaptureDates = :dates"),
-		ConditionExpression:       aws.String("Rev = :rev AND attribute_not_exists(CaptureDates.LatestKey)"),
+		ConditionExpression:       aws.String("Rev = :rev AND attribute_not_exists(CaptureDates.CountsReady)"),
 		ExpressionAttributeValues: attrs{":dates": value, ":rev": number(al.Rev)},
 	})
 	var conflict *d.ConditionalCheckFailedException
@@ -117,7 +124,7 @@ func (a *app) loadAlbumDates(ctx context.Context, albums []album) error {
 	slots := make(chan struct{}, 6)
 	for i := range albums {
 		al := &albums[i]
-		if al.hidden() || al.CaptureDates != nil {
+		if al.hidden() || (al.CaptureDates != nil && al.CaptureDates.CountsReady) {
 			continue
 		}
 		slots <- struct{}{}
