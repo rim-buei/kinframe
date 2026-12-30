@@ -218,6 +218,21 @@ func TestCloudWorkflow(t *testing.T) {
 		}
 	}
 	checkStatus(stateUploading)
+	watch := albumURL + "&part=status&watch=" + signed.ID
+	request(watch, "", "guest", 404)
+	checkJob := func(path, job, state string) {
+		t.Helper()
+		if !strings.Contains(request(path, "", "owner", 200).Body.String(), `data-job="`+job+`"`) {
+			t.Fatal("missing progress", job)
+		}
+		if got := strings.TrimSpace(request(path+"&part=status", "", "owner", 200).Body.String()); got != `"`+state+`"` {
+			t.Fatal("unexpected status", got)
+		}
+	}
+	if !strings.Contains(request(albumURL+"&kind=video", "", "owner", 200).Body.String(), `data-job="previews"`) ||
+		!strings.Contains(request(watch, "", "owner", 200).Body.String(), `"uploading"`) {
+		t.Fatal("missing filtered upload progress")
+	}
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	for k, v := range signed.Fields {
@@ -258,6 +273,9 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("usage after duplicate import", usage)
 	}
 	checkStatus(stateReady)
+	if !strings.Contains(request(watch, "", "owner", 200).Body.String(), `"ready"`) {
+		t.Fatal("missing upload completion")
+	}
 	t.Run("automatic cover follows capture time", func(t *testing.T) {
 		const pk = "A-auto-cover"
 		row := album{task: task{metadata: metadata{PK: m.Space, SK: pk}, Space: m.Space, State: stateHot}, Album: pk}
@@ -622,7 +640,11 @@ func TestCloudWorkflow(t *testing.T) {
 	parsed, err := url.Parse(export)
 	check(err)
 	job := parsed.Query().Get("export")
+	checkJob(export, "export", stateExport)
 	run(al, job)
+	if !strings.Contains(request(export+"&part=status", "", "owner", 200).Body.String(), `"available"`) {
+		t.Fatal("ZIP did not finish")
+	}
 	if !strings.Contains(request(export, "", "owner", 200).Body.String(), "exports/") {
 		t.Fatal("missing archive link")
 	}
@@ -644,6 +666,7 @@ func TestCloudWorkflow(t *testing.T) {
 		{"", storage.ClassGlacier},
 	} {
 		request(albumURL, "action=archive"+tc.param, "owner", 303)
+		checkJob(albumURL, "archiving", stateArchiving)
 		request(export, "", "owner", 403)
 		request(download, "", "owner", 403)
 		run(u.Query().Get("space"), al)
@@ -697,6 +720,7 @@ func TestCloudWorkflow(t *testing.T) {
 		request(albumURL+"&file="+signed.ID+"&view=original", "", "owner", status)
 		request(download, "", "owner", status)
 		request(albumURL, "action=restore", "owner", 303)
+		checkJob(albumURL, "restoring", stateRestoring)
 		run(u.Query().Get("space"), al)
 		albumRow, err = get[album](ctx, &a, u.Query().Get("space"), al)
 		check(err)

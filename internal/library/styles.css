@@ -698,3 +698,14 @@ summary.member-line:hover strong { text-decoration: underline; }
   #selection-actions [data-edit-date]:last-child { grid-column: 1 / -1; }
   #selection-actions:has([data-edit-date]) [value=trash] { grid-column: auto; }
 }
+
+.job { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.job a { margin-inline-start: auto; }
+.job:not(.settled)::before {
+  content: ""; width: 14px; height: 14px; border: 2px solid var(--control);
+  border-top-color: currentColor; border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .job:not(.settled)::before { animation: job-progress .9s linear infinite; }
+}
+@keyframes job-progress { to { transform: rotate(360deg); } }

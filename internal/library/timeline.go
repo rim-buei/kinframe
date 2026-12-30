@@ -139,6 +139,9 @@ func (a *app) timelinePage(ctx context.Context, ui *screen, after string) error 
 		for _, m := range rows {
 			// Count the entire album before filtering or slicing the timeline.
 			ui.Usage.add(m)
+			if ui.Edit && !ui.TimelineOnly && m.State == stateUploading {
+				ui.PendingUploads = append(ui.PendingUploads, m.SK)
+			}
 			if !ui.visibleMedia(m) {
 				continue
 			}

@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"slices"
@@ -50,6 +51,17 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		if e := a.exportLink(ctx, &ui, sk); e != nil {
 			return e
 		}
+	}
+	if q.Get("part") == "status" && !ui.Trash {
+		if q.Has("watch") {
+			return a.uploadStatus(w, r, ui)
+		}
+		state := ui.Album.State
+		if ui.ExportState != "" {
+			state = ui.ExportState
+		}
+		w.Header().Set("Content-Type", "application/json")
+		return json.NewEncoder(w).Encode(state)
 	}
 	if file := q.Get("file"); file != "" {
 		return a.file(w, r, ui, file)
@@ -114,6 +126,9 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		}
 		ui.TrashJob = job
 		if q.Get("part") == "status" {
+			if job.State == stateFailed {
+				w.Header().Set("X-Job-State", stateFailed)
+			}
 			if job.Work != "" {
 				w.WriteHeader(http.StatusAccepted)
 			} else {
@@ -131,12 +146,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	} else if ui.Selection == "" {
 		err = a.timelinePage(ctx, &ui, q.Get("after"))
 	}
-	ui.Busy = ui.Album.Work != ""
-	for _, m := range ui.Media {
-		if m.State == stateUploading {
-			ui.Busy = true
-		}
-	}
+	ui.Busy = ui.Album.Work != "" || len(ui.PendingUploads) > 0
 	if err != nil {
 		return err
 	}

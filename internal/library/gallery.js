@@ -178,7 +178,14 @@ function prepareReceipt(action, counts) {
     membership: localize("Member role updated.", "メンバーの権限を変更しました。"),
     remove: localize("Member removed.", "メンバーを削除しました。"),
     preferences: localize("Preferences saved.", "設定を保存しました。"),
-    upload: localize("Import complete.", "取り込みが完了しました。"),
+    upload: importMessage(),
+    "archive-done": localize("Originals archived.", "原本をアーカイブしました。"),
+    "restore-done": localize("Originals restored.", "原本を復元しました。"),
+    "trash-done": localize("Trash emptied.", "ゴミ箱を空にしました。"),
+    "zip-done": localize("ZIP ready to download.", "ZIP をダウンロードできます。"),
+    "previews-done": localize("Preview processing finished.", "プレビューの処理が完了しました。"),
+    "interrupted": localize("Some uploads were interrupted.", "中断されたアップロードがあります。"),
+    "job-failed": localize("Processing failed. Check the status.", "処理に失敗しました。状態をご確認ください。"),
   };
   document.addEventListener("submit", event => {
     const form = event.target;
@@ -273,26 +280,110 @@ function watchThumbnails() {
 }
 if ("IntersectionObserver" in window) watchThumbnails();
 
-// Poll just the job record, then replace the stale grid once the worker finishes.
+// Keep each job independent. Reload once results are available and it is
+// safe to replace the grid, never in the middle of a selection or edit.
 (() => {
-  const link = document.querySelector("[data-emptying] a");
-  if (!link) return;
-  const url = new URL(link.href);
-  url.searchParams.set("part", "status");
-  async function refresh() {
-    if (!document.hidden) {
-      try {
-        const result = await fetch(url, {redirect: "error", signal: AbortSignal.timeout?.(10000)});
-        if (result.status === 204) {
-          location.replace(link.href);
-          return;
-        }
-        if (result.status !== 202) return;
-      } catch { return; } // The manual refresh link remains available.
-    }
-    setTimeout(refresh, 5000);
+  let navigating = false;
+  function editing() {
+    return document.hidden || document.querySelector(
+      "dialog[open], .pick input:checked, [data-settings][open], .upload[open], #upload input:disabled, .photo-actions[open], [data-delete][open], #share:not([hidden])"
+    ) || document.querySelector("#upload input")?.files.length ||
+      [...document.querySelectorAll(".media-filter select, .media-filter input")].some(el =>
+        el.tagName === "SELECT" ? el.value !== (el.querySelector("[selected]")?.value || "") : el.value !== el.defaultValue);
   }
-  setTimeout(refresh, 2000);
+  for (const panel of document.querySelectorAll("[data-job]")) {
+    const job = panel.dataset.job;
+    const link = panel.querySelector("a");
+    link.hidden = true;
+    const url = new URL(link.href);
+    url.hash = "";
+    url.searchParams.set("part", "status");
+    if (job !== "export") url.searchParams.delete("export");
+    const pending = new Set(panel.dataset.pending?.trim().split(" ").reverse());
+    let batch = [];
+    let imported = 0, duplicates = 0, interrupted = 0, failed = 0;
+    let delay = 2000;
+    const slow = job === "archiving" || job === "restoring";
+    async function check() {
+      if (pending.size) {
+        url.searchParams.delete("watch");
+        if (!batch.length) batch = [...pending];
+        for (const id of batch.slice(0, 48)) url.searchParams.append("watch", id);
+      }
+      const result = await fetch(url, {redirect:"error", cache:"no-store", signal:AbortSignal.timeout?.(15000)});
+      if (!result.ok) throw Error("Status unavailable");
+      if (job === "trash") {
+        if (result.status === 202) return;
+        if (result.status !== 204) throw Error("Unexpected status");
+        return result.headers.get("X-Job-State") === "failed" ? "job-failed" : "trash-done";
+      }
+      const state = await result.json();
+      if (job !== "previews") {
+        if (state === job) return;
+        if (state === "failed") return "job-failed";
+        if (state === "glacier") return "archive-done";
+        if (state === "hot") return "restore-done";
+        if (state === "available") return "zip-done";
+        throw Error("Unexpected state");
+      }
+      const before = pending.size;
+      // Walk the whole range before retrying slow items. A query can return
+      // fewer than 48 watched items when unrelated rows fall between them.
+      if (!Object.hasOwn(state, batch[0])) throw Error("Missing status");
+      batch = batch.slice(Object.keys(state).length);
+      for (const [id, status] of Object.entries(state)) {
+        if (status === "uploading" || !pending.delete(id)) continue;
+        if (status === "ready") imported++;
+        if (status === "duplicate") duplicates++;
+        if (status === "interrupted") interrupted++;
+        if (["failed","purging","purge-failed"].includes(status)) failed++;
+      }
+      if (!pending.size) {
+        if (failed) return "job-failed";
+        if (interrupted) return "interrupted";
+        return imported + duplicates ? "upload" : "previews-done";
+      }
+      if (pending.size < before) {
+        panel.querySelector("b").textContent = pending.size;
+        delay = 1500;
+      }
+    }
+    function finish(action) {
+      if (navigating) return;
+      if (editing()) {
+        panel.classList.add("settled");
+        panel.querySelector("span").textContent = action === "job-failed"
+          ? localize("Processing failed.", "処理に失敗しました。")
+          : localize("Results ready.", "処理結果を確認できます。");
+        setTimeout(() => finish(action), 1500);
+        return;
+      }
+      navigating = true;
+      const target = new URL(link.href);
+      const receipt = prepareReceipt(action, {imported, duplicates});
+      if (receipt) target.searchParams.set("receipt", receipt);
+      location.replace(target.href);
+    }
+    async function refresh() {
+      if (navigating || panel.hidden) return;
+      if (document.hidden) {
+        document.addEventListener("visibilitychange", refresh, {once:true});
+        return;
+      }
+      try {
+        const action = await check();
+        if (action) return finish(action);
+        delay = Math.min(slow ? 120000 : 10000, Math.round(delay * 1.5));
+      } catch {
+        panel.classList.add("settled");
+        panel.querySelector("span").textContent = localize("Could not check progress.", "進捗を確認できませんでした。");
+        link.hidden = false;
+        return;
+      }
+      setTimeout(refresh, delay);
+    }
+    setTimeout(refresh, delay);
+  }
 })();
 
 function initTimeline() {

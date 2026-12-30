@@ -192,28 +192,51 @@ func (a *app) changeMedia(w http.ResponseWriter, r *http.Request, ui screen, act
 	return a.redirect(w, r, ui.GalleryPath())
 }
 
-// Start at the newest outstanding upload. A single bounded query also
-// covers smaller batches without reading every album page on each poll.
+// Both the uploader and the album poll a bounded range instead of rebuilding
+// the timeline. Only the uploader gets individual results. Other editors can
+// distinguish pending items from finished ones, as in the gallery.
 func (a *app) uploadStatus(w http.ResponseWriter, r *http.Request, ui screen) error {
-	if !ui.Edit {
+	if !ui.Edit || r.URL.Query().Has("set") {
 		return denied
 	}
-	first := r.URL.Query().Get("from")
-	if !strings.HasPrefix(first, "M-") || len(first) > 100 {
+	q := r.URL.Query()
+	ids := q["watch"]
+	if len(ids) > 48 {
+		return invalid
+	}
+	newest := q.Get("from")
+	for _, sk := range ids {
+		if !strings.HasPrefix(sk, "M-") || len(sk) > 100 {
+			return invalid
+		}
+		newest = max(newest, sk)
+	}
+	if !strings.HasPrefix(newest, "M-") || len(newest) > 100 {
 		return invalid
 	}
 	// DynamoDB uses an exclusive cursor. Media keys are ASCII and fixed-length.
-	rows, _, err := list[mediaItem](r.Context(), a, ui.Album.SK, "M-", first+"~")
+	rows, next, err := list[mediaItem](r.Context(), a, ui.Album.SK, "M-", newest+"~")
 	if err != nil {
 		return err
 	}
 	states := make(map[string]string)
-	for _, row := range rows {
-		if row.User == ui.User.User {
-			states[row.SK] = row.State
-			if row.Duplicate {
-				states[row.SK] = stateDuplicate
+	for _, sk := range ids {
+		// A watched item may have moved since the page opened.
+		if sk >= next && sk <= newest {
+			states[sk] = "finished"
+		}
+	}
+	for _, m := range rows {
+		if _, watched := states[m.SK]; len(ids) > 0 && !watched {
+			continue
+		}
+		if m.User == ui.User.User {
+			states[m.SK] = m.State
+			if m.Duplicate {
+				states[m.SK] = stateDuplicate
 			}
+		} else if len(ids) > 0 && m.State == stateUploading {
+			states[m.SK] = stateUploading
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")

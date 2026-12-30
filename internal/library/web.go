@@ -48,6 +48,7 @@ type screen struct {
 	Cameras                   []cameraOption
 	MediaDays                 map[string]mediaDay
 	MediaTotal, MediaOffset   int
+	PendingUploads            []string
 	Media                     []mediaItem
 	Admin, Manage, Edit, Busy bool
 	Link, Invite, Next, Path  string

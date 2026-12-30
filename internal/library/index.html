@@ -534,7 +534,7 @@
     {{end}}
     {{if eq .Album.State "glacier"}}
     <p class="meta"><strong>{{.Album.ArchiveOption.Name}}</strong> · {{t .Album.ArchiveOption.Access}}</p>
-    {{else if not $hot}}<p class="meta">{{t "Storage status"}} · {{t .Album.State}}</p>{{end}}
+    {{else if and (not $hot) (not .Album.Work)}}<p class="meta">{{t "Storage status"}} · {{t .Album.State}}</p>{{end}}
   </div>
   {{if and .Edit $hot}}
   <details class="upload" name="album-tools">
@@ -560,9 +560,10 @@
   {{end}}
 </div>
 {{if .ExportURL}}<a class="zip-export btn" href="{{.ExportURL}}">{{template "icon" "download"}}{{t "Download ZIP"}}</a>
-{{else if eq .ExportState "export"}}<p class="zip-export flash">{{t "Preparing ZIP"}} · <a href="">{{t "Refresh status"}}</a></p>
+{{else if eq .ExportState "export"}}<p class="zip-export flash job" role="status" data-job="export"><span>{{t "Preparing ZIP"}}…</span> <a href="">{{t "Refresh status"}}</a></p>
 {{else if .ExportState}}<p class="zip-export flash flash-err">{{t "Export failed"}}</p>{{end}}
-{{if .Busy}}<p class="flash">{{t "Processing"}} · <a href="{{.GalleryPath}}">{{t "Refresh status"}}</a></p>{{end}}
+{{if .Album.Work}}<p class="flash job" role="status" data-job="{{.Album.State}}"><span>{{if eq .Album.State "archiving"}}{{t "Archiving originals…"}}{{else}}{{t "Restoring originals…"}}{{end}}</span> <a href="">{{t "Refresh status"}}</a></p>{{end}}
+{{if .PendingUploads}}<p class="flash job" role="status" data-job="previews" data-pending="{{range .PendingUploads}}{{.}} {{end}}"><span>{{t "Preparing previews"}} (<b>{{len .PendingUploads}}</b>)</span> <a href="">{{t "Refresh status"}}</a></p>{{end}}
 </div>
 {{if not .Selection}}
 <details class="media-filter"{{if .Filter.Active}} open{{end}}>
@@ -818,7 +819,7 @@
 <h1>{{t "Trash"}}</h1>
 <p class="meta">{{t "Photos and videos are permanently deleted after 30 days."}}</p>
 {{if .TrashJob.Work}}
-<p class="flash" role="status" data-emptying>{{t "Emptying trash…"}} · <a href="{{.Path}}&amp;view=trash">{{t "Refresh status"}}</a></p>
+<p class="flash job" role="status" data-job="trash"><span>{{t "Emptying trash…"}}</span> <a href="{{.Path}}&amp;view=trash">{{t "Refresh status"}}</a></p>
 {{else if .CanEmptyTrash}}
 {{if eq .TrashJob.State "failed"}}<p class="flash flash-err" role="alert">{{t "Could not finish emptying trash. Please try again."}}</p>{{end}}
 <details class="empty-trash" data-delete data-subject="{{.Album.Name}}">

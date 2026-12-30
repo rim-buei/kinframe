@@ -114,3 +114,75 @@ test("selection sharing copies the existing short URL without creating another l
   await share.onclick();
   assert.deepEqual(copied, ["https://example.org/s/abcdefghijklmnop"]);
 });
+
+function jobPanel(job, replies) {
+  const link = {href:"https://example.org/?album=A-one"}, label = {}, count = {};
+  const panel = {dataset:{job}, classList:{add(){}}, querySelector:s=>({"a":link,"span":label,"b":count})[s]};
+  if (job === "previews") panel.dataset.pending = "M-01 M-02 ";
+  const location = new URL(link.href);
+  const timers = [], delays = [], requests = [];
+  let editing = false, receipt, target;
+  location.replace = url => { target = url; };
+  const document = Object.assign(new EventTarget(), {
+    documentElement:{lang:"en"}, getElementsByClassName:()=>[],
+    querySelectorAll:s=>s==="[data-job]"?[panel]:[],
+    querySelector:s=>s.includes(".pick input:checked") && editing ? {} : null,
+  });
+  gallery({globals:{location, document, AbortSignal, crypto,
+    sessionStorage:{setItem:(_,v)=>receipt=JSON.parse(v)},
+    setTimeout:(fn,ms)=>{timers.push(fn);delays.push(ms);},
+    fetch:async url=>{
+      requests.push(new URL(url));
+      const reply = replies.shift();
+      if (!reply) throw Error();
+      return {ok:true, json:async()=>reply, status:reply, headers:new Headers()};
+    }
+  }});
+  return {link, label, count, document, delays, requests, edit:v=>editing=v,
+    tick:()=>timers.shift()(), result:()=>({receipt,target})};
+}
+
+test("preview status waits for the tab and selection, preserving counts", async () => {
+  const p = jobPanel("previews", [{"M-02":"ready","M-01":"uploading"},{"M-01":"duplicate"}]);
+  p.document.hidden = true;
+  await p.tick();
+  assert.equal(p.requests.length,0);
+  p.document.hidden = false;
+  p.document.dispatchEvent(new Event("visibilitychange"));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(p.count.textContent,1);
+  p.edit(true);
+  await p.tick();
+  assert.deepEqual(p.requests[1].searchParams.getAll("watch"),["M-01"]);
+  assert.equal(p.result().target,undefined);
+  p.edit(false);
+  await p.tick();
+  const {receipt,target} = p.result();
+  assert.equal(new URL(target).searchParams.get("receipt"),receipt.id);
+  assert.deepEqual(receipt.counts,{imported:1,duplicates:1});
+});
+
+test("a pending entry does not block older previews on the next page", async () => {
+  const p = jobPanel("previews", [{"M-02":"uploading"},{"M-01":"ready"},{"M-02":"ready"}]);
+  await p.tick();
+  await p.tick();
+  assert.deepEqual(p.requests[1].searchParams.getAll("watch"),["M-01"]);
+  await p.tick();
+  assert.equal(p.result().receipt.counts.imported,2);
+});
+
+test("background operations back off, notify on completion and reveal refresh on error", async () => {
+  for (const [job,done,action] of [["archiving","glacier","archive-done"],["restoring","hot","restore-done"],
+    ["export","available","zip-done"],["trash",204,"trash-done"],["export","failed","job-failed"]]) {
+    const p = jobPanel(job,[job==="trash"?202:job,done]);
+    assert.equal(p.link.hidden,true);
+    await p.tick();
+    assert.ok(p.delays[1]>p.delays[0]);
+    await p.tick();
+    assert.equal(p.result().receipt.action,action);
+  }
+  const p = jobPanel("export",[]);
+  await p.tick();
+  assert.equal(p.link.hidden,false);
+  assert.equal(p.result().target,undefined);
+});

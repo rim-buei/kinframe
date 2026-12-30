@@ -214,7 +214,7 @@ Messaging apps may retain cached copies.
 | Keep a file in Downloads | Choose **Save individually → Save to Downloads**. |
 | Send several originals on a phone | Select the items and choose **Save files**. Once ready, tap **Open share sheet** and choose an app or save option. |
 | Save files individually | In **Save or send files**, open **Save individually**. Available destinations depend on your device. |
-| Download a ZIP on a computer | Select two or more items totaling up to 300 MiB and choose **Download ZIP**. Above that limit, choose **Save individually** or select fewer items. Files keep their download names. Duplicates receive ` (1)`, ` (2)`, etc. before the extension, skipping names already in the selection. Use **Refresh status** while it is preparing, then **Download ZIP**. |
+| Download a ZIP on a computer | Select two or more items totaling up to 300 MiB and choose **Download ZIP**. Above that limit, choose **Save individually** or select fewer items. Files keep their download names. Duplicates receive ` (1)`, ` (2)`, etc. before the extension, skipping names already in the selection. The download link appears automatically when ready. |
 
 If your device offers no save option, choose **Save individually → Open original**.
 On iPhone, press and hold the full-size photo to see saving options. On Android,
@@ -284,9 +284,11 @@ can apply even when restoring.
 - To recover a whole album, find it below the album grid and choose
   **Recover album**. Items already in trash keep their own deadlines.
 
-A short notification confirms saved changes. For background operations
-such as archiving, restoring originals and permanent deletion, the notice
-confirms that the job started. Use **Refresh status** to check progress.
+A short notification confirms saved changes. Preview generation, ZIP
+preparation, archiving, restoring originals and emptying trash update
+automatically while the page is visible. Finish your selection or close
+open dialogs to let the album refresh. If the connection fails, choose
+**Refresh status** to try again.
 
 Trash expires after 30 days. **Delete forever** is irreversible. Permanent
 album deletion requires typing the exact title in the confirmation dialog. Keep independent copies of media
