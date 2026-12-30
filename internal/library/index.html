@@ -878,6 +878,7 @@
       {{if eq .Kind "video"}}<span>{{template "icon" "play"}}{{t "Video"}}</span>{{end}}
       {{else}}<small>{{t "Deletion failed"}}</small>{{end}}
     </div>
+    {{if eq .State "trash"}}{{template "trash-deadline" .}}{{end}}
     <details class="photo-actions" name="photo-actions">
       <summary aria-label="{{t "Options for"}} {{.Name}}">{{template "icon" "more"}}</summary>
       <div class="menu">
@@ -887,7 +888,7 @@
           {{if and $.TrashJob.Work ($.TrashJob.Includes .)}}
             <small>{{t "Processing"}}</small>
           {{else if eq .State "trash"}}
-            {{if eq $.Album.State "hot"}}
+            {{if not .DaysLeft}}<small>{{t "Deletion pending"}}</small>{{else if eq $.Album.State "hot"}}
               <button class="ghost" name="action" value="undo">{{template "icon" "recover"}}{{t "Recover"}}</button>
               {{if $.Manage}}
               <details data-delete data-subject="{{.Name}}"><summary>{{template "icon" "trash"}}{{t "Delete forever"}}</summary><p>{{t "Permanent deletion cannot be undone."}}</p>

@@ -281,8 +281,10 @@ can apply even when restoring.
   that album’s trash, including those not yet displayed. Items moved to trash later are excluded. Deletion
   runs in the background. The list refreshes automatically once the items
   are queued for deletion. Counts and storage may take time to update.
-- To recover a whole album, find it below the album grid and choose
-  **Recover album**. Items already in trash keep their own deadlines.
+- To recover a whole album, open **Trash** at the top of the space and
+  choose **••• → Recover album** on its cover. The newest deletions appear
+  first. Both trash views show the days left before permanent deletion.
+  Items already in trash keep their own deadlines when the album returns.
 
 A short notification confirms saved changes. Preview generation, ZIP
 preparation, archiving, restoring originals and emptying trash update

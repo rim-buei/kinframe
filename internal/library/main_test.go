@@ -1044,7 +1044,7 @@ func TestCloudWorkflow(t *testing.T) {
 		check(a.save(ctx, rows...))
 		body := request(trash, "", "owner", 200).Body.String()
 		rev := regexp.MustCompile(`name="confirm" value="([0-9]+)"`).FindStringSubmatch(body)
-		if len(rev) != 2 || !strings.Contains(body, `rel="next"`) {
+		if len(rev) != 2 || !strings.Contains(body, `rel="next"`) || !strings.Contains(body, "1 day left") {
 			t.Fatal("expected confirmation for a paginated trash list")
 		}
 		if strings.Count(body, `class="media-item"`) != 48 || !strings.Contains(body, `data-after="M-04"`) {
