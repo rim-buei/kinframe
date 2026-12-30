@@ -129,6 +129,11 @@ summary:has(> .action-icon) { list-style: none; }
 .back { display: inline-flex; align-items: center; gap: 9px; }
 .trail { justify-content: space-between; }
 .trail .back { margin: 0; }
+.share-tools { margin-left: auto; justify-content: flex-end; }
+@media (max-width: 480px) {
+  .share-tools { gap: 6px; }
+  .share-tools :is(a, button) { gap: 5px; padding-inline: 7px; font-size: 13px; }
+}
 .heading {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: start; gap: 10px;
 }

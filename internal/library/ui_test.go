@@ -45,6 +45,11 @@ func TestGalleryPermissions(t *testing.T) {
 					t.Error("expected a single trash link above the album grid")
 				}
 			}
+			before, panel, ok := strings.Cut(out.String(), `<section id="share"`)
+			if !ok || strings.Contains(before, `aria-label="Manage sharing links"`) != tc.manage ||
+				strings.Contains(panel, `aria-label="Manage sharing links"`) {
+				t.Error("only managers should have a direct link outside the share panel")
+			}
 			hot := tc.state == stateHot
 			wantReset := 0
 			if hot && tc.edit {

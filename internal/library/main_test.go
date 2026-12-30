@@ -434,6 +434,9 @@ func TestCloudWorkflow(t *testing.T) {
 	request(albumURL, "action=prepare-link&proof=bad", "owner", 409)
 	panelProof := proof(request(albumURL, "", "owner", 200).Body.String())
 	public(albumURL+"&preview="+panelProof+"&view=shared-cover", 404)
+	if !strings.Contains(request(albumURL+"&view=links", "", "owner", 200).Body.String(), "No active sharing links.") {
+		t.Fatal("opening the album or link manager issued a link")
+	}
 	full := prepare(albumURL)
 	if prepare(albumURL) != full {
 		t.Fatal("full album link not reused")

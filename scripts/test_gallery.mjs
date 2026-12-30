@@ -79,40 +79,99 @@ test("back to top appears after scrolling and respects reduced motion", () => {
   }
 });
 
-test("prepare a full album short link before native sharing and never send the panel URL", async () => {
-  const share = {dataset: {share: "/photos/?space=S-one&album=A-one", proof: "sealed"}, hasAttribute: () => false};
-  const toggle = {setAttribute() {}}, panel = {}, result = {}, sent = [], requests = [];
-  const short = "https://example.org/photos/s/abcdefghijklmnop";
-  gallery({
-    elements: {"[data-share]": share, "[data-share-toggle]": toggle, "#share": panel, "[data-share-result]": result},
-    globals: {AbortSignal, navigator: {share: data => sent.push(data.url)}, fetch: async (url, options) => {
-      requests.push([url.pathname, options.method, options.body.get("action"), options.body.get("proof")]);
-      return {ok: requests.length === 1, text: async () => short};
-    }}
+const short = "https://example.org/photos/s/abcdefghijklmnop";
+function sharing({selection = false, hash = "", fetch, navigator}) {
+  const label = {}, copy = {}, result = {}, toggle = {setAttribute() {}}, panel = {querySelector: () => null};
+  const share = {
+    dataset: {share: selection ? short : "/photos/?space=S-one&album=A-one", proof: "sealed"},
+    hasAttribute: key => selection && key === "data-selection", querySelector: () => label
+  };
+  const {window} = gallery({
+    elements: {"[data-share]": share, "[data-share-toggle]": toggle, "#share": panel,
+      "[data-share-result]": result, "[data-copy-share]": copy},
+    globals: {scrollY: 0, AbortController, clearTimeout, fetch, navigator, location: new URL("https://example.org/photos/" + hash)}
   });
+  return {window, share, toggle, panel, result, copy, label};
+}
+
+test("opening the panel never issues a link, even at #share or after a revoke", async () => {
+  const requests = [], sent = [];
+  const ui = sharing({hash: "#share", navigator: {share: data => sent.push(data.url)}, fetch: async (url, options) => {
+    requests.push([url.pathname, options.method, options.body.get("action"), options.body.get("proof")]);
+    return {ok: requests.length !== 2, text: async () => short};
+  }});
+  assert.equal(ui.panel.hidden, false);
+  ui.toggle.onclick();
+  ui.toggle.onclick();
   assert.equal(requests.length, 0);
-  const ready = toggle.onclick();
-  assert.equal(share.disabled, true);
-  await ready;
+  await Promise.all([ui.share.onclick(), ui.share.onclick()]);
   assert.deepEqual(requests, [["/photos/", "POST", "prepare-link", "sealed"]]);
-  assert.equal(share.disabled, false);
-  await share.onclick();
   assert.deepEqual(sent, [short]);
-  await toggle.onclick();
-  await toggle.onclick();
-  assert.equal(share.disabled, true);
-  assert.match(result.textContent, /Could not prepare/);
+  ui.window.dispatchEvent(new Event("pagehide"));
+  assert.equal(requests.length, 1);
+  await ui.share.onclick();
+  assert.match(ui.result.textContent, /Could not prepare/);
+  assert.equal(ui.share.disabled, false);
+  assert.deepEqual(sent, [short]);
+  await ui.share.onclick();
+  assert.deepEqual(sent, [short, short]);
+});
+
+test("a fresh tap or copy after activation expires uses the same short link", async () => {
+  const sent = [], copied = [], userActivation = {isActive: false};
+  let writes = 0;
+  const ui = sharing({navigator: {userActivation, share: data => sent.push(data.url),
+    clipboard: {writeText: url => copied.push(url)}}, fetch: async () => {
+      writes++;
+      return {ok: true, text: async () => short};
+    }});
+  ui.toggle.onclick();
+  await ui.share.onclick();
+  assert.deepEqual(sent, []);
+  assert.equal(ui.copy.hidden, false);
+  assert.equal(ui.label.textContent, "Open share sheet");
+  await ui.copy.onclick();
+  assert.deepEqual(copied, [short]);
+  userActivation.isActive = true;
+  await ui.share.onclick();
+  assert.deepEqual(sent, [short]);
+  assert.equal(writes, 1);
+});
+
+test("canceling native sharing does not copy the link or issue another one on retry", async () => {
+  let writes = 0, shares = 0, copies = 0;
+  const ui = sharing({navigator: {
+    share: async () => { if (++shares === 1) throw new DOMException("Canceled", "AbortError"); },
+    clipboard: {writeText: () => copies++}
+  }, fetch: async () => {
+    writes++;
+    return {ok: true, text: async () => short};
+  }});
+  ui.toggle.onclick();
+  await ui.share.onclick();
+  assert.equal(ui.result.hidden, true);
+  await ui.share.onclick();
+  assert.deepEqual([writes, shares, copies], [1, 2, 0]);
+});
+
+test("closing the panel ignores an in-flight response", async () => {
+  const sent = [];
+  let finish;
+  const ui = sharing({navigator: {share: data => sent.push(data.url)}, fetch: () => new Promise(resolve => finish = resolve)});
+  ui.toggle.onclick();
+  const pending = ui.share.onclick();
+  ui.toggle.onclick();
+  finish({ok: true, text: async () => short});
+  await pending;
+  assert.equal(ui.panel.hidden, true);
+  assert.deepEqual(sent, []);
 });
 
 test("selection sharing copies the existing short URL without creating another link", async () => {
-  const share = {dataset: {share: "/s/abcdefghijklmnop"}, hasAttribute: key => key === "data-selection"};
   const copied = [];
-  gallery({
-    elements: {"[data-share]": share, "[data-share-toggle]": {setAttribute() {}}, "#share": {querySelector: () => null}, "[data-share-result]": {}},
-    globals: {navigator: {clipboard: {writeText: url => copied.push(url)}}}
-  });
-  await share.onclick();
-  assert.deepEqual(copied, ["https://example.org/s/abcdefghijklmnop"]);
+  const ui = sharing({selection: true, hash: "#share", navigator: {clipboard: {writeText: url => copied.push(url)}}});
+  await ui.share.onclick();
+  assert.deepEqual(copied, [short]);
 });
 
 function jobPanel(job, replies) {

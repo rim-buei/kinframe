@@ -83,7 +83,7 @@ determines the position. Shared selections keep their original order.
   album or **Clear filters** to show everything again. Day selection and
   **Select all** apply to the matches. **Share album** still shares the full
   album. To share only the matches, select them and choose **Share selection**.
-  Returning from **Trash** or **Manage sharing links** in the same tab
+  Returning from **Trash** or **Sharing links** in the same tab
   restores your filters and scroll position.
 - **Upload** accepts multiple photos and videos, up to the limit shown in the upload panel (100 MiB by default). Oversized files are skipped and listed by name.
   For JPEG and HEIC/HEIF panoramas with a long side at least twice the short
@@ -177,11 +177,15 @@ batches. If another edit conflicts, review the remaining items before retrying.
 
 ## Share a link or send files
 
-For the full album, choose **Share album → Share link**. To share a selection,
-mark up to 200 items and choose **Share selection**.
-Review the selection, then tap **Share link**. Opening the panel prepares
-a short URL such as `https://example.com/s/7Kx9mQ2vNp4Rc8Tw`. Use **Save files**
-to get the originals.
+Choose **Share album** to preview the cover without creating a link.
+**Share link** creates or reuses a short URL such as
+`https://example.com/s/7Kx9mQ2vNp4Rc8Tw`. If your browser needs a second
+tap, choose **Open share sheet** or **Copy link**. Canceling the share
+sheet does not revoke a link that has already been created.
+
+For a selection, mark up to 200 items and choose **Share selection** to
+create a 14-day link. Review the selection, then tap **Share link** to send
+the existing URL. Use **Save files** to get the originals.
 
 After Google sign-in, members see only the selected items on that page.
 Moved or deleted items disappear. The link does not change permissions.
@@ -194,8 +198,10 @@ Sharing a selection again keeps its original deadline. The selection, Share
 panel and link list show the expiry in your device’s time zone or UTC without
 JavaScript.
 
-Owners and admins can open **Share album → Manage sharing links** to copy or
-revoke short links. Revoking a link also disables its public thumbnail.
+Owners and admins can open **Sharing links** at the top of the album to
+copy or revoke links without creating one. The count shown for each selection
+is the number of items at creation. Open the selection to see what is still
+available. Revoking a link also disables its public thumbnail.
 After upgrading, share albums and selections again. Older preview URLs
 and selection links are disabled. Normal member-only album addresses
 continue to work.

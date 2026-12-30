@@ -504,7 +504,10 @@
   {{else}}
   <a class="back" translate="no" data-back-space href="{{$.Prefix}}/?space={{.Space.SK}}">{{template "icon" "back"}}{{.Space.Name}}</a>
   {{end}}
-  <button type="button" class="ghost" aria-expanded="false" aria-controls="share" data-share-toggle hidden>{{template "icon" "share"}}{{if .Selection}}{{t "Share selection"}}{{else}}{{t "Share album"}}{{end}}</button>
+  <div class="stack share-tools">
+    {{if .Manage}}<a class="btn ghost" href="{{.ListBase "links"}}" aria-label="{{t "Manage sharing links"}}" title="{{t "Manage sharing links"}}">{{template "icon" "link"}}{{t "Sharing links"}}</a>{{end}}
+    <button type="button" class="ghost" aria-expanded="false" aria-controls="share" data-share-toggle hidden>{{template "icon" "share"}}{{if .Selection}}{{t "Share selection"}}{{else}}{{t "Share album"}}{{end}}</button>
+  </div>
 </div>
 <section id="share" class="flash" hidden>
   {{if .Filter.Active}}<p>{{t "This link shares the full album, including items outside your filters."}}</p>{{end}}
@@ -515,8 +518,8 @@
   <p>{{t "No thumbnail is available yet. Only space members can view this link."}}</p>
   {{end}}
   {{if .Selection}}<p class="link-expiry">{{template "expiry" .SelectionExpiry}}</p>{{end}}
-  <button type="button" data-share="{{if .Selection}}{{.Prefix}}/s/{{.Selection}}{{else}}{{.Path}}{{end}}"{{if .Selection}} data-selection{{else}} data-proof="{{.PreviewKey}}"{{end}}>{{template "icon" "link"}}{{t "Share link"}}</button>
-  {{if .Manage}}<a class="ghost" href="{{.ListBase "links"}}">{{t "Manage sharing links"}}</a>{{end}}
+  <button type="button" data-share="{{if .Selection}}{{.Prefix}}/s/{{.Selection}}{{else}}{{.Path}}{{end}}"{{if .Selection}} data-selection{{else}} data-proof="{{.PreviewKey}}"{{end}}>{{template "icon" "share"}}<span>{{t "Share link"}}</span></button>
+  <button type="button" class="ghost" data-copy-share hidden>{{template "icon" "copy"}}{{t "Copy link"}}</button>
   <div data-share-result role="status" hidden></div>
 </section>
 <div class="album-header">

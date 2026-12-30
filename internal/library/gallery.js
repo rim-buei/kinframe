@@ -1243,54 +1243,53 @@ let timeline = initTimeline();
   const endpoint = new URL(button.dataset.share, location.origin);
   const selection = button.hasAttribute("data-selection");
   const title = selection ? localize("Shared selection · Kinframe", "共有された項目 · Kinframe") : localize("Shared album · Kinframe", "共有アルバム · Kinframe");
-  let url = selection ? endpoint.href : "", pending = false;
-  // Finish the request before the click so native sharing keeps user activation.
-  async function showShare(open) {
+  const copy = document.querySelector("[data-copy-share]");
+  const label = button.querySelector("span");
+  let prepared = "", request;
+
+  function reset() {
+    request?.abort();
+    request = null;
+    prepared = "";
+    button.disabled = copy.disabled = false;
+    copy.hidden = result.hidden = true;
+    label.textContent = localize("Share link", "リンクを共有");
+  }
+  function showShare(open) {
+    reset();
     panel.hidden = !open;
     toggle.setAttribute("aria-expanded", String(open));
-    if (!open || pending || selection) return;
-    pending = true;
-    button.disabled = true;
-    result.hidden = false;
-    result.textContent = localize("Preparing link…", "リンクを準備しています…");
-    try {
-      const response = await fetch(endpoint, {
-        method: "POST", body: new URLSearchParams({action: "prepare-link", proof: button.dataset.proof}),
-        redirect: "error", signal: AbortSignal.timeout(15000)
-      });
-      if (!response.ok) throw new Error();
-      const link = new URL(await response.text());
-      if (link.origin !== location.origin || !/\/s\/[\w-]{16}$/.test(link.pathname)) throw new Error();
-      url = link.href;
-      result.hidden = true;
-      button.disabled = false;
-    } catch {
-      result.textContent = localize("Could not prepare a link. Refresh the page and try again.", "リンクを準備できませんでした。ページを再読み込みしてください。");
-    } finally {
-      pending = false;
-    }
   }
   toggle.hidden = false;
   toggle.onclick = () => showShare(panel.hidden);
   showShare(location.hash === "#share");
+  window.addEventListener("pagehide", reset);
   button.hidden = false;
-  button.onclick = async () => {
-    result.hidden = true;
-    if (navigator.share) {
-      try {
-        await navigator.share({title, url});
-        return;
-      } catch (error) {
-        if (error.name === "AbortError") return;
-      }
+
+  async function prepare(controller) {
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST", body: new URLSearchParams({action: "prepare-link", proof: button.dataset.proof}),
+        redirect: "error", signal: controller.signal
+      });
+      if (!response.ok) throw new Error();
+      const link = new URL(await response.text());
+      if (link.origin !== location.origin || !/\/s\/[\w-]{16}$/.test(link.pathname)) throw new Error();
+      return link.href;
+    } finally {
+      clearTimeout(timeout);
     }
+  }
+  async function copyLink(url, current) {
     try {
       await navigator.clipboard.writeText(url);
+      if (current !== request) return;
       notify(panel.querySelector("img")
         ? localize("Link copied. Anyone with the link can see the thumbnail.", "リンクをコピーしました。リンクを知っている人は誰でもサムネイルを確認できます。")
         : localize("Link copied. Only space members can open it.", "リンクをコピーしました。開けるのはスペースのメンバーだけです。"));
-      return;
     } catch {
+      if (current !== request) return;
       const input = document.createElement("input");
       input.readOnly = true;
       input.translate = false;
@@ -1300,8 +1299,50 @@ let timeline = initTimeline();
       result.hidden = false;
       input.select();
     }
-    result.hidden = false;
-  };
+  }
+
+  // Only an explicit share starts a write. Keep the URL for a fresh tap
+  // when the network request outlasts the browser's user activation.
+  async function share(copyOnly) {
+    if (request) return;
+    const current = request = new AbortController();
+    button.disabled = copy.disabled = true;
+    result.hidden = true;
+    try {
+      if (!prepared && !selection) {
+        result.hidden = false;
+        result.textContent = localize("Preparing link…", "リンクを準備しています…");
+        const url = await prepare(current);
+        if (current !== request) return;
+        prepared = url;
+        result.hidden = true;
+      }
+      const url = selection ? endpoint.href : prepared;
+      if (copyOnly || !navigator.share) return await copyLink(url, current);
+      if (navigator.userActivation?.isActive !== false) {
+        try {
+          await navigator.share({title, url});
+          return;
+        } catch (error) {
+          if (current !== request || error.name === "AbortError") return;
+        }
+      }
+      label.textContent = localize("Open share sheet", "共有メニューを開く");
+      copy.hidden = result.hidden = false;
+      result.textContent = localize("Link ready. Open the share sheet or copy the link.", "リンクを準備しました。共有メニューを開くか、リンクをコピーしてください。");
+    } catch {
+      if (current !== request) return;
+      result.hidden = false;
+      result.textContent = localize("Could not prepare a link. Refresh the page and try again.", "リンクを準備できませんでした。ページを再読み込みしてください。");
+    } finally {
+      if (current === request) {
+        request = null;
+        button.disabled = copy.disabled = false;
+      }
+    }
+  }
+  button.onclick = () => share(false);
+  copy.onclick = () => share(true);
 })();
 
 // Keep navigation local to the tab. Shared URLs never carry a browsing position.
