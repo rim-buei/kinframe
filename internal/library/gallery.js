@@ -132,10 +132,19 @@ window.addEventListener("pagehide", () => {
 // Only a successful redirect echoes the random receipt. Store no names or
 // media IDs and never use a message supplied by a URL.
 const receiptKey = "kinframe:receipt:" + location.pathname;
-function prepareReceipt(action) {
+function importMessage({imported, duplicates} = {}) {
+  if (!Number.isSafeInteger(imported) || !Number.isSafeInteger(duplicates) || imported < 0 || duplicates < 0 || !(imported + duplicates)) {
+    return localize("Import complete.", "取り込みが完了しました。");
+  }
+  if (!imported) return localize("All files are already in this space.", "すべてのファイルがこのスペースに登録済みです。");
+  const message = localize(imported + " imported.", imported + "件を取り込みました。");
+  return duplicates ? message + localize(" " + duplicates + " duplicates skipped.", "重複" + duplicates + "件をスキップしました。") : message;
+}
+
+function prepareReceipt(action, counts) {
   try {
     const id = crypto.randomUUID();
-    sessionStorage.setItem(receiptKey, JSON.stringify({id, action}));
+    sessionStorage.setItem(receiptKey, JSON.stringify({id, action, counts}));
     return id;
   } catch {
     return "";
@@ -196,7 +205,7 @@ function prepareReceipt(action) {
     const pending = JSON.parse(sessionStorage.getItem(receiptKey));
     if (pending?.id !== receipt || !Object.hasOwn(messages, pending.action)) return;
     sessionStorage.removeItem(receiptKey);
-    notify(messages[pending.action]);
+    notify(pending.action === "upload" ? importMessage(pending.counts) : messages[pending.action]);
   } catch { /* Storage may be disabled. */ }
 })();
 

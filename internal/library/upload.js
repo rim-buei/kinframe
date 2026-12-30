@@ -168,10 +168,12 @@
     if (pending.size) await waitForPreviews(pending, failed);
     processing += pending.size;
     completed += files.length - queue.length - pending.size - (failed.length - priorFailures);
-    if (!queue.length && !failed.length && !duplicates && !processing && details.hidden) {
-      const receipt = prepareReceipt("upload");
-      location.replace(receipt ? album + "&receipt=" + receipt : album);
-      return;
+    if (!queue.length && !failed.length && !processing && details.hidden) {
+      const receipt = prepareReceipt("upload", {imported: completed - duplicates, duplicates});
+      if (receipt) {
+        location.replace(album + "&receipt=" + receipt);
+        return;
+      }
     }
     progress.hidden = true;
     link.hidden = false;

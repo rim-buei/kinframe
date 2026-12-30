@@ -95,7 +95,8 @@ determines the position. Shared selections keep their original order.
 - Kinframe skips byte-for-byte duplicates anywhere in the same space,
   even if you rename the file or upload it to another album. Archived
   originals count. Items and albums in trash do not. The upload panel
-  reports the number skipped. Existing copies are left untouched.
+  returns to the album and reports the number skipped when no items need
+  attention. Existing copies are left untouched.
 - Hover over a thumbnail and check its circle, long-press on a touch
   screen, or use Tab and Space. You can select up to 200 items as you scroll.
   **Select all** appears when the current results or shared selection have 200 items or fewer.

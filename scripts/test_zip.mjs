@@ -111,23 +111,25 @@ test("mixed selection retries only the failed transfer and never sends the ZIP",
   assert.equal(redirects,1);
 });
 
-test("duplicates in a ZIP are reported separately from imports and failures", async () => {
+for (const ready of [0,1]) test("ZIP duplicates return to the album with counts, imported=" + ready, async () => {
+  let count, dest;
   const nodes = {input:{files:[zip({name:"a.jpg"}, {name:"b.jpg"})]}, button:{textContent:"Upload"},
     progress:{}, output:output(), a:{}, "[data-skipped]":{querySelector:()=>({replaceChildren(){}})}};
   const form = {dataset:{limitMib:"1", album:"/?album=test"},querySelector:selector=>nodes[selector]};
   Object.assign(context, {URLSearchParams, FormData, document:{querySelector:()=>form},
-    location:{replace:()=>assert.fail("show the duplicate count")}, setTimeout:fn=>fn(),
+    prepareReceipt:(action,counts)=>{assert.equal(action,"upload");count=counts;return "result";},
+    location:{replace:url=>dest=url}, setTimeout:fn=>fn(),
     fetch:async (url,init)=>{
-      if (!init) return {ok:true,json:async()=>({"a.jpg":"ready","b.jpg":"duplicate"})};
+      if (!init) return {ok:true,json:async()=>({"a.jpg":ready?"ready":"duplicate","b.jpg":"duplicate"})};
       if (url==="s3") return {ok:true};
       return {ok:true,json:async()=>({url:"s3",fields:{},id:init.body.get("name")})};
     }});
   vm.runInContext(source("upload.js"),context);
   await nodes.input.onchange();
   await form.onsubmit({preventDefault(){}});
-  assert.match(nodes.output.textContent,/1 imported\n1 skipped/);
-  assert.doesNotMatch(nodes.output.textContent,/failed/);
-  assert.equal(nodes.a.hidden,false);
+  assert.equal(count.imported,ready);
+  assert.equal(count.duplicates,2-ready);
+  assert.equal(dest,"/?album=test&receipt=result");
 });
 
 test("partial imports report corrupt and skipped entries without uploading them", async () => {
@@ -155,4 +157,14 @@ test("partial imports report corrupt and skipped entries without uploading them"
   assert.match(nodes.output.textContent,/bad.jpg/);
   assert.ok(nodes.output.parts.some(part => part.translate === false && part.textContent.includes("bad.jpg")));
   assert.equal(nodes.a.hidden,false);
+});
+
+test("upload receipts use localized counts and a distinct all-duplicate message", () => {
+  const gallery = source("gallery.js");
+  const render = vm.runInContext(gallery.slice(gallery.indexOf("function importMessage"), gallery.indexOf("function prepareReceipt")) + "\nimportMessage", context);
+  assert.equal(render({imported:12,duplicates:3}), "12 imported. 3 duplicates skipped.");
+  assert.equal(render({imported:0,duplicates:2}), "All files are already in this space.");
+  const japanese = vm.runInNewContext(gallery.slice(gallery.indexOf("function importMessage"), gallery.indexOf("function prepareReceipt")) + "\nimportMessage", {localize:(_,ja)=>ja});
+  assert.equal(japanese({imported:12,duplicates:3}), "12件を取り込みました。重複3件をスキップしました。");
+  assert.equal(japanese({imported:0,duplicates:1}), "すべてのファイルがこのスペースに登録済みです。");
 });
