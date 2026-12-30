@@ -590,3 +590,26 @@ func TestLinkPaginationSkipsExpiredSelections(t *testing.T) {
 		t.Fatal("expected a cursor at the last visible selection")
 	}
 }
+
+func TestEmptyGalleryActions(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		ui           screen
+		want, absent string
+	}{
+		{"album-grid", screen{Edit: true}, "data-open-create", "data-clear-search"},
+		{"album-grid", screen{AlbumQuery: "winter", Edit: true}, "data-clear-search", "data-open-create"},
+		{"album-grid", screen{}, "No albums here yet.", "data-open-create"},
+		{"media-grid", screen{Album: album{task: task{State: stateHot}}, Edit: true}, "data-open-upload", "Clear filters"},
+		{"media-grid", screen{Album: album{task: task{State: stateGlacier}}, Edit: true}, "No photos or videos", "data-open-upload"},
+		{"media-grid", screen{Album: album{task: task{State: stateHot}}, Edit: true, Filter: mediaFilter{Kind: "video"}}, "Clear filters", "data-open-upload"},
+	} {
+		var out bytes.Buffer
+		if err := page.ExecuteTemplate(&out, tc.name, tc.ui); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out.String(), tc.want) || strings.Contains(out.String(), tc.absent) {
+			t.Errorf("%s expected %q without %q: %s", tc.name, tc.want, tc.absent, out.String())
+		}
+	}
+}

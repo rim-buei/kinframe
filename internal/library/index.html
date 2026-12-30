@@ -167,7 +167,7 @@
         <button class="danger" name="action" value="revoke-link">{{template "icon" "unlink"}}{{t "Revoke link"}}</button>
       </form>
     </article>
-    {{else}}<p class="empty">{{if .After}}{{t "No active links on this page."}}{{else}}{{t "No active sharing links."}}{{end}}</p>{{end}}
+    {{else}}<p class="empty">{{template "icon" "link"}}{{if .After}}{{t "No active links on this page."}}{{else}}{{t "No active sharing links."}}{{end}}</p>{{end}}
   {{else if .Trash}}{{template "trash" .}}{{else if .Album.SK}}{{template "album" .}}
   {{else if .Space.SK}}{{template "space" .}}
   {{else}}
@@ -189,7 +189,7 @@
         {{template "icon" "folder"}}
         <strong translate="no">{{.Name}}</strong><span class="role-tag">{{t .Role}}</span>{{template "icon" "next"}}
       </a></li>
-      {{else}}<li class="empty">{{if .After}}{{t "No spaces on this page."}}{{else}}{{t "No spaces yet."}} {{if not .Admin}}{{t "Use an invitation link to join a space."}}{{end}}{{end}}</li>{{end}}
+      {{else}}<li class="empty">{{template "icon" "folder"}}{{if .After}}{{t "No spaces on this page."}}{{else}}{{t "No spaces yet."}} {{if not .Admin}}{{t "Use an invitation link to join a space."}}{{end}}{{end}}</li>{{end}}
     </ul>
   {{end}}
   {{template "pager" .}}
@@ -466,7 +466,19 @@
 {{end}}
 
 {{define "album-grid"}}
-  <div class="album-grid" data-query="{{.AlbumQuery}}" data-context="{{.BrowseKey}}/{{.Sort}}/{{.Space.Role}}/{{lang}}" data-after="{{.Next}}" data-empty="{{if .AlbumQuery}}{{t "No matching albums."}}{{else if .After}}{{t "No albums on this page."}}{{else}}{{t "No albums here yet."}}{{end}}">
+  <div class="album-grid" data-query="{{.AlbumQuery}}" data-context="{{.BrowseKey}}/{{.Sort}}/{{.Space.Role}}/{{lang}}" data-after="{{.Next}}">
+    {{if not .Albums}}
+    <div class="empty" role="status">
+      {{if .AlbumQuery}}
+        {{template "icon" "search"}}{{t "No matching albums."}}
+        <a class="outline" data-clear-search href="{{.Prefix}}/?space={{.Space.SK}}&amp;sort={{.Sort}}">{{t "Clear search"}}</a>
+      {{else if .After}}{{template "icon" "folder"}}{{t "No albums on this page."}}
+      {{else}}
+        {{template "icon" "folder"}}{{t "No albums here yet."}}
+        {{if .Edit}}<button type="button" data-open-create>{{template "icon" "plus"}}{{t "New album"}}</button>{{end}}
+      {{end}}
+    </div>
+    {{end}}
     {{range .Albums}}{{if not (hidden .)}}
     <div class="album-tile">
     <a class="album-card" data-key="{{.SK}}" href="{{$.Prefix}}/?space={{.Space}}&amp;album={{.SK}}">
@@ -639,7 +651,7 @@
       {{range .Targets}}
       <label><input type="radio" name="target" required value="{{.SK}}"><span translate="no">{{.Name}}</span>{{template "album-dates" .}}</label>
       {{end}}
-      <p class="empty" role="status" hidden>{{t "No matching albums."}}</p>
+      <p class="empty" role="status" hidden>{{template "icon" "search"}}{{t "No matching albums."}}</p>
     </fieldset>
     <div class="stack">
       <button type="button" class="ghost" data-cancel>{{t "Cancel"}}</button>
@@ -748,7 +760,7 @@
 {{$hot := eq .Album.State "hot"}}
 {{$readable := .Album.OriginalsAvailable}}
 {{$dates := .CanEditDates}}
-<section id="photos" class="media-grid" data-context="{{.Album.SK}}/{{.Album.State}}/{{.Album.OriginalsAvailable}}/{{.CanEditDates}}/{{.Edit}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}" data-empty="{{if .Filter.Active}}{{t "No matching photos or videos."}}{{else}}{{t "No photos or videos to display."}}{{end}}">
+<section id="photos" class="media-grid" data-context="{{.Album.SK}}/{{.Album.State}}/{{.Album.OriginalsAvailable}}/{{.CanEditDates}}/{{.Edit}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}">
   {{range .Media}}{{if eq .State "ready"}}
   {{with index $.MediaDays .SK}}{{if not .IsZero}}<h2 class="media-day" data-total="{{.Count}}"><time datetime="{{.Format "2006-01-02"}}">{{if eq lang "ja"}}{{.Format "2006年1月2日"}}{{else}}{{.Format "Mon, Jan 2, 2006"}}{{end}}</time></h2>{{end}}{{end}}
   <figure class="media-item" data-key="{{.SK}}">
@@ -794,6 +806,17 @@
   </figure>
   {{end}}{{end}}
 </section>
+{{if and (not .Media) (not .Selection) (not .PendingUploads)}}
+<div class="empty" role="status">
+  {{if .Filter.Active}}
+    {{template "icon" "filter"}}{{t "No matching photos or videos."}}
+    <a class="outline" href="{{.Path}}">{{t "Clear filters"}}</a>
+  {{else}}
+    {{template "icon" "cover"}}{{t "No photos or videos to display."}}
+    {{if and .Edit $hot (not .After)}}<button type="button" data-open-upload>{{template "icon" "plus"}}{{t "Upload"}}</button>{{end}}
+  {{end}}
+</div>
+{{end}}
 {{end}}
 
 {{define "media-status"}}
@@ -843,7 +866,7 @@
 {{template "trash-grid" .}}
 {{template "photo-sheet" .}}
 {{else}}
-  <p class="empty">{{if .After}}{{t "No deleted items on this page."}}{{else if not .Album.SK}}{{t "No deleted albums."}}{{else}}{{t "No deleted items."}}{{end}}</p>
+  <p class="empty">{{template "icon" "trash"}}{{if .After}}{{t "No deleted items on this page."}}{{else if not .Album.SK}}{{t "No deleted albums."}}{{else}}{{t "No deleted items."}}{{end}}</p>
 {{end}}
 {{end}}
 

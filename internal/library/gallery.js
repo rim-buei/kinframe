@@ -495,6 +495,16 @@ if (filters) {
 
 let timeline = initTimeline();
 
+// Reuse the existing forms, including after an incremental search.
+document.addEventListener("click", event => {
+  const trigger = event.target.closest("[data-open-create], [data-open-upload]");
+  if (!trigger) return;
+  const panel = document.querySelector(trigger.hasAttribute("data-open-create") ? ".heading .create" : ".heading .upload");
+  panel.open = true;
+  panel.querySelector("input").focus();
+  panel.querySelector("form").scrollIntoView({block: "nearest"});
+});
+
 (() => {
   const input = document.querySelector("#album-search");
   if (!input) return;
@@ -550,6 +560,13 @@ let timeline = initTimeline();
     status.textContent = "";
     if (!composing && !event.isComposing) timer = setTimeout(search, input.value ? 250 : 0);
   }
+  grid.addEventListener("click", event => {
+    if (!event.target.closest("[data-clear-search]") || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    input.value = "";
+    input.focus();
+    schedule(event);
+  });
   input.addEventListener("compositionstart", event => { composing = true; schedule(event); });
   input.addEventListener("compositionend", event => { composing = false; schedule(event); });
   input.addEventListener("input", schedule);

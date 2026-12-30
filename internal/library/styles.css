@@ -150,7 +150,13 @@ summary:has(> .action-icon) { list-style: none; }
 .flash, [data-invite] { background: var(--soft); padding: 14px 18px; border-radius: var(--radius); margin-bottom: 20px; }
 .flash-err, [data-state=failed], [data-state=blocked] { color: var(--danger); }
 .token a, .flash a, [data-results] a { text-decoration: underline; }
-.empty { padding: 64px 8px; text-align: center; color: var(--muted); }
+.empty {
+  grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center;
+  gap: 14px; margin: 0; padding: 64px 8px; text-align: center; color: var(--muted);
+}
+.empty > .action-icon { width: 60px; height: 60px; padding: 15px; border-radius: 50%; background: var(--soft); }
+.empty > :is(button,a) { margin-top: 4px; }
+@media (scripting: none) { .empty button { display: none; } }
 .centered { display: grid; min-height: 100dvh; place-items: center; padding: 24px; }
 .welcome { width: min(100%, 350px); text-align: center; margin-bottom: 8vh; }
 .welcome .brand { font-size: 25px; }
@@ -493,11 +499,7 @@ html:has(.viewer[open]) { overflow: hidden; }
   .account summary span { display: none; }
   .spaces .heading { grid-template-columns: minmax(0,1fr) auto; }
 }
-.album-grid:not(:has(.album-card)), .media-grid:not(:has(.media-item)) { display: block; }
-.album-grid:not(:has(.album-card))::before, .media-grid:not(:has(.media-item))::before {
-  display: block; text-align: center; padding: 64px 0; color: var(--muted);
-  content: attr(data-empty);
-}
+
 
 #upload progress, #upload output { width: 100%; }
 #upload output:empty { display: none; }

@@ -35,6 +35,7 @@ var japanese = map[string]string{
 	"All":                           "すべて",
 	"Taken from":                    "撮影日（開始）",
 	"Taken through":                 "撮影日（終了）",
+	"Clear search":                  "検索をクリア",
 	"Clear filters":                 "絞り込みを解除",
 	"No matching photos or videos.": "条件に一致する写真・動画はありません。",
 	"This link shares the full album, including items outside your filters.": "このリンクでは、絞り込み対象外の写真・動画も含むアルバム全体を共有します。",
