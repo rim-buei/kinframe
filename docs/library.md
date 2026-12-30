@@ -211,11 +211,11 @@ Messaging apps may retain cached copies.
 
 | Goal | Action |
 | --- | --- |
-| Save an original on a computer | Select one item and choose **Save files**, or choose **Save image** or **Save video** in the viewer or thumbnail menu. The download starts immediately. |
+| Save an original on a computer | Choose **Save image** or **Save video** in the selection bar, viewer or thumbnail menu. The download starts immediately. |
 | Save a photo or video on a phone | In the viewer or the thumbnail’s **•••** menu, choose **Save video** or **Save image**, then **Open share sheet**. Look for **Save Image** or **Save Video** on iPhone, or a compatible photo app on Android. |
 | Keep a file in Downloads | Choose **Save individually → Save to Downloads**. |
-| Send several originals on a phone | Select the items and choose **Save files**. Once ready, tap **Open share sheet** and choose an app or save option. |
-| Save files individually | In **Save or send files**, open **Save individually**. Available destinations depend on your device. |
+| Send several originals on a phone | Select the items and choose **Save** (**Save files** on wide screens). Once ready, tap **Open share sheet** and choose an app or save option. |
+| Save files individually | On a computer, choose **Save individually** even when ZIP is available. On a phone, open **Save individually** in **Save files**. Available destinations depend on your device. |
 | Download a ZIP on a computer | Select two or more items totaling up to 300 MiB and choose **Download ZIP**. Above that limit, choose **Save individually** or select fewer items. Files keep their download names. Duplicates receive ` (1)`, ` (2)`, etc. before the extension, skipping names already in the selection. The download link appears automatically when ready. |
 
 If your device offers no save option, choose **Save individually → Open original**.

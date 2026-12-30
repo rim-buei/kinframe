@@ -236,3 +236,64 @@ test("a completed upload clears the old album position", () => {
   next.window.dispatchEvent(new Event("pageshow"));
   assert.equal(next.timers.length, 0);
 });
+
+const saveScript = readFileSync(new URL("../internal/library/save.js", import.meta.url), "utf8");
+function saves(userAgent, inputs) {
+  const zip = {dataset: {limit: 300 * 1024 * 1024}}, note = {}, label = {};
+  const form = Object.assign(new EventTarget(), {querySelector: key => key === "[data-zip-note]" ? note : zip});
+  const start = {title: "Save files", form, querySelector: () => label};
+  const status = {replaceChildren: (...parts) => status.text = parts.join("")};
+  const list = {append() {}, replaceChildren() {}};
+  const dialog = {
+    showModal() { this.open = true; },
+    querySelector: key => ({"[role=status]": status, ul: list, "[data-primary]": {querySelector: () => ({style: {}})}})[key] ?? {}
+  };
+  const document = {
+    querySelector: key => ({"#save-files": dialog, "[data-save]": start, "[data-save-current]": new EventTarget()})[key],
+    querySelectorAll: key => key === ".pick input:checked" ? inputs : [],
+    body: {append() {}}, createElement: () => ({append() {}})
+  };
+  const location = {href: "https://example.org/", assign(url) { this.download = url; }};
+  vm.runInNewContext(saveScript, {document, location, navigator: {userAgent}, URL, AbortController,
+    onMedia() {}, localize: en => en});
+  return {zip, note, start, label, location, dialog, status};
+}
+
+function original(size, video = false) {
+  const link = {dataset: {}, href: "/?file=M-one&view=original", hasAttribute: key => video && key === "data-video"};
+  return {dataset: {name: "file", size: String(size)}, closest: () => ({querySelector: () => link})};
+}
+
+test("desktop keeps individual saves available up to and beyond the ZIP limit", () => {
+  for (const extra of [0, 1]) {
+    const ui = saves("Desktop", [original(150 * 1024 ** 2), original(150 * 1024 ** 2 + extra)]);
+    assert.equal(ui.zip.hidden, extra === 1);
+    assert.equal(ui.note.hidden, extra === 0);
+    assert.equal(ui.start.hidden, false);
+    assert.equal(ui.label.textContent, "Save individually");
+    ui.start.onclick();
+    assert.equal(ui.dialog.open, true);
+    assert.equal(ui.status.text.includes("300 MiB"), extra === 1);
+  }
+});
+
+test("single desktop saves match the media type and download directly", () => {
+  for (const video of [true, false]) {
+    const ui = saves("Desktop", [original(1234, video)]);
+    assert.equal(ui.label.textContent, video ? "Save video" : "Save image");
+    assert.equal(ui.zip.hidden, true);
+    ui.start.onclick();
+    assert.equal(ui.location.download, "https://example.org/?file=M-one&view=download");
+  }
+});
+
+test("mobile saves stay in the save dialog without ZIP controls or limit notices", () => {
+  for (const inputs of [[original(50)], [original(50), original(100)], [original(500 * 1024 ** 2), original(10)]]) {
+    const ui = saves("iPhone", inputs);
+    assert.equal(ui.zip.hidden, true);
+    assert.equal(ui.note.hidden, true);
+    ui.start.onclick();
+    assert.equal(ui.dialog.open, true);
+    assert.equal(ui.location.download, undefined);
+  }
+});

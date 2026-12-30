@@ -93,6 +93,7 @@
     const maxBytes = singleVideo ? videoLimit : batchLimit;
     const range = items.length === group.length ? "" : `${localize("Items", "対象")} ${offset + 1}–${end}${localize(" of ", " / ")}${items.length}. `;
     const links = listDownloads(group);
+    dialog.scrollTop = 0;
 
     function next() {
       primary.hidden = true;
@@ -107,7 +108,7 @@
     }
 
     if (!navigator.share || !navigator.canShare) {
-      individual(range + localize("File sharing is unavailable in this browser.", "このブラウザはファイル共有に対応していません。"));
+      individual(range + localize("Save each file using the links below.", "以下のリンクから個別に保存してください。"));
       next();
       return;
     }
@@ -164,7 +165,7 @@
         next();
         return;
       }
-      status.textContent = range + localize("Ready to share.", "共有の準備ができました。");
+      status.textContent = range + localize("Ready to save.", "保存の準備ができました。");
       if (ios) {
         help.textContent = localize("Tap Open share sheet, then look for Save Image or Save Video to add to Photos.", "「共有メニューを開く」をタップし、「画像を保存」または「ビデオを保存」を選ぶと写真アプリに追加できます。");
       } else if (/Android/.test(navigator.userAgent)) {
@@ -211,8 +212,10 @@
     } else {
       release();
       listDownloads(items);
-      individual(localize("This selection exceeds the 300 MiB ZIP limit. Download individual files or select fewer items.",
-        "ZIP の上限（300 MiB）を超えています。個別に保存するか、選択する件数を減らしてください。"));
+      individual(items.reduce((sum, item) => sum + item.size, 0) > zipLimit
+        ? localize(`This selection exceeds the ${zipMiB} MiB ZIP limit. Save files individually or select fewer items.`,
+          `ZIPの上限（${zipMiB} MiB）を超えています。個別に保存するか、選択する件数を減らしてください。`)
+        : localize("Choose the files to download below.", "以下から保存するファイルを選んでください。"));
     }
     document.body.append(dialog);
     dialog.showModal();
@@ -220,14 +223,21 @@
   }
 
   const zip = start.form.querySelector('[value="zip"]');
+  const zipLimit = Number(zip.dataset.limit);
+  const zipNote = start.form.querySelector("[data-zip-note]");
+  const zipMiB = zipLimit / 1024 / 1024;
+  zipNote.textContent = localize(`Over ${zipMiB} MiB ZIP limit`, `ZIP上限（${zipMiB} MiB）超過`);
   const saveLabel = start.title;
   function updateSave(inputs) {
     const multiple = !mobile && inputs.length > 1;
-    const canZip = multiple && inputs.reduce((sum, input) => sum + Number(input.dataset.size), 0) <= Number(zip.dataset.limit);
+    const canZip = multiple && inputs.reduce((sum, input) => sum + Number(input.dataset.size), 0) <= zipLimit;
     zip.hidden = !canZip;
-    start.hidden = canZip;
-    start.title = start.querySelector("span").textContent = multiple
-      ? localize("Save individually", "個別に保存") : saveLabel;
+    zipNote.hidden = !multiple || canZip;
+    start.hidden = false;
+    const single = inputs.length === 1 ? inputs[0].closest("figure").querySelector("a") : null;
+    start.title = start.querySelector("span").textContent = single
+      ? (single.hasAttribute("data-video") ? localize("Save video", "動画を保存") : localize("Save image", "画像を保存"))
+      : multiple ? localize("Save individually", "個別に保存") : saveLabel;
   }
   start.form.addEventListener("items-selected", event => updateSave(event.detail));
   updateSave([...document.querySelectorAll(".pick input:checked")]);

@@ -591,14 +591,14 @@
   <button type="button" hidden>{{t "Close"}}</button>
 </dialog>
 <form method="post" data-album="{{.GalleryReturn}}" id="selection" class="stack" data-limit="{{selectionLimit}}" data-total="{{.MediaTotal}}">
-  <button type="reset" class="ghost" data-exit aria-label="{{t "Cancel"}}">
+  <button type="reset" class="ghost" data-exit aria-label="{{t "Clear selection"}}">
     {{template "icon" "close"}}
   </button>
-  <output></output>
+  <output><strong></strong><small></small>{{if $readable}}<small data-zip-note hidden></small>{{end}}</output>
   {{if $readable}}
-    {{if not .Selection}}<button name="action" value="share-selection" title="{{t "Share selection"}}">{{template "icon" "share"}}<span>{{t "Share selection"}}</span></button>{{end}}
-    <button class="ghost" type="button" data-save hidden title="{{t "Save files"}}">{{template "icon" "save"}}<span>{{t "Save files"}}</span></button>
-    <button class="ghost" name="action" value="zip" data-limit="{{exportLimit}}" hidden title="{{t "Download ZIP"}}">{{template "icon" "download"}}<span>{{t "Download ZIP"}}</span></button>
+    {{if not .Selection}}<button name="action" value="share-selection" title="{{t "Share selection"}}">{{template "icon" "share"}}<span>{{t "Share selection"}}</span><b aria-hidden="true">{{t "Share"}}</b></button>{{end}}
+    <button class="ghost" type="button" data-save hidden title="{{t "Save files"}}">{{template "icon" "save"}}<span>{{t "Save files"}}</span><b aria-hidden="true">{{t "Save"}}</b></button>
+    <button class="ghost" name="action" value="zip" data-limit="{{exportLimit}}" hidden title="{{t "Download ZIP"}}">{{template "icon" "download"}}<span>{{t "Download ZIP"}}</span><b aria-hidden="true">ZIP</b></button>
   {{end}}
   <button type="button" class="ghost" data-actions aria-expanded="false" aria-controls="selection-actions" aria-label="{{t "More actions"}}">
     {{template "icon" "more"}}
@@ -642,7 +642,7 @@
 {{end}}
 {{if and $readable .Media}}
 <dialog id="save-files" aria-labelledby="save-title">
-  <h2 id="save-title">{{t "Save or send files"}}</h2>
+  <h2 id="save-title">{{t "Save files"}}</h2>
   <p class="meta">{{t "Original files may include location data."}}</p>
   <p role="status"></p>
   <progress hidden aria-label="{{t "Download progress"}}"></progress>

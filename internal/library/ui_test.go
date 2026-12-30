@@ -74,7 +74,7 @@ func TestGalleryPermissions(t *testing.T) {
 				`class="usage"`:         settings,
 				`class="gallery-trash"`: tc.edit, `class="select-mode"`: false, `class="select-start"`: false, `data-edit-date`: tc.edit, ">Photos and videos": false,
 				`aria-label="Select Beach.jpg"`: hot || tc.edit, `aria-label="Select Trip.mp4"`: hot || tc.edit,
-				"Share album": true, "Share link": true, "Save files": hot, "Save or send files": hot, "Save / Share": false, "Create 14-day link": false,
+				"Share album": true, "Share link": true, "Save files": hot, "Clear selection": hot || tc.edit, "Save / Share": false, "Create 14-day link": false,
 				">Original</a>": false, `data-original="/?space=S-family&amp;album=A-trip&amp;file=M-photo&amp;view=original"`: hot, `href="/?space=S-family&amp;album=A-trip&amp;file=M-video&amp;view=original"`: hot,
 				"data-photo": true, "data-video": hot, "view=original": hot, "view=preview": true,
 				"Removed.jpg": false, "M-trash&amp;view": false, "/zip.js": hot && tc.edit, "/upload.js": hot && tc.edit,

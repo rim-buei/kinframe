@@ -3,6 +3,17 @@ function localize(english, japanese) {
   return document.documentElement.lang === "ja" ? japanese : english;
 }
 
+function selectionSize(inputs) {
+  let size = inputs.reduce((sum, input) => sum + Number(input.dataset.size), 0);
+  const units = ["B", "kB", "MB", "GB", "TB"];
+  let unit = 0;
+  while (size >= 999.95 && unit < units.length - 1) {
+    size /= 1000;
+    unit++;
+  }
+  return Number(size.toFixed(1)) + " " + units[unit];
+}
+
 // Keep user-provided text separate from the surrounding translatable UI.
 function nameNode(value) {
   const span = document.createElement("span");
@@ -1043,7 +1054,8 @@ let timeline = initTimeline();
     }
     selected = new Set(checked);
     refreshGroups();
-    form.querySelector("output").textContent = count + " / " + limit + localize(" selected", "件選択中");
+    form.querySelector("output strong").textContent = localize(count + " selected", count + "件選択中");
+    form.querySelector("output small").textContent = selectionSize(checked) + localize(" · Max " + limit, " · 上限" + limit + "件");
     closeMenu();
     form.dispatchEvent(new CustomEvent("items-selected", {detail: checked}));
     preview(false);

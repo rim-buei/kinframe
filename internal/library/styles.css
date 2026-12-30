@@ -248,6 +248,9 @@ input::file-selector-button { color: var(--ink); background: var(--paper); borde
 #selection-progress p { margin: 0; }
 #selection-progress button { margin-top: 16px; width: 100%; }
 #selection output { margin-right: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
+#selection output strong, #selection output small { display: block; line-height: 1.35; }
+#selection output small { font-size: 12px; font-weight: 400; }
+#selection > button b { display: none; }
 #selection > button, #selection-actions button { min-height: 44px; padding: 8px 12px; }
 #selection > .ghost, #selection-actions .ghost { border-color: transparent; }
 #selection [data-actions] { display: none; }
@@ -270,13 +273,13 @@ input::file-selector-button { color: var(--ink); background: var(--paper); borde
 #move-items input[type=radio] { grid-row: 1 / span 2; width: 18px; height: 18px; margin: 0; }
 #move-items .empty { padding: 16px; }
 #move-items .stack { justify-content: flex-end; }
-@media (min-width: 1121px) {
+@media (min-width: 1351px) {
   #selection-actions { display: contents; }
   #selection [data-exit], #selection output, #selection-actions label { order: -1; }
   #selection:has(#selection-actions label:not([hidden])) output { margin-right: 0; }
   #selection-actions label { margin-right: auto; }
 }
-@media (max-width: 1120px) {
+@media (max-width: 1350px) {
   #selection [data-actions]:has(+ #selection-actions > :not([hidden])) { display: inline-flex; }
   #selection [data-actions][aria-expanded=false] + #selection-actions { display: none; }
   #selection-actions {
@@ -288,9 +291,12 @@ input::file-selector-button { color: var(--ink); background: var(--paper); borde
   #selection-actions button { justify-content: flex-start; }
   #selection-actions .danger { border-top-color: var(--line); border-radius: 0; }
 }
-@media (max-width: 630px) {
+@media (max-width: 780px) {
   #selection { padding: 6px; gap: 2px; font-size: 13px; }
-  #selection > button { width: 44px; padding: 0; }
+  #selection > button { width: 46px; padding: 0; flex-direction: column; gap: 1px; }
+  #selection > button b { display: block; font-size: 11px; font-weight: 600; }
+  #selection output { min-width: 0; flex: 1; }
+  #selection output small { font-size: 11px; }
   #selection > button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #selection .action-icon { width: 20px; height: 20px; }
 }
@@ -488,6 +494,10 @@ html:has(.viewer[open]) { overflow: hidden; }
 #confirmation .danger { color: var(--paper); background: var(--danger); border-color: transparent; }
 #confirmation .danger:hover { background: var(--danger-hover); }
 #save-files progress { width: 100%; }
+#save-files details > summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+#save-files ul { padding: 0; margin: 10px 0 0; }
+#save-files li div { font-weight: 600; overflow-wrap: anywhere; }
+#save-files [data-save-help]:empty { display: none; }
 #save-files .stack { margin: 18px 0 10px; }
 #save-files .stack button { flex: 1 1 auto; }
 #save-files li { list-style: none; border-top: 1px solid var(--line); }
