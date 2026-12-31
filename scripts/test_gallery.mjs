@@ -411,6 +411,17 @@ for (const fail of [true, false]) test("mobile can skip a batch after " + (fail 
   assert.equal(ui.skip.hidden, true);
 });
 
+test("date selection fills the remaining slots in display order or clears only that day", () => {
+  const start = script.indexOf("function dayTarget");
+  const target = vm.runInNewContext(script.slice(start, script.indexOf("\n}", start) + 2) + "\ndayTarget");
+  assert.equal(target(1234, 0, 200), 200);
+  assert.equal(target(201, 0, 170), 170);
+  assert.equal(target(201, 170, 0), 0);
+  assert.equal(target(60, 20, 40), 60);
+  assert.equal(target(60, 20, 39), 0);
+  assert.equal(target(60, 60, 140), 0);
+});
+
 test("swipe between photos and videos without hijacking the video controls", () => {
   const bind = vm.runInNewContext(script.slice(script.indexOf("function bindSwipe"), script.indexOf("\n}", script.indexOf("function bindSwipe")) + 2) + "\nbindSwipe", {document: {}, window: {}});
   for (const controls of [true, false]) {

@@ -1186,6 +1186,12 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
   });
 })();
 
+// A partial day can be cleared even when there is no room to complete it.
+function dayTarget(total, count, remaining) {
+  if (count === total || (count && total - count > remaining)) return 0;
+  return Math.min(total, count + remaining);
+}
+
 (() => {
   const form = document.querySelector("#selection");
   if (!form) return;
@@ -1342,19 +1348,19 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
       const blocked = total - count > remaining;
       box.checked = full;
       box.indeterminate = count > 0 && !full;
-      box.disabled = partial || group.loading || (blocked && !count);
+      box.disabled = partial || group.loading || (!remaining && !count);
       if (box === all) {
         box.disabled = partial || group.loading || total > limit;
         box.parentElement.hidden = partial || !total;
         box.parentElement.querySelector("small").hidden = total <= limit;
         continue;
       }
-      let text = localize(total + (total === 1 ? " item" : " items"), total + "件");
+      let text = localize(total.toLocaleString("en") + (total === 1 ? " item" : " items"), total.toLocaleString("ja") + "件");
       if (partial) text = "";
       else if (group.loading) text += localize(" · Loading…", " · 読み込み中…");
       else if (blocked && count) text += localize(" · Clear " + count + " selected", " · 選択中の" + count + "件を解除");
-      else if (total > limit) text += localize(" · Select individually (max " + limit + ")", " · 個別に選択（上限" + limit + "件）");
-      else if (blocked) text += localize(" · " + remaining + " more allowed", " · 選択できるのはあと" + remaining + "件");
+      else if (blocked && remaining) text += localize(" · Select first " + remaining, " · 先頭" + remaining + "件を選択");
+      else if (blocked) text += localize(" · Limit reached", " · 上限に達しました");
       if (hint.textContent !== text) hint.textContent = text;
     }
   }
@@ -1379,7 +1385,8 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     selected = new Set(checked);
     refreshGroups();
     form.querySelector("output strong").textContent = localize(count + " selected", count + "件選択中");
-    form.querySelector("output small").textContent = formatBytes(checked.reduce((sum, input) => sum + Number(input.dataset.size), 0)) + localize(" · Max " + limit, " · 上限" + limit + "件");
+    form.querySelector("output small").textContent = formatBytes(checked.reduce((sum, input) => sum + Number(input.dataset.size), 0)) +
+      localize(" · " + (limit - count) + " more allowed", " · あと" + (limit - count) + "件選択可能");
     closeMenu();
     form.dispatchEvent(new CustomEvent("items-selected", {detail: checked}));
     preview(false);
@@ -1401,14 +1408,13 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     box.onchange = async () => {
       const before = selected;
       const count = members.filter(item => item.checked).length;
-      // A partial day that cannot fit can still be cleared in one tap.
-      const check = count < total && total - count <= limit - selected.size;
-      if (check && members.length < total) {
+      const target = dayTarget(total, count, limit - selected.size);
+      if (members.length < target) {
         group.loading = true;
         refreshGroups();
-        // Wait for the entire day. Never extend a selection the user has
+        // Fetch only enough batches for the target. Never extend a selection
         // changed or cancelled while a batch was in flight.
-        while (before === selected && members.length < total &&
+        while (before === selected && members.length < target &&
                (box === all || day === group) && timeline?.hasMore()) {
           if (!await timeline.load()) break;
         }
@@ -1416,14 +1422,14 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
         refreshGroups();
         if (before !== selected) return;
       }
-      if (check && members.length !== total) {
+      if (members.length < target || (target > 0 && members.length > total)) {
         refreshGroups();
         notify(localize("Could not load the full selection. Try again or reload the album.",
           "すべての項目を読み込めませんでした。再試行するか、アルバムを再読み込みしてください。"));
         return;
       }
-      for (const item of members) item.checked = check;
-      if (update()) anchor = check ? items.indexOf(members.at(-1)) : -1;
+      members.forEach((item, index) => { item.checked = index < target; });
+      if (update()) anchor = target ? items.indexOf(members[target - 1]) : -1;
     };
     return group;
   }
@@ -1549,6 +1555,17 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
         const item = tile.querySelector(".pick input");
         tile.querySelector("a").inert = selected.size > 0;
         bindItem(item, items.push(item) - 1);
+        const select = tile.querySelector("[data-select-item]");
+        if (select) {
+          const menu = select.closest("details");
+          menu.hidden = select.hidden = false;
+          select.onclick = () => {
+            select.closest("dialog")?.close();
+            menu.open = false;
+            item.click();
+            item.focus({preventScroll: true});
+          };
+        }
         if (day) day.members.push(item);
       }
     }

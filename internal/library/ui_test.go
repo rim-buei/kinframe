@@ -73,7 +73,7 @@ func TestGalleryPermissions(t *testing.T) {
 			}
 			settings := tc.edit
 			for token, want := range map[string]bool{
-				`class="photo-actions"`: hot || tc.edit, `id="photo-sheet"`: hot || tc.edit, `<time>2025-08-12 14:30:00</time>`: true,
+				`class="photo-actions"`: true, `id="photo-sheet"`: true, `data-select-item`: true, `<time>2025-08-12 14:30:00</time>`: true,
 				`data-exit`: true, `data-actions`: true, `data-all`: true,
 				`value="share-selection"`: true, "Share selection": true, `data-move`: hot && tc.edit,
 				`id="move-items"`: hot && tc.edit, `placeholder="Search albums by name"`: hot && tc.edit, `<fieldset disabled aria-label="Destination album">`: hot && tc.edit,

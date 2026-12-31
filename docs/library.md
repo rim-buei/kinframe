@@ -111,10 +111,11 @@ determines the position. Shared selections keep their original order.
   returns to the album and reports the number skipped when no items need
   attention. Existing copies are left untouched.
 - Hover over a thumbnail and check its circle, long-press on a touch
-  screen, or use Tab and Space. You can select up to 200 items as you scroll.
+  screen, choose **••• → Select**, or use Tab and Space. You can select up to 200 items as you scroll.
   **Select all** is disabled when more than 200 items match. Narrow the results to select them all.
   Select a date to include the whole day, even if some thumbnails still need
-  to load. If the day exceeds the remaining limit, choose individual items.
+  to load. If the whole day won’t fit, the date shows how many items you
+  can add from the start of that day. The toolbar shows your remaining allowance.
   For a partially selected day that cannot fit, the date control clears
   that day’s selection. Other days stay selected.
   On narrow screens, open **•••** in the selection bar for more actions.
