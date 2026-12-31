@@ -457,7 +457,8 @@ html:has(.viewer[open]) { overflow: hidden; }
 .viewer-body { display: flex; min-height: 0; }
 .photo-stage { flex: 1; position: relative; min-width: 0; min-height: 0; overflow: clip; }
 .swipe-strip { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-.swipe-neighbor { position: absolute; inset: 0; pointer-events: none; }
+.viewer-placeholder, .swipe-neighbor { position: absolute; inset: 0; pointer-events: none; }
+.swipe-strip video { z-index: 1; }
 .photo-stage img, .viewer video { display: block; width: 100%; height: 100%; object-fit: contain; min-height: 0; }
 .photo-stage img { user-select: none; touch-action: pan-y pinch-zoom; }
 .viewer p, .viewer [data-retry] { place-self: center; grid-area: 1 / 1; }

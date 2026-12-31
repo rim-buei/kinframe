@@ -494,14 +494,14 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
     const neighbor = Object.assign(medium(false), {style: {}});
     const next = {dataset: {step: "1"}};
     const stage = Object.assign(new EventTarget(), {querySelector: () => ({style: {}, removeAttribute() {}})});
-    const save = {querySelector: () => ({})}, remove = {}, input = {}, retry = {}, thumb = {};
+    const save = {querySelector: () => ({})}, remove = {}, input = {}, retry = {}, thumb = {style: {}};
     const trash = Object.assign(new EventTarget(), {dataset: {}, querySelector: key => key === "input" ? input : remove});
     const parts = {"[data-save-current]": save, "[data-viewer-trash]": trash, ".photo-stage": stage, img: image, video, "[aria-live]": {}, "[role=alert]": {}, "[data-close]": {},
       "[data-info]": {setAttribute() {}}, ".photo-info": {hidden: true, querySelector() {}}};
     stage.querySelector = key => key === ".swipe-strip" ? strip : key === ".swipe-neighbor" ? neighbor :
       key === "[data-retry]" ? retry : key === ".viewer-placeholder" ? thumb :
       {style: {}, removeAttribute() {}};
-    thumb.removeAttribute = () => {};
+    thumb.removeAttribute = () => { delete thumb.src; };
     stage.getBoundingClientRect = () => ({width: 400});
     const viewer = Object.assign(new EventTarget(), {
       dataset: {offset: "1233"}, showModal() { this.open = true; },
@@ -550,21 +550,35 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
     assert.equal(input.value, "id1");
     assert.equal(parts["[aria-live]"].textContent, "1,235 / 1,236");
     assert.equal(image.src, undefined);
-    assert.equal(thumb.src, "thumb1");
+    const incoming = reduced ? thumb : neighbor;
+    assert.equal(incoming.src, "thumb1");
+    assert.equal(incoming.hidden, false);
     await flush();
-    image.onload();
+    let decoded;
+    image.decode = () => new Promise(resolve => { decoded = resolve; });
+    const loading = image.onload();
+    locked(true);
+    assert.equal(incoming.hidden, false);
+    decoded();
+    await loading;
+    delete image.decode;
+    assert.equal(incoming.hidden, true);
     locked(false);
     key("ArrowRight");
     locked(true);
     if (!reduced) {
-      assert.equal(neighbor.src, "thumb2");
+      assert.equal(thumb.src, "thumb2");
       assert.equal(video.src, undefined);
       motions.at(-1).onfinish();
     }
     assert.equal(video.src, "2");
+    assert.equal(thumb.hidden, false);
+    assert.equal(video.poster, "thumb2");
     video.readyState = 1;
     video.currentSrc = "2";
     video.dispatchEvent(new Event("loadedmetadata"));
+    video.dispatchEvent(new Event("playing"));
+    assert.equal(thumb.hidden, true);
     locked(false);
     key("ArrowLeft");
     if (!reduced) {
@@ -791,7 +805,7 @@ test("drag shows the adjacent frame, reverses, snaps back and finishes once on a
   const neighbor = {style: {}, removeAttribute() { delete this.src; }};
   const stage = Object.assign(new EventTarget(), {
     getBoundingClientRect: () => ({width: 320}),
-    querySelector: selector => selector === ".swipe-strip" ? strip : neighbor
+    querySelector: selector => selector === ".swipe-strip" ? strip : selector === ".swipe-neighbor" ? neighbor : {style: {}, removeAttribute() {}}
   });
   const motion = {matches: false};
   const drag = swipeStrip(stage, motion, (step, display) => {

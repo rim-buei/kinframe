@@ -755,7 +755,8 @@ function bindSwipe(stage, navigate, drag) {
 // Move both frames on one strip. Only the centered item ever owns a player.
 function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => {}) {
   const strip = stage.querySelector(".swipe-strip");
-  const neighbor = stage.querySelector(".swipe-neighbor");
+  let neighbor = stage.querySelector(".swipe-neighbor");
+  let placeholder = stage.querySelector(".viewer-placeholder");
   let distance = 0, side = 0, animation, destination, revision = 0;
   const translate = x => `translate3d(${x}px,0,0)`;
   function reset() {
@@ -771,7 +772,14 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
   function finish() {
     if (!animation) return;
     const step = destination;
-    const poster = neighbor.complete && neighbor.naturalWidth ? neighbor.currentSrc : "";
+    // Keep the incoming frame painted while the centered preview decodes.
+    // Only the outgoing buffer is cleared by reset().
+    let poster = "";
+    if (step && !neighbor.hidden && neighbor.src) {
+      [placeholder, neighbor] = [neighbor, placeholder];
+      placeholder.style.transform = "";
+      poster = placeholder.src;
+    }
     reset();
     if (step) commit(step, poster);
   }
@@ -819,7 +827,7 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     const id = revision;
     animation.onfinish = () => { if (revision === id) finish(); };
   }
-  return {move, release, slide, finish, reset};
+  return {move, release, slide, finish, reset, get placeholder() { return placeholder; }};
 }
 
 (() => {
@@ -926,7 +934,6 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
   let request = 0;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const stage = viewer.querySelector(".photo-stage");
-  const placeholder = stage.querySelector(".viewer-placeholder");
   const retry = stage.querySelector("[data-retry]");
   const loading = stage.querySelector("[data-loading]");
   let dragging = false, paging = false, ready = false;
@@ -1020,11 +1027,12 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     video.hidden = !movie;
     const thumb = link.querySelector("img");
     if (!poster && thumb?.naturalWidth) poster = thumb.currentSrc;
-    placeholder.hidden = movie || !poster;
+    const placeholder = drag.placeholder;
+    placeholder.hidden = !poster;
     loading.hidden = movie || !!poster;
     if (movie && poster) video.poster = poster;
-    placeholder.removeAttribute("src");
-    if (!placeholder.hidden) placeholder.src = poster;
+    if (!poster) placeholder.removeAttribute("src");
+    else if (placeholder.src !== poster) placeholder.src = poster;
     if (trash) {
       trash.querySelector("input").value = link.closest("figure").querySelector(".pick input").value;
       trash.dataset.subject = link.dataset.filename;
@@ -1035,10 +1043,14 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     previews.show(index, url => {
       if (!viewer.open || current !== index) return;
       if (movie) {
-        if (!video.hidden) video.poster = url;
+        if (!video.hidden && video.poster !== url) video.poster = url;
       } else {
-        image.onload = () => {
-          if (!viewer.open || image.src !== url) return;
+        image.onload = async () => {
+          const loaded = image.onload;
+          if (image.decode) {
+            try { await image.decode(); } catch { /* The loaded image is still usable. */ }
+          }
+          if (!viewer.open || image.src !== url || image.onload !== loaded) return;
           image.onload = image.onerror = null;
           placeholder.hidden = loading.hidden = true;
           image.hidden = false;
@@ -1082,7 +1094,7 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     request++;
     ready = false;
     image.onload = image.onerror = null;
-    placeholder.removeAttribute("src");
+    drag.placeholder.removeAttribute("src");
     resetSwipe();
     stopVideo();
     image.hidden = true;
@@ -1090,6 +1102,9 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     previews.clear();
     toggleInfo(false);
     links[current]?.scrollIntoView({block: "nearest"});
+  });
+  video.addEventListener("playing", () => {
+    if (!video.hidden && video.currentSrc === links[current].href) drag.placeholder.hidden = true;
   });
   video.addEventListener("loadedmetadata", () => {
     if (!viewer.open || video.hidden || !video.readyState || video.currentSrc !== links[current].href) return;
@@ -1101,7 +1116,7 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
   });
   function failPreview(movie) {
     ready = false;
-    image.hidden = video.hidden = placeholder.hidden = loading.hidden = true;
+    image.hidden = video.hidden = drag.placeholder.hidden = loading.hidden = true;
     error.textContent = movie
       ? localize("Cannot play the original in this browser.", "このブラウザでは原本を再生できません。")
       : localize("Could not load this preview.", "プレビューを読み込めませんでした。");
