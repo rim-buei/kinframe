@@ -487,7 +487,7 @@
       <strong translate="no">{{.Name}}</strong>
       {{template "album-dates" .}}
       {{with .CaptureDates}}
-      <span class="album-info album-counts">
+      <span class="album-counts">
         {{with .Photos}}<span role="img" aria-label="{{t "Photos"}} {{formatCount .}}" title="{{t "Photos"}}">{{template "icon" "cover"}}{{formatCount .}}</span>{{end}}
         {{with .Videos}}<span role="img" aria-label="{{t "Videos"}} {{formatCount .}}" title="{{t "Videos"}}">{{template "icon" "video"}}{{formatCount .}}</span>{{end}}
         {{if not (or .Photos .Videos)}}{{t "0 items"}}{{end}}
