@@ -229,8 +229,9 @@ summary:has(> .action-icon) { list-style: none; }
 }
 .album-counts > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .album-counts .action-icon { width: 1.15em; height: 1.15em; }
+.album-card img, .media-item > a, .video-tile, .trash-tile { aspect-ratio: 4/3; }
 .album-card img {
-  width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 10px;
+  width: 100%; object-fit: cover; border-radius: 10px;
   background: var(--soft);
 }
 .album-card:hover { text-decoration: none; }
@@ -343,7 +344,7 @@ input::file-selector-button { color: var(--ink); background: var(--paper); borde
 .trash-grid .trash-tile { position: relative; display: grid; place-items: center; grid-template-rows: minmax(0,1fr); grid-template-columns: minmax(0,1fr); }
 .trash-tile small { padding: 8px; text-align: center; }
 .trash-grid [data-delete] > summary, #photo-sheet [data-delete] > summary { color: var(--danger); padding: 12px; }
-.media-item > a, .video-tile, .trash-tile { display: block; background: var(--soft); aspect-ratio: 1; border-radius: 5px; overflow: hidden; }
+.media-item > a, .video-tile, .trash-tile { display: block; background: var(--soft); border-radius: 5px; overflow: hidden; }
 .media-item img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .video-tile span, .media-item figcaption > :is(time,strong) {
   position: absolute; left: 8px; bottom: 8px; color: white; background: #111b;
@@ -767,7 +768,7 @@ summary.member-line:hover strong { text-decoration: underline; }
 .trash-grid { margin-top: 22px; row-gap: 18px; }
 .trash-deadline { display: block; margin-top: 6px; color: var(--muted); font-size: .8125rem; }
 .album-trash { grid-template-columns: repeat(auto-fill,minmax(min(100%,245px),1fr)); gap: 28px 20px; }
-.album-trash .trash-tile { aspect-ratio: 4/3; border-radius: 10px; color: var(--muted); }
+.album-trash .trash-tile { border-radius: 10px; color: var(--muted); }
 .trash-caption { margin-top: 10px; overflow-wrap: anywhere; }
 .trash-caption strong { display: block; font: 600 1.125rem/1.4 var(--display); letter-spacing: var(--label-spacing); }
 .trash-caption small { display: block; margin-top: 3px; }
