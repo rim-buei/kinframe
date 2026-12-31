@@ -763,10 +763,10 @@ summary.member-line:hover strong { text-decoration: underline; }
   position: fixed; z-index: 3;
   right: max(16px, env(safe-area-inset-right));
   bottom: calc(16px + env(safe-area-inset-bottom));
-  width: 46px; height: 46px; padding: 0; border-radius: 50%;
+  width: 62px; height: 62px; padding: 0; border-radius: 50%;
   box-shadow: 0 2px 12px #1113, 0 0 0 1px #fff6;
 }
-#back-to-top .action-icon { width: 22px; height: 22px; }
+#back-to-top .action-icon { width: 30px; height: 30px; }
 #notice:not(:empty) ~ #back-to-top { visibility: hidden; }
 #notice:not(:empty) {
   position: fixed; z-index: 7; left: 50%; bottom: max(24px, env(safe-area-inset-bottom));
