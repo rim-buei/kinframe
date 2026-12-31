@@ -144,8 +144,7 @@
 </dialog>
 <main class="wrap {{if .Album.SK}}album{{else if .Space.SK}}space{{else}}spaces{{end}}" data-browse="{{.BrowseKey}}">
   {{if .LinksView}}
-    <a class="back" translate="no" href="{{.GalleryReturn}}">{{template "icon" "back"}}{{.Album.Name}}</a>
-    <h1>{{t "Sharing links"}}</h1>
+    {{template "list-title" .}}
     <p class="meta">{{t "Album links have no expiry. Selections expire after 14 days. Revoking a link does not change membership."}}</p>
     {{range .LinkGroups}}
     <section class="link-group">
@@ -163,7 +162,7 @@
       </div>
       <header>
         {{if .Full}}
-        <a href="{{$.Link}}{{.Code}}">{{t "View album"}}</a> <small>{{t "No expiry"}}</small>
+        <a href="{{$.Path}}&amp;from=links">{{t "View album"}}</a> <small>{{t "No expiry"}}</small>
         {{else}}
         <a href="{{$.Prefix}}/?space={{$.Space.SK}}&amp;album={{$.Album.SK}}&amp;set={{.Code}}&amp;from=links">{{t "View selection"}} · {{if eq lang "ja"}}作成時{{len .Items}}件{{else}}{{len .Items}} {{if eq (len .Items) 1}}item{{else}}items{{end}} at creation{{end}}</a>
         <small>{{template "expiry" .Expiry}}</small>
@@ -551,7 +550,7 @@
   <a class="back" translate="no" data-back-space href="{{$.Prefix}}/?space={{.Space.SK}}">{{template "icon" "back"}}{{.Space.Name}}</a>
   {{end}}
   <div class="stack share-tools">
-    {{if .Manage}}<a class="btn ghost" href="{{.ListBase "links"}}" aria-label="{{t "Manage sharing links"}}" title="{{t "Manage sharing links"}}">{{template "icon" "link"}}{{t "Sharing links"}}</a>{{end}}
+    {{if and .Manage (not .FromLinks)}}<a class="btn ghost" href="{{.ListBase "links"}}" aria-label="{{t "Manage sharing links"}}" title="{{t "Manage sharing links"}}">{{template "icon" "link"}}{{t "Sharing links"}}</a>{{end}}
     <button type="button" class="ghost" aria-expanded="false" aria-controls="share" data-share-toggle hidden>{{template "icon" "share"}}{{if .Selection}}{{t "Share selection"}}{{else}}{{t "Share album"}}{{end}}</button>
   </div>
 </div>
@@ -615,6 +614,7 @@
   <form method="get" action="{{.Prefix}}/">
     <input type="hidden" name="space" value="{{.Space.SK}}">
     <input type="hidden" name="album" value="{{.Album.SK}}">
+    {{if .FromLinks}}<input type="hidden" name="from" value="links">{{end}}
     <label>{{t "Media type"}}
       <select name="kind">
         <option value="">{{t "All"}}</option>
@@ -634,7 +634,7 @@
     <label>{{t "Taken through"}}<input type="date" name="end" min="0001-01-01" max="9999-12-31" value="{{.Filter.End}}"></label>
     <div class="stack">
       <button>{{t "Apply"}}</button>
-      {{if .Filter.Active}}<a class="outline" href="{{.Path}}">{{t "Clear filters"}}</a>{{end}}
+      {{if .Filter.Active}}<a class="outline" href="{{.Path}}{{if .FromLinks}}&amp;from=links{{end}}">{{t "Clear filters"}}</a>{{end}}
     </div>
   </form>
 </details>
@@ -743,7 +743,7 @@
 {{end}}
 {{template "media-grid" .}}
 {{if or $readable .CanShareSelection}}{{template "photo-sheet" .}}{{end}}
-  {{if .Selection}}<div class="pager"><a class="outline" href="{{.Path}}">{{t "View full album"}}{{template "icon" "forward"}}</a></div>{{end}}
+  {{if and .Selection .FromLinks}}<div class="pager"><a class="outline" href="{{.Path}}&amp;from=links">{{t "View full album"}}{{template "icon" "forward"}}</a></div>{{end}}
   <dialog class="viewer" data-total="{{.MediaTotal}}" data-offset="{{.MediaOffset}}" aria-label="{{t "Media viewer"}}">
     <div class="viewer-bar">
       <span aria-live="polite"></span>
@@ -879,13 +879,18 @@
   </dialog>
 {{end}}
 
+{{define "list-title"}}
+<div class="trail">
+  <a class="back" translate="no" {{if not .Album.SK}}data-back-space{{end}} href="{{.GalleryReturn}}">{{template "icon" "back"}}{{if .Album.SK}}{{.Album.Name}}{{else}}{{.Space.Name}}{{end}}</a>
+</div>
+<h1>{{if .LinksView}}{{t "Sharing links"}}{{else if .Album.SK}}{{t "Trash"}}{{else}}{{t "Album trash"}}{{end}}</h1>
+{{end}}
+
 {{define "trash"}}
-<a class="back" translate="no" {{if not .Album.SK}}data-back-space{{end}} href="{{.GalleryReturn}}">{{if .Album.SK}}{{.Album.Name}}{{else}}{{.Space.Name}}{{end}}</a>
+{{template "list-title" .}}
 {{if not .Album.SK}}
-<h1>{{t "Album trash"}}</h1>
 <p class="meta">{{t "Albums and their contents are permanently deleted after 30 days."}}</p>
 {{else}}
-<h1>{{t "Trash"}}</h1>
 <p class="meta">{{t "Photos and videos are permanently deleted after 30 days."}}</p>
 {{if and .Media (ne .Album.State "hot") (not .Album.Work)}}<p class="meta">{{t "Restore the album to recover or delete items."}}</p>{{end}}
 {{if .TrashJob.Work}}

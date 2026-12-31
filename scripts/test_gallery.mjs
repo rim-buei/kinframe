@@ -283,17 +283,20 @@ test("trash waits for retries and requires explicit completion", async () => {
   assert.equal(missing.link.hidden, false);
 });
 
-test("selection previews only restore gallery context on the management back link", () => {
+test("album and selection previews only restore gallery context on the management back link", () => {
   const storage = new Map();
   const base = "https://example.org/?album=A-one";
   const params = "&kind=photo&camera=model%3Ax&start=2026-01-01&end=2026-01-02&galleryAfter=M-one&after=H-one";
   const back = {href: base + "&view=links"};
   gallery({storage, globals: {location: new URL(back.href + params + "&extra=ignore")}});
-  const preview = base + "&set=abc&from=links";
-  const location = new URL(preview);
-  gallery({storage, elements: {"[data-back-links]": back}, globals: {location}});
-  assert.equal(back.href, base + "&view=links" + params);
-  assert.equal(location.href, preview);
+  for (const suffix of ["&set=abc", ""]) {
+    back.href = base + "&view=links";
+    const preview = base + suffix + "&from=links";
+    const location = new URL(preview);
+    gallery({storage, elements: {"[data-back-links]": back}, globals: {location}});
+    assert.equal(back.href, base + "&view=links" + params);
+    assert.equal(location.href, preview);
+  }
 });
 
 test("restore the same row only for matching gallery filters", async () => {

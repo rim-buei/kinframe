@@ -125,10 +125,11 @@ summary:has(> .action-icon) { list-style: none; }
 .menu :is(a,button):hover { background: var(--soft); text-decoration: none; }
 .menu button.danger { color: var(--danger); }
 .menu button.danger:hover { background: var(--danger-soft); }
-.back, .trail { font-size: 14px; color: var(--muted); margin-bottom: 18px; }
-.back { display: inline-flex; align-items: center; gap: 9px; }
-.trail { justify-content: space-between; }
-.trail .back { margin: 0; }
+.trail { justify-content: space-between; margin-bottom: 18px; min-height: 44px; }
+.trail .back {
+  display: inline-flex; align-items: center; gap: 9px; min-height: 44px;
+  font-size: 14px; color: var(--muted); overflow-wrap: anywhere;
+}
 .share-tools { margin-left: auto; justify-content: flex-end; }
 @media (max-width: 480px) {
   .share-tools { gap: 6px; }

@@ -24,6 +24,7 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 	ui.Path += "&album=" + al
 	view := q.Get("view")
 	if !q.Has("set") && (view == "" || view == "timeline" || view == "trash" || view == "links") {
+		ui.FromLinks = ui.Manage && q.Get("from") == "links" && view != "links"
 		ui.GalleryAfter = ui.After
 		if view == "trash" || view == "links" {
 			ui.GalleryAfter = q.Get("galleryAfter")

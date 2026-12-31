@@ -634,7 +634,7 @@ func TestCloudWorkflow(t *testing.T) {
 	fullAlbum := `class="back" href="` + strings.ReplaceAll(albumURL, "&", "&amp;") + `"`
 	if !strings.Contains(selectedHTML, "This cover is outside the selection.") ||
 		!strings.Contains(selectedHTML, "Showing only the 2 items shared from this album.") ||
-		!strings.Contains(selectedHTML, fullAlbum) || !strings.Contains(selectedHTML, "View full album") {
+		!strings.Contains(selectedHTML, fullAlbum) || strings.Count(selectedHTML, "View full album") != 1 {
 		t.Fatal("missing selection context or original album link")
 	}
 	if strings.Contains(selectedHTML, "trip.jpg") || !strings.Contains(selectedHTML, "second.jpg") || strings.Index(selectedHTML, "first.jpg") < strings.Index(selectedHTML, "second.jpg") {
@@ -665,6 +665,14 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("selection lifetime", delta)
 	}
 	linksHTML := request(albumURL+"&view=links", "", "owner", 200).Body.String()
+	if !strings.Contains(linksHTML, strings.ReplaceAll(albumURL, "&", "&amp;")+"&amp;from=links") {
+		t.Fatal("missing album preview from management")
+	}
+	previewHTML := request(albumURL+"&from=links", "", "owner", 200).Body.String()
+	if !strings.Contains(previewHTML, "data-back-links") || strings.Contains(previewHTML, "Manage sharing links") ||
+		!strings.Contains(previewHTML, `data-share="`+strings.ReplaceAll(albumURL, "&", "&amp;")+`"`) {
+		t.Fatal("incorrect management return path or shared URL")
+	}
 	expiryMarkup := `This view expires on <time data-expiry datetime="` + savedLink.Expiry().Format("2006-01-02T15:04:05Z") + `">`
 	if !strings.Contains(selectedHTML, expiryMarkup) || !strings.Contains(linksHTML, expiryMarkup) || strings.Contains(landing, "data-expiry") {
 		t.Fatal("incorrect selection expiry display")

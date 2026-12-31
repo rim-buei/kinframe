@@ -113,10 +113,13 @@ func (counts cameraCounts) options(selected string) []cameraOption {
 
 // Keep filters out of media, share and settings URLs.
 func (ui screen) GalleryPath() string {
-	if !ui.Filter.Active() {
+	q := url.Values{}
+	if ui.FromLinks && ui.Selection == "" {
+		q.Set("from", "links")
+	}
+	if !ui.Filter.Active() && len(q) == 0 {
 		return ui.Path
 	}
-	q := url.Values{}
 	for k, v := range map[string]string{"kind": ui.Filter.Kind, "camera": ui.Filter.Camera, "start": ui.Filter.Start, "end": ui.Filter.End} {
 		if v != "" {
 			q.Set(k, v)
