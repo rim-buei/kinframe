@@ -46,3 +46,19 @@ func (ui screen) CanEditMetadata() bool {
 func (al album) OriginalsAvailable() bool {
 	return al.State == stateHot || (al.State == stateGlacier && al.ArchiveClass == storage.ClassInstant)
 }
+
+// Both operations use the same recoverable failure state. Older records
+// did not identify which transition failed.
+func (al album) StorageStatus() string {
+	if al.State != stateFailed {
+		return al.State
+	}
+	switch al.FailedTransition {
+	case stateArchiving:
+		return "Archive failed"
+	case stateRestoring:
+		return "Restore failed"
+	default:
+		return "Storage change failed"
+	}
+}

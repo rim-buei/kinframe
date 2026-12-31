@@ -257,7 +257,7 @@ test("a pending entry does not block older previews on the next page", async () 
 
 test("background operations back off, notify on completion and reveal refresh on error", async () => {
   for (const [job,done,action] of [["archiving","glacier","archive-done"],["restoring","hot","restore-done"],
-    ["export","available","zip-done"],["trash",[204,"deleted"],"trash-done"],["export","failed","job-failed"]]) {
+    ["export","available","zip-done"],["trash",[204,"deleted"],"trash-done"],["export","failed","export-failed"]]) {
     const p = jobPanel(job,[job==="trash"?202:job,done]);
     assert.equal(p.link.hidden,true);
     await p.tick();
@@ -269,6 +269,22 @@ test("background operations back off, notify on completion and reveal refresh on
   await p.tick();
   assert.equal(p.link.hidden,false);
   assert.equal(p.result().target,undefined);
+});
+
+test("job failures name the operation both during editing and after redirect", async () => {
+  for (const [job, state, label] of [
+    ["archiving","failed",/archive originals/], ["restoring","failed",/restore originals/],
+    ["trash",[204,"failed"],/emptying trash/], ["export","failed",/ZIP file/],
+    ["previews",{"M-02":"failed","M-01":"ready"},/imported/]
+  ]) {
+    const p = jobPanel(job, [state]);
+    p.edit(true);
+    await p.tick();
+    assert.match(p.label.textContent, label);
+    p.edit(false);
+    await p.tick();
+    assert.equal(p.result().receipt.action, job + "-failed");
+  }
 });
 
 test("trash waits for retries and requires explicit completion", async () => {

@@ -61,6 +61,7 @@ type album struct {
 	CaptureDates      *captureDates `dynamodbav:",omitempty"`
 	Auto              archivePolicy `dynamodbav:",omitempty"`
 	LastMediaChangeAt int64         `dynamodbav:",omitempty"`
+	FailedTransition  string        `dynamodbav:",omitempty"`
 	ArchiveClass      string        `dynamodbav:",omitempty"`
 	UpdatedAt         int64         `dynamodbav:",omitempty"`
 	task
@@ -99,6 +100,10 @@ type exportJob struct {
 }
 
 func (r *album) finish(state string) {
+	r.FailedTransition = ""
+	if state == stateFailed && (r.State == stateArchiving || r.State == stateRestoring) {
+		r.FailedTransition = r.State
+	}
 	r.Waiting = false
 	r.Cursor = ""
 	r.task.finish(state)

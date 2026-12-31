@@ -181,8 +181,18 @@ function prepareReceipt(action, counts) {
   }
 }
 
+const jobErrors = {
+  "archiving-failed": localize("Could not archive originals.", "原本のアーカイブに失敗しました。"),
+  "restoring-failed": localize("Could not restore originals.", "原本の復元に失敗しました。"),
+  "export-failed": localize("Could not create the ZIP file.", "ZIP の作成に失敗しました。"),
+  "previews-failed": localize("Some files could not be imported.", "取り込めなかったファイルがあります。"),
+  "trash-failed": localize("Could not finish emptying trash.", "ゴミ箱を空にできませんでした。"),
+  "trash-partial": localize("Some items could not be deleted.", "削除できなかった項目があります。"),
+};
+
 (() => {
   const messages = {
+    ...jobErrors,
     pin: localize("Album pinned for everyone.", "全員の一覧にピン留めしました。"),
     unpin: localize("Album unpinned for everyone.", "全員の一覧からピン留めを解除しました。"),
     "set-cover": localize("Cover updated.", "カバーを変更しました。"),
@@ -212,11 +222,9 @@ function prepareReceipt(action, counts) {
     "archive-done": localize("Originals archived.", "原本をアーカイブしました。"),
     "restore-done": localize("Originals restored.", "原本を復元しました。"),
     "trash-done": localize("Trash items deleted.", "対象の項目を完全に削除しました。"),
-    "trash-partial": localize("Some items could not be deleted.", "削除できなかった項目があります。"),
     "zip-done": localize("ZIP ready to download.", "ZIP をダウンロードできます。"),
     "previews-done": localize("Preview processing finished.", "プレビューの処理が完了しました。"),
     "interrupted": localize("Some uploads were interrupted.", "中断されたアップロードがあります。"),
-    "job-failed": localize("Processing failed. Check the status.", "処理に失敗しました。状態をご確認ください。"),
   };
   bindSettings(messages);
   document.addEventListener("submit", event => {
@@ -361,13 +369,13 @@ if ("IntersectionObserver" in window) watchThumbnails();
         if (result.status !== 204) throw Error("Unexpected status");
         if (state === "deleted") return "trash-done";
         if (state === "partial") return "trash-partial";
-        if (state === "failed") return "job-failed";
+        if (state === "failed") return job + "-failed";
         throw Error("Unknown trash status");
       }
       const state = await result.json();
       if (job !== "previews") {
         if (state === job) return;
-        if (state === "failed") return "job-failed";
+        if (state === "failed") return job + "-failed";
         if (state === "glacier") return "archive-done";
         if (state === "hot") return "restore-done";
         if (state === "available") return "zip-done";
@@ -386,7 +394,7 @@ if ("IntersectionObserver" in window) watchThumbnails();
         if (["failed","purging","purge-failed"].includes(status)) failed++;
       }
       if (!pending.size) {
-        if (failed) return "job-failed";
+        if (failed) return job + "-failed";
         if (interrupted) return "interrupted";
         return imported + duplicates ? "upload" : "previews-done";
       }
@@ -399,9 +407,8 @@ if ("IntersectionObserver" in window) watchThumbnails();
       if (navigating) return;
       if (editing()) {
         panel.classList.add("settled");
-        panel.querySelector("span").textContent = action === "job-failed" || action === "trash-partial"
-          ? localize("Processing failed.", "処理に失敗しました。")
-          : localize("Results ready.", "処理結果を確認できます。");
+        panel.querySelector("span").textContent = jobErrors[action] ||
+          localize("Results ready.", "処理結果を確認できます。");
         setTimeout(() => finish(action), 1500);
         return;
       }
@@ -1403,7 +1410,8 @@ function dayTarget(total, count, remaining) {
     refreshGroups();
     form.querySelector("output strong").textContent = localize(count + " selected", count + "件選択中");
     form.querySelector("output small").textContent = formatBytes(checked.reduce((sum, input) => sum + Number(input.dataset.size), 0)) +
-      localize(" · " + (limit - count) + " more allowed", " · あと" + (limit - count) + "件選択可能");
+      (count === limit ? localize(" · Limit reached", " · 選択上限です")
+        : localize(" · " + (limit - count) + " more allowed", " · あと" + (limit - count) + "件選択可能"));
     closeMenu();
     form.dispatchEvent(new CustomEvent("items-selected", {detail: checked}));
     preview(false);

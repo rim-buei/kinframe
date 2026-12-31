@@ -368,7 +368,7 @@
   {{if eq .Album.State "glacier"}}
   {{template "archive-summary" .Album}}
   {{else if .Album.Work}}<p class="meta">{{if eq .Album.State "archiving"}}S3 Standard → {{.Album.ArchiveOption.Name}}{{else}}{{.Album.ArchiveOption.Name}} → S3 Standard{{end}}</p>
-  {{else}}<p>{{t .Album.State}}</p>{{end}}
+  {{else}}<p>{{t .Album.StorageStatus}}</p>{{end}}
   {{if and (not .Busy) (not .Album.Work) (or (eq .Album.State "glacier") (eq .Album.State "failed"))}}
   <form method="post" data-confirm="{{t "Return all originals to S3 Standard. Retrieval and early deletion charges may apply."}}">
     <p class="meta">{{t "Return all originals to S3 Standard. Retrieval and early deletion charges may apply."}}</p>
@@ -528,7 +528,7 @@
       {{end}}
       {{if eq .State "glacier"}}
       <span class="state" title="{{.ArchiveOption.Name}}">{{template "icon" "archive"}}{{template "archive-access" .}}</span>
-      {{else if ne .State "hot"}}<span class="state">{{t .State}}</span>{{end}}
+      {{else if ne .State "hot"}}<span class="state">{{t .StorageStatus}}</span>{{end}}
       {{if .Pinned}}<span class="album-pin" role="img" aria-label="{{t "Pinned"}}" title="{{t "Pinned"}}">{{template "icon" "pin"}}</span>{{end}}
     </a>
     </div>
@@ -579,7 +579,7 @@
     {{end}}
     {{if eq .Album.State "glacier"}}
     {{template "archive-summary" .Album}}
-    {{else if and (not $hot) (not .Album.Work)}}<p class="meta">{{t "Storage status"}} · {{t .Album.State}} · {{t "Preview only"}}</p>{{end}}
+    {{else if and (not $hot) (not .Album.Work)}}<p class="meta">{{t "Storage status"}} · {{t .Album.StorageStatus}} · {{t "Preview only"}}</p>{{end}}
   </div>
   {{if and .Edit $hot}}
   <details class="upload" name="album-tools">
@@ -604,7 +604,7 @@
 </div>
 {{if .ExportURL}}<a class="zip-export btn" href="{{.ExportURL}}">{{template "icon" "download"}}{{t "Download ZIP"}}</a>
 {{else if eq .ExportState "export"}}<p class="zip-export flash job" role="status" data-job="export"><span>{{t "Preparing ZIP"}}…</span> <a href="">{{t "Refresh status"}}</a></p>
-{{else if .ExportState}}<p class="zip-export flash flash-err">{{t "Export failed"}}</p>{{end}}
+{{else if .ExportState}}<p class="zip-export flash flash-err">{{t "ZIP export failed"}}</p>{{end}}
 {{if .Album.Work}}<p class="flash job" role="status" data-job="{{.Album.State}}"><span>{{if eq .Album.State "archiving"}}{{t "Archiving originals…"}}{{else}}{{t "Restoring originals…"}}{{end}} {{t "Preview only"}}</span> <a href="">{{t "Refresh status"}}</a></p>{{end}}
 {{if .PendingUploads}}<p class="flash job" role="status" data-job="previews" data-pending="{{range .PendingUploads}}{{.}} {{end}}"><span>{{t "Preparing previews"}} (<b>{{formatInt (len .PendingUploads)}}</b>)</span> <a href="">{{t "Refresh status"}}</a></p>{{end}}
 </div>
@@ -863,7 +863,7 @@
 {{if .Edit}}
 {{range .Media}}
   {{if or (eq .State "uploading") (eq .State "failed")}}
-  <article class="removed" data-key="{{.SK}}"><span translate="no">{{.Name}}</span> · {{t .State}}
+  <article class="removed" data-key="{{.SK}}"><span translate="no">{{.Name}}</span> · {{if eq .State "failed"}}{{t "Import failed"}}{{else}}{{t .State}}{{end}}
     {{if and $.Manage (ne .State "uploading")}}
     <form method="post"><input type="hidden" name="item" value="{{.SK}}"><button class="danger" name="action" value="cleanup" data-subject="{{.Name}}" data-confirm="{{t "Permanent deletion cannot be undone."}}">{{template "icon" "trash"}}{{t "Remove failed item"}}</button></form>
     {{end}}
@@ -931,7 +931,7 @@
     </div>
     <div class="trash-caption">
       <strong translate="no">{{.Name}}</strong>
-      {{if eq .State "delete-failed"}}<small class="flash-err">{{t "Deletion failed"}}</small>{{else}}{{template "trash-deadline" .}}{{end}}
+      {{if eq .State "delete-failed"}}<small class="flash-err">{{t "Album deletion failed"}}</small>{{else}}{{template "trash-deadline" .}}{{end}}
     </div>
     {{if or .DaysLeft $.Manage}}
     <details class="photo-actions" name="photo-actions">
@@ -967,7 +967,7 @@
       {{if eq .State "trash"}}
       <img loading="lazy" translate="no" alt="{{.Name}}" src="{{$.Path}}&amp;file={{.SK}}&amp;view=thumb">
       {{if eq .Kind "video"}}<span>{{template "icon" "play"}}{{t "Video"}}</span>{{end}}
-      {{else if $processing}}{{template "icon" "trash"}}{{else}}<small>{{t "Deletion failed"}}</small>{{end}}
+      {{else if $processing}}{{template "icon" "trash"}}{{else}}<small>{{t "File deletion failed"}}</small>{{end}}
     </div>
     {{$recover := and (eq .State "trash") .DaysLeft (eq $.Album.State "hot")}}
     {{$retry := and (eq .State "purge-failed") $.Manage}}

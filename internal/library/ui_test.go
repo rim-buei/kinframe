@@ -563,7 +563,7 @@ func TestTrashMenusRequireAnAction(t *testing.T) {
 		{stateTrash, stateHot, "", "Recover", false, true},
 		{stateTrash, stateGlacier, "", "1 day left", true, false},
 		{stateTrash, stateHot, workPending, "Processing", true, false},
-		{statePurgeFailed, stateHot, "", "Deletion failed", false, false},
+		{statePurgeFailed, stateHot, "", "File deletion failed", false, false},
 		{statePurgeFailed, stateHot, "", "Retry deletion", true, true},
 	} {
 		ui := screen{Album: album{task: task{metadata: metadata{SK: "A-one"}, State: tc.album}}, Manage: tc.manage,
