@@ -194,6 +194,7 @@ function jobPanel(job, replies) {
       requests.push(new URL(url));
       const reply = replies.shift();
       if (!reply) throw Error();
+      if (Array.isArray(reply)) return {ok:true, status:reply[0], headers:new Headers({"X-Job-State":reply[1]})};
       return {ok:true, json:async()=>reply, status:reply, headers:new Headers()};
     }
   }});
@@ -232,7 +233,7 @@ test("a pending entry does not block older previews on the next page", async () 
 
 test("background operations back off, notify on completion and reveal refresh on error", async () => {
   for (const [job,done,action] of [["archiving","glacier","archive-done"],["restoring","hot","restore-done"],
-    ["export","available","zip-done"],["trash",204,"trash-done"],["export","failed","job-failed"]]) {
+    ["export","available","zip-done"],["trash",[204,"deleted"],"trash-done"],["export","failed","job-failed"]]) {
     const p = jobPanel(job,[job==="trash"?202:job,done]);
     assert.equal(p.link.hidden,true);
     await p.tick();
@@ -244,6 +245,19 @@ test("background operations back off, notify on completion and reveal refresh on
   await p.tick();
   assert.equal(p.link.hidden,false);
   assert.equal(p.result().target,undefined);
+});
+
+test("trash waits for retries and requires explicit completion", async () => {
+  const p = jobPanel("trash", [[202,"retrying"], [204,"partial"]]);
+  await p.tick();
+  assert.match(p.label.textContent, /Retrying/);
+  assert.equal(p.result().target, undefined);
+  await p.tick();
+  assert.equal(p.result().receipt.action, "trash-partial");
+  const missing = jobPanel("trash", [204]);
+  await missing.tick();
+  assert.equal(missing.result().target, undefined);
+  assert.equal(missing.link.hidden, false);
 });
 
 test("selection previews only restore gallery context on the management back link", () => {

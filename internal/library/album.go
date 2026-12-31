@@ -137,8 +137,8 @@ func (a *app) albumPage(w http.ResponseWriter, r *http.Request, ui screen, al, a
 		}
 		ui.TrashJob = job
 		if q.Get("part") == "status" {
-			if job.State == stateFailed {
-				w.Header().Set("X-Job-State", stateFailed)
+			if job.State != "" {
+				w.Header().Set("X-Job-State", job.Status())
 			}
 			if job.Work != "" {
 				w.WriteHeader(http.StatusAccepted)

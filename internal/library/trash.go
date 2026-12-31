@@ -59,14 +59,26 @@ const emptyTrashKey = "empty-trash"
 
 type trashJob struct {
 	task
-	ThroughRev int64
-	Cursor     string
+	ThroughRev                            int64
+	Cursor                                string
+	Verifying, Waiting, Retrying, Partial bool
+}
+
+func (job trashJob) Status() string {
+	switch {
+	case job.State == stateFailed && job.Partial:
+		return "partial"
+	case job.Work != "" && job.Retrying:
+		return "retrying"
+	default:
+		return job.State
+	}
 }
 
 func (ui screen) CanEmptyTrash() bool {
 	job := trashJob{ThroughRev: ui.Album.Rev}
 	return ui.Manage && ui.Album.State == stateHot && ui.TrashJob.Work == "" &&
-		(ui.TrashJob.State == stateFailed || slices.ContainsFunc(ui.Media, job.Includes))
+		slices.ContainsFunc(ui.Media, job.Includes)
 }
 
 func (a *app) emptyTrash(w http.ResponseWriter, r *http.Request, ui screen) error {
@@ -126,17 +138,43 @@ func (a *app) emptyTrashPage(ctx context.Context, job *trashJob) error {
 			next = rows[i-1].SK
 			break
 		}
-		if !job.Includes(m) {
+		// Each empty operation advances the album revision. Record its cutoff
+		// with the child claim, so replaying a page never resets a child's
+		// retry budget or includes unrelated purges.
+		if m.PurgeBatch != 0 && m.PurgeBatch == job.ThroughRev {
+			if job.Verifying && m.State != stateDeleted {
+				if m.State == statePurging && m.Work == workPending {
+					job.Waiting = true
+				} else {
+					job.Partial = true
+				}
+			}
 			continue
 		}
+		if job.Verifying || !job.Includes(m) {
+			continue
+		}
+		m.PurgeBatch = job.ThroughRev
 		if err := a.purgeMedia(ctx, m); err != nil {
 			return err
 		}
 	}
 	job.Cursor = next
-	if next != "" {
+	switch {
+	case next != "":
 		job.schedule(0)
-	} else {
+	case !job.Verifying:
+		// A successful runStep may have persisted a retry. Check all pages
+		// with consistent reads before reporting completion.
+		job.Verifying = true
+		job.schedule(0)
+	case job.Waiting:
+		job.Retrying = true
+		job.Waiting, job.Partial = false, false
+		job.schedule(120)
+	case job.Partial:
+		job.finish(stateFailed)
+	default:
 		job.finish(stateDeleted)
 		job.Expires = now() + 3600
 	}

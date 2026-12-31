@@ -75,7 +75,7 @@ type mediaItem struct {
 	Duplicate bool           `dynamodbav:",omitempty"`
 	Details   *media.Details `dynamodbav:",omitempty"`
 	task
-	TrashRev                                        int64 `dynamodbav:",omitempty"`
+	TrashRev, PurgeBatch                            int64 `dynamodbav:",omitempty"`
 	Album, User, Name, Kind, MIME, Captured, SHA256 string
 	CapturedOverride                                string `dynamodbav:",omitempty"`
 	Size, PreviewBytes                              int64

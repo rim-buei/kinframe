@@ -863,9 +863,10 @@
 <p class="meta">{{t "Photos and videos are permanently deleted after 30 days."}}</p>
 {{if and .Media (ne .Album.State "hot") (not .Album.Work)}}<p class="meta">{{t "Restore the album to recover or delete items."}}</p>{{end}}
 {{if .TrashJob.Work}}
-<p class="flash job" role="status" data-job="trash"><span>{{t "Emptying trash…"}}</span> <a href="{{.ListBase "trash"}}">{{t "Refresh status"}}</a></p>
+<p class="flash job" role="status" data-job="trash"><span>{{if .TrashJob.Retrying}}{{t "Retrying pending deletions…"}}{{else}}{{t "Emptying trash…"}}{{end}}</span> <a href="{{.ListBase "trash"}}">{{t "Refresh status"}}</a></p>
 {{else if .CanEmptyTrash}}
-{{if eq .TrashJob.State "failed"}}<p class="flash flash-err" role="alert">{{t "Could not finish emptying trash. Please try again."}}</p>{{end}}
+{{if eq .TrashJob.Status "partial"}}<p class="flash flash-err" role="alert">{{t "Some items could not be deleted. Please try again."}}</p>
+{{else if eq .TrashJob.State "failed"}}<p class="flash flash-err" role="alert">{{t "Could not finish emptying trash. Please try again."}}</p>{{end}}
 <details class="empty-trash" data-delete data-subject="{{.Album.Name}}">
   <summary class="outline danger">{{template "icon" "trash"}}{{t "Empty trash"}}</summary>
   <form method="post">
@@ -879,7 +880,7 @@
 {{if or .Media .Albums}}
 {{template "trash-grid" .}}
 {{template "photo-sheet" .}}
-{{else}}
+{{else if not .TrashJob.Work}}
   <p class="empty">{{template "icon" "trash"}}{{if .After}}{{t "No deleted items on this page."}}{{else if not .Album.SK}}{{t "No deleted albums."}}{{else}}{{t "No deleted items."}}{{end}}</p>
 {{end}}
 {{end}}

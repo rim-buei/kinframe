@@ -338,6 +338,18 @@ func TestEmptyTrash(t *testing.T) {
 	ui.Album.State = stateHot
 	ui.TrashJob = trashJob{task: task{Work: workPending}, ThroughRev: 8}
 	render(false)
+	ui.Media = nil
+	ui.TrashJob.Retrying = true
+	var out bytes.Buffer
+	if err := japanesePage.Execute(&out, ui); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "未完了の項目の削除を再試行") || strings.Contains(out.String(), `class="empty"`) {
+		t.Error("retrying trash should not show an empty state")
+	}
+	ui.TrashJob.finish(stateFailed)
+	ui.TrashJob.Partial = true
+	render(false) // The failed item has already been retried individually.
 }
 
 func TestTrashCutoff(t *testing.T) {

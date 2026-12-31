@@ -190,7 +190,8 @@ function prepareReceipt(action, counts) {
     upload: importMessage(),
     "archive-done": localize("Originals archived.", "原本をアーカイブしました。"),
     "restore-done": localize("Originals restored.", "原本を復元しました。"),
-    "trash-done": localize("Trash emptied.", "ゴミ箱を空にしました。"),
+    "trash-done": localize("Trash items deleted.", "対象の項目を完全に削除しました。"),
+    "trash-partial": localize("Some items could not be deleted.", "削除できなかった項目があります。"),
     "zip-done": localize("ZIP ready to download.", "ZIP をダウンロードできます。"),
     "previews-done": localize("Preview processing finished.", "プレビューの処理が完了しました。"),
     "interrupted": localize("Some uploads were interrupted.", "中断されたアップロードがあります。"),
@@ -323,9 +324,17 @@ if ("IntersectionObserver" in window) watchThumbnails();
       const result = await fetch(url, {redirect:"error", cache:"no-store", signal:AbortSignal.timeout?.(15000)});
       if (!result.ok) throw Error("Status unavailable");
       if (job === "trash") {
-        if (result.status === 202) return;
+        const state = result.headers.get("X-Job-State");
+        if (result.status === 202) {
+          if (state === "retrying") panel.querySelector("span").textContent =
+            localize("Retrying pending deletions…", "未完了の項目の削除を再試行しています…");
+          return;
+        }
         if (result.status !== 204) throw Error("Unexpected status");
-        return result.headers.get("X-Job-State") === "failed" ? "job-failed" : "trash-done";
+        if (state === "deleted") return "trash-done";
+        if (state === "partial") return "trash-partial";
+        if (state === "failed") return "job-failed";
+        throw Error("Unknown trash status");
       }
       const state = await result.json();
       if (job !== "previews") {
@@ -362,7 +371,7 @@ if ("IntersectionObserver" in window) watchThumbnails();
       if (navigating) return;
       if (editing()) {
         panel.classList.add("settled");
-        panel.querySelector("span").textContent = action === "job-failed"
+        panel.querySelector("span").textContent = action === "job-failed" || action === "trash-partial"
           ? localize("Processing failed.", "処理に失敗しました。")
           : localize("Results ready.", "処理結果を確認できます。");
         setTimeout(() => finish(action), 1500);

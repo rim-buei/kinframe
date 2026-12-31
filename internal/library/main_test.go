@@ -1190,6 +1190,48 @@ func TestCloudWorkflow(t *testing.T) {
 		if strings.Contains(body, `rel="next"`) || !strings.Contains(body, "No deleted items.") {
 			t.Fatal("empty trash should not have a next page")
 		}
+
+		// Replay a page after one child scheduled a retry and another
+		// exhausted its budget on a different query page.
+		pending := mediaItem{task: task{metadata: metadata{PK: pk, SK: "M-zz"}, Space: m.Space, State: stateTrash}}
+		failed := mediaItem{task: task{metadata: metadata{PK: pk, SK: "M-early"}, Space: m.Space, State: stateTrash}}
+		check(a.save(ctx, pending, failed))
+		start := func() trashJob {
+			al, err := get[album](ctx, &a, m.Space, pk)
+			check(err)
+			request(trash, fmt.Sprintf("action=empty-trash&confirm=%d", al.Rev), "owner", 303)
+			j, err := get[trashJob](ctx, &a, pk, emptyTrashKey)
+			check(err)
+			return j
+		}
+		job = start()
+		pending.Rev++
+		failed.Rev++
+		pending.PurgeBatch, failed.PurgeBatch = job.ThroughRev, job.ThroughRev
+		pending.State, failed.State = statePurging, statePurgeFailed
+		pending.schedule(3600)
+		check(a.save(ctx, pending, failed))
+		run(pk, emptyTrashKey)
+		if request(trash+"&part=status", "", "owner", 202).Header().Get("X-Job-State") != "retrying" {
+			t.Fatal("reported completion before child retry")
+		}
+		pending.Rev++
+		pending.schedule(0)
+		check(a.save(ctx, pending))
+		run(pk, pending.SK)
+		job, err = get[trashJob](ctx, &a, pk, emptyTrashKey)
+		check(err)
+		job.schedule(0)
+		check(a.save(ctx, job))
+		run(pk, emptyTrashKey)
+		if request(trash+"&part=status", "", "owner", 204).Header().Get("X-Job-State") != "partial" {
+			t.Fatal("missed child failure")
+		}
+		start()
+		run(pk, emptyTrashKey)
+		if request(trash+"&part=status", "", "owner", 204).Header().Get("X-Job-State") != stateDeleted {
+			t.Fatal("retry did not complete")
+		}
 	})
 }
 
