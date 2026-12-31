@@ -775,11 +775,10 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     reset();
     if (step) commit(step, poster);
   }
-  function move(dx) {
+  function move(dx, step = -Math.sign(dx)) {
     if (reducedMotion.matches) return;
     setDragging(true);
     if (!distance) distance = stage.getBoundingClientRect().width + 8;
-    const step = -Math.sign(dx);
     if (step && side !== step) {
       const id = ++revision;
       neighbor.hidden = true;
@@ -795,7 +794,18 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     const shift = side ? Math.min(distance, Math.abs(dx)) : Math.min(32, Math.abs(dx) * 0.2);
     strip.style.transform = translate(Math.sign(dx) * shift);
   }
-  function release(step) {
+  function slide(step) {
+    if (reducedMotion.matches || !strip.animate) return false;
+    move(0, step);
+    // Offscreen lazy thumbnails may not be loaded. Avoid sliding in an empty frame.
+    if (neighbor.hidden) {
+      reset();
+      return false;
+    }
+    release(step, true);
+    return true;
+  }
+  function release(step, full = false) {
     if (reducedMotion.matches || !distance || !strip.animate || (step && step !== side)) {
       reset();
       if (step) commit(step);
@@ -804,11 +814,12 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     destination = step;
     const end = translate(-step * distance);
     animation = strip.animate([{transform: strip.style.transform}, {transform: end}],
-      {duration: step ? 180 : 140, easing: "ease-out", fill: "forwards"});
+      {duration: full ? 230 : step ? 180 : 140,
+       easing: full ? "cubic-bezier(.22,.61,.36,1)" : "ease-out", fill: "forwards"});
     const id = revision;
     animation.onfinish = () => { if (revision === id) finish(); };
   }
-  return {move, release, finish, reset};
+  return {move, release, slide, finish, reset};
 }
 
 (() => {
@@ -918,9 +929,9 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
   const placeholder = stage.querySelector(".viewer-placeholder");
   const retry = stage.querySelector("[data-retry]");
   const loading = stage.querySelector("[data-loading]");
-  let dragging = false, paging = false, ready = false, transition;
+  let dragging = false, paging = false, ready = false;
   function updateActions() {
-    const locked = !ready || dragging || paging || !!transition;
+    const locked = !ready || dragging || paging;
     if (save) save.disabled = locked;
     if (trash) trash.querySelector("button").disabled = locked;
   }
@@ -934,7 +945,6 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     const index = current + step;
     const link = links[index];
     if (!link) return false;
-    cancelTransition();
     previews.peek(index, display);
     return true;
   }, (step, poster) => show(current + step, {poster}), active => {
@@ -946,29 +956,10 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     cancelGesture();
     drag.reset();
   }
-  reducedMotion.addEventListener?.("change", resetSwipe);
-  function cancelTransition() {
-    transition?.cancel();
-    transition = null;
-    updateActions();
-  }
-  reducedMotion.addEventListener?.("change", cancelTransition);
-  function enter(media, direction) {
-    if (!direction || reducedMotion.matches || !viewer.open || media.hidden) return;
-    transition = media.animate?.([
-      {transform: `translateX(${direction * 36}px)`, opacity: 0.8},
-      {transform: "translateX(0)", opacity: 1}
-    ], {duration: 160, easing: "ease-out"});
-    if (transition) {
-      const motion = transition;
-      motion.onfinish = () => {
-        if (motion !== transition) return;
-        transition = null;
-        updateActions();
-      };
-      updateActions();
-    }
-  }
+  reducedMotion.addEventListener?.("change", () => {
+    drag.finish();
+    resetSwipe();
+  });
   function updatePosition() {
     const more = timeline?.hasMore();
     const loaded = offset + links.length;
@@ -988,13 +979,13 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     }
   }
   function navigate(direction) {
+    drag.finish();
     show(current + direction, {direction});
   }
   async function show(index, {play = false, direction = 0, poster = ""} = {}) {
     const id = ++request;
     paging = false;
     resetSwipe();
-    cancelTransition();
     if (index < 0) return crossPage(prev, "view-last");
     while (index >= links.length && timeline?.hasMore()) {
       paging = true;
@@ -1010,6 +1001,10 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
       }
     }
     if (index >= links.length) return updatePosition();
+    if (direction && drag.slide(direction)) {
+      video.pause();
+      return;
+    }
     ready = false;
     updateActions();
     image.onload = image.onerror = null;
@@ -1048,7 +1043,6 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
           placeholder.hidden = loading.hidden = true;
           image.hidden = false;
           ready = true;
-          enter(image, direction);
           updateActions();
         };
         image.onerror = () => {
@@ -1062,7 +1056,6 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     if (movie) {
       video.src = link.href;
       // The poster is visible independently of video metadata or playback.
-      enter(video, direction);
       if (play) video.play().catch(() => {
         // Native controls remain available if the browser blocks autoplay.
       });
@@ -1091,7 +1084,6 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     image.onload = image.onerror = null;
     placeholder.removeAttribute("src");
     resetSwipe();
-    cancelTransition();
     stopVideo();
     image.hidden = true;
     image.removeAttribute("src");
@@ -1109,7 +1101,6 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
   });
   function failPreview(movie) {
     ready = false;
-    cancelTransition();
     image.hidden = video.hidden = placeholder.hidden = loading.hidden = true;
     error.textContent = movie
       ? localize("Cannot play the original in this browser.", "このブラウザでは原本を再生できません。")
@@ -1130,8 +1121,12 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
       event.preventDefault();
       show(event.key === "Home" ? 0 : links.length - 1);
     }
-    if (event.key === "ArrowLeft") navigate(-1);
-    if (event.key === "ArrowRight") navigate(1);
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      // Holding a key should advance one complete frame at a time.
+      if (event.repeat && (dragging || paging)) return;
+      navigate(event.key === "ArrowLeft" ? -1 : 1);
+    }
   });
   if (links.length && ["#view-first", "#view-last"].includes(location.hash)) {
     viewer.showModal();

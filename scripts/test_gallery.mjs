@@ -490,13 +490,16 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
       });
     }
     const image = medium(false), video = medium(true);
+    const strip = Object.assign(medium(false), {style: {}});
+    const neighbor = Object.assign(medium(false), {style: {}});
     const next = {dataset: {step: "1"}};
     const stage = Object.assign(new EventTarget(), {querySelector: () => ({style: {}, removeAttribute() {}})});
     const save = {querySelector: () => ({})}, remove = {}, input = {}, retry = {}, thumb = {};
     const trash = Object.assign(new EventTarget(), {dataset: {}, querySelector: key => key === "input" ? input : remove});
     const parts = {"[data-save-current]": save, "[data-viewer-trash]": trash, ".photo-stage": stage, img: image, video, "[aria-live]": {}, "[role=alert]": {}, "[data-close]": {},
       "[data-info]": {setAttribute() {}}, ".photo-info": {hidden: true, querySelector() {}}};
-    stage.querySelector = key => key === "[data-retry]" ? retry : key === ".viewer-placeholder" ? thumb :
+    stage.querySelector = key => key === ".swipe-strip" ? strip : key === ".swipe-neighbor" ? neighbor :
+      key === "[data-retry]" ? retry : key === ".viewer-placeholder" ? thumb :
       {style: {}, removeAttribute() {}};
     thumb.removeAttribute = () => {};
     stage.getBoundingClientRect = () => ({width: 400});
@@ -514,7 +517,7 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
     gallery({reduced, elements: {".viewer": viewer, ".media-grid": grid},
       globals: {AbortController, clearTimeout, fetch: async () => ({ok: false})}});
     const flush = () => new Promise(resolve => setImmediate(resolve));
-    const key = key => viewer.dispatchEvent(Object.assign(new Event("keydown"), {key}));
+    const key = (key, repeat = false) => viewer.dispatchEvent(Object.assign(new Event("keydown"), {key, repeat}));
     links[0].dispatchEvent(new Event("click", {cancelable: true}));
     const locked = expected => {
       assert.equal(save.disabled, expected);
@@ -529,41 +532,66 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
       stage.dispatchEvent(Object.assign(new Event("touchmove"), {touches: [{clientX: 164, clientY: 80}]}));
       locked(true);
       stage.dispatchEvent(new Event("touchcancel"));
+      motions.pop().onfinish();
       locked(false);
     }
     assert.equal(motions.length, 0);
     next.onclick();
     locked(true);
+    if (!reduced) {
+      assert.equal(input.value, "id0");
+      assert.equal(neighbor.src, "thumb1");
+      assert.equal(motions[0].frames[0].transform, "translate3d(0px,0,0)");
+      assert.equal(motions[0].frames[1].transform, "translate3d(-408px,0,0)");
+      key("ArrowRight", true);
+      assert.equal(motions.length, 1);
+      motions[0].onfinish();
+    }
     assert.equal(input.value, "id1");
     assert.equal(parts["[aria-live]"].textContent, "1,235 / 1,236");
     assert.equal(image.src, undefined);
     assert.equal(thumb.src, "thumb1");
     await flush();
-    assert.equal(motions.length, 0);
-    image.onload?.();
-    locked(!reduced);
+    image.onload();
+    locked(false);
     key("ArrowRight");
     locked(true);
+    if (!reduced) {
+      assert.equal(neighbor.src, "thumb2");
+      assert.equal(video.src, undefined);
+      motions.at(-1).onfinish();
+    }
     assert.equal(video.src, "2");
     video.readyState = 1;
     video.currentSrc = "2";
     video.dispatchEvent(new Event("loadedmetadata"));
-    locked(!reduced);
-    stage.dispatchEvent(Object.assign(new Event("touchstart"), {touches: [{clientX: 50, clientY: 90}]}));
-    stage.dispatchEvent(Object.assign(new Event("touchend"), {touches: [], changedTouches: [{clientX: 150, clientY: 90}]}));
-    await flush();
-    assert.equal(image.src, "1");
-    image.onload?.();
-    if (reduced) assert.equal(motions.length, 0);
-    else {
-      assert.deepEqual(motions.map(m => m.frames[0].transform), ["translateX(36px)", "translateX(36px)", "translateX(-36px)"]);
-      assert.ok(motions.every(m => m.timing.duration === 160 && m.timing.easing === "ease-out" &&
-        m.frames[0].opacity === 0.8 && m.frames[1].opacity === 1));
-      assert.ok(motions[0].cancelled && motions[1].cancelled);
-    }
-    motions.at(-1)?.onfinish();
     locked(false);
     key("ArrowLeft");
+    if (!reduced) {
+      assert.equal(motions.at(-1).frames[1].transform, "translate3d(408px,0,0)");
+      locked(true);
+      motions.at(-1).onfinish();
+    }
+    await flush();
+    assert.equal(image.src, "1");
+    image.onload();
+    locked(false);
+    if (reduced) assert.equal(motions.length, 0);
+    else {
+      // A second distinct press completes the first slide before reversing.
+      key("ArrowRight");
+      const interrupted = motions.at(-1);
+      key("ArrowLeft");
+      interrupted.onfinish();
+      assert.equal(input.value, "id2");
+      locked(true);
+      motions.at(-1).onfinish();
+      assert.equal(input.value, "id1");
+      await flush();
+      image.onload();
+    }
+    key("ArrowLeft");
+    motions.at(-1)?.onfinish();
     await flush();
     image.onerror();
     locked(true);
