@@ -740,6 +740,9 @@ func TestCloudWorkflow(t *testing.T) {
 	} {
 		request(albumURL, "action=archive"+tc.param, "owner", 303)
 		checkJob(albumURL, "archiving", stateArchiving)
+		request(albumURL, "action=pin&inline=1", "owner", 403)
+		request(albumURL, "action=set-cover&item="+signed.ID, "owner", 403)
+		request(albumURL, "action=share-selection&item="+signed.ID, "owner", 403)
 		request(export, "", "owner", 403)
 		request(download, "", "owner", 403)
 		run(u.Query().Get("space"), al)
@@ -806,6 +809,7 @@ func TestCloudWorkflow(t *testing.T) {
 		request(download, "", "owner", status)
 		request(albumURL, "action=restore", "owner", 303)
 		checkJob(albumURL, "restoring", stateRestoring)
+		request(albumURL, "action=pin&inline=1", "owner", 403)
 		run(u.Query().Get("space"), al)
 		albumRow, err = get[album](ctx, &a, u.Query().Get("space"), al)
 		check(err)

@@ -293,7 +293,12 @@
 
 {{define "album-settings"}}
 {{$hot := eq .Album.State "hot"}}
-{{if .CanEditMetadata}}
+{{if not .CanEditMetadata}}
+<p class="meta" translate="no">{{.Album.Name}}</p>
+{{if .Album.Work}}
+<p class="flash" role="status">{{if eq .Album.State "archiving"}}{{t "Archiving originals…"}}{{else}}{{t "Restoring originals…"}}{{end}} {{t "You can change settings when processing finishes."}}</p>
+{{end}}
+{{else}}
 <form class="rename" method="post">
   <label for="album-title">{{t "Album title"}}</label>
   <div class="stack">
@@ -306,7 +311,7 @@
 <form method="post" class="pin-setting">
   <h3 id="pin-title">{{template "icon" "pin"}}{{t "Pin album"}}</h3>
   <p class="meta" id="pin-description">{{t "Keep this album at the top of everyone’s list in this space."}}</p>
-  <button name="action" value="{{if .Album.Pinned}}unpin{{else}}pin{{end}}" role="switch" aria-checked="{{.Album.Pinned}}" aria-labelledby="pin-title" aria-describedby="pin-description"></button>
+  <button name="action" value="{{if .Album.Pinned}}unpin{{else}}pin{{end}}" role="switch" aria-checked="{{.Album.Pinned}}" aria-labelledby="pin-title" aria-describedby="pin-description"{{if .Album.Work}} disabled{{end}}></button>
   <span role="status" class="meta"></span>
 </form>
 {{end}}
@@ -320,7 +325,6 @@
 {{template "usage" .}}
 {{if .Manage}}
 <section>
-  {{if not .CanEditMetadata}}<p class="meta" translate="no">{{.Album.Name}}</p>{{end}}
   <h3>{{t "Storage class"}}</h3>
   {{if $hot}}
   <p class="meta">S3 Standard</p>
@@ -343,8 +347,9 @@
   {{else}}
   {{if eq .Album.State "glacier"}}
   {{template "archive-summary" .Album}}
+  {{else if .Album.Work}}<p class="meta">{{if eq .Album.State "archiving"}}S3 Standard → {{.Album.ArchiveOption.Name}}{{else}}{{.Album.ArchiveOption.Name}} → S3 Standard{{end}}</p>
   {{else}}<p>{{t .Album.State}}</p>{{end}}
-  {{if not .Busy}}
+  {{if and (not .Busy) (not .Album.Work) (or (eq .Album.State "glacier") (eq .Album.State "failed"))}}
   <form method="post" data-confirm="{{t "Return all originals to S3 Standard. Retrieval and early deletion charges may apply."}}">
     <p class="meta">{{t "Return all originals to S3 Standard. Retrieval and early deletion charges may apply."}}</p>
     <button name="action" value="restore">{{t "Restore originals"}}</button>
@@ -572,10 +577,8 @@
     <script defer src="{{$.Prefix}}/upload.js"></script>
   </details>
   {{end}}
-  {{if or .CanEditMetadata (and .Manage (eq .Album.State "failed") (not .Busy))}}
-  {{template "settings" .}}
-  {{end}}
   {{if .Edit}}
+  {{template "settings" .}}
   <a class="gallery-trash" href="{{.ListBase "trash"}}">{{template "icon" "trash"}}{{t "Trash"}}</a>
   {{end}}
 </div>

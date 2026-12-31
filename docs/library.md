@@ -189,7 +189,7 @@ sheet does not revoke a link that has already been created.
 
 For a selection, mark up to 200 items and choose **Share selection** to
 create a 14-day link. Review the selection, then tap **Share link** to send
-the existing URL. Use **Save files** to get the originals.
+the existing URL. When originals are available, use **Save files** to download them.
 
 After Google sign-in, members see only the selected items on that page.
 Moved or deleted items disappear. The link does not change permissions.
@@ -273,6 +273,10 @@ or deleting media. Editors can rename archived albums, set or reset their
 covers and edit capture dates. Members can share a selection in any Glacier
 class. Until originals are available, recipients see photo previews and
 video stills.
+
+During archiving and restoration, editors can open **Settings** to check
+storage usage. Owners and admins can also see the pin setting and the
+storage classes involved. Changes are available again when processing ends.
 
 | Glacier class | Original access | Minimum storage |
 | --- | --- | --- |

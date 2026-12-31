@@ -222,9 +222,30 @@ func TestArchiveControls(t *testing.T) {
 			}
 		}
 	}
-	ui.Album.State = stateRestoring
-	if ui.Album.OriginalsAvailable() {
-		t.Error("originals unlocked during restore")
+	ui.Album.Work, ui.Busy, ui.Album.Pinned = workPending, true, true
+	for _, state := range []string{stateArchiving, stateRestoring} {
+		ui.Album.State = state
+		if ui.Album.OriginalsAvailable() {
+			t.Error("originals unlocked during transition")
+		}
+		for _, role := range []string{"viewer", "editor", "admin"} {
+			ui.Edit, ui.Manage = role != "viewer", role == "admin"
+			html = render()
+			for token, want := range map[string]bool{
+				"data-settings>": ui.Edit, "Storage usage": ui.Edit,
+				"You can change settings when processing finishes.": ui.Edit,
+				"pin-description\" disabled":                        ui.Manage, "aria-checked=\"true\"": ui.Manage,
+				"S3 Standard → Glacier Instant Retrieval": ui.Manage && state == stateArchiving,
+				"Glacier Instant Retrieval → S3 Standard": ui.Manage && state == stateRestoring,
+				"data-save-current":                       false, "data-edit-date": false, "data-open-upload": false,
+				"value=\"share-selection\"": false, "value=\"restore\"": false, "value=\"rename\"": false,
+				"value=\"archive\"": false, "value=\"album-trash\"": false, "value=\"set-cover\"": false,
+			} {
+				if strings.Contains(html, token) != want {
+					t.Errorf("%s %s: %q present should be %t", state, role, token, want)
+				}
+			}
+		}
 	}
 }
 

@@ -206,7 +206,8 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		return missing
 	}
 	if action == "pin" || action == "unpin" {
-		if !ui.Manage || r.URL.Query().Has("set") {
+		// The worker commits storage transitions on this same album revision.
+		if !ui.Manage || al.Work != "" || r.URL.Query().Has("set") {
 			return denied
 		}
 		// Pinning changes placement independently of the last edit time.
