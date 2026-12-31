@@ -199,13 +199,30 @@ func (al *album) setCover(sk string) {
 func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, name string) error {
 	ctx := r.Context()
 	al := ui.Album
-	al.touch()
 	if strings.HasPrefix(action, "album-") {
 		return a.albumTrash(w, r, ui, action)
 	}
 	if al.hidden() {
 		return missing
 	}
+	if action == "pin" || action == "unpin" {
+		if !ui.Manage || r.URL.Query().Has("set") {
+			return denied
+		}
+		// Pinning changes placement independently of the last edit time.
+		if pin := action == "pin"; al.Pinned != pin {
+			al.Pinned = pin
+			if err := a.save(ctx, checkRevision(ui.Space), al); err != nil {
+				return err
+			}
+		}
+		if r.PostFormValue("inline") == "1" {
+			w.WriteHeader(http.StatusNoContent)
+			return nil
+		}
+		return a.redirect(w, r, ui.GalleryReturn())
+	}
+	al.touch()
 	if action == "edit-date" {
 		return a.editDate(w, r, ui)
 	}

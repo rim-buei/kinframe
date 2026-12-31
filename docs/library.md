@@ -43,9 +43,9 @@ counts once. Storage includes originals, previews and thumbnails.
 
 ## Organize an album
 
-Owners and admins can use the pin in the upper-right corner of an album
-cover to keep it at the top of everyone’s list. Select the pin again to
-unpin it. Search shows matching pinned albums first. Your chosen sort
+Owners and admins can open an album’s **Settings** and toggle **Pin album**
+to keep it at the top of everyone’s list. Changes take effect immediately.
+Only pinned albums show a pin on their cover. Search shows matching pinned albums first. Your chosen sort
 order applies within each group.
 
 Choose **New album**, enter a title and select **Create album**. Albums

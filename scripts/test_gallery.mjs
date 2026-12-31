@@ -510,3 +510,37 @@ test("viewer reuses neighboring previews, including video posters, and releases 
   assert.deepEqual(shown.slice(3), ["center"]);
   cache.clear();
 });
+
+test("pin switch commits once, keeps its state on failure and refreshes stale history", async () => {
+  const attrs = new Map([["aria-checked", "false"]]);
+  const button = {value: "pin", setAttribute: (k,v) => attrs.set(k,v),
+    removeAttribute: k => attrs.delete(k), hasAttribute: k => attrs.has(k)};
+  const status = {};
+  const form = Object.assign(new EventTarget(), {querySelector: key => key === "button" ? button : status});
+  const calls = [];
+  const ui = gallery({elements: {".pin-setting": form}, globals: {clearTimeout, AbortSignal, Event,
+    fetch: (url, options) => new Promise(resolve => calls.push({body: options.body.toString(), resolve}))}});
+  const submit = () => assert.equal(form.dispatchEvent(new Event("submit", {cancelable: true})), false);
+  submit();
+  submit();
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body, "action=pin&inline=1");
+  assert.equal(attrs.get("aria-checked"), "false");
+  calls[0].resolve({status: 204});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(attrs.get("aria-checked"), "true");
+  assert.match(status.textContent, /pinned for everyone/);
+  ui.window.dispatchEvent(Object.assign(new Event("pageshow"), {persisted:true}));
+  assert.equal(ui.reloads(), 1);
+  submit();
+  assert.equal(calls[1].body, "action=unpin&inline=1");
+  calls[1].resolve({status: 409});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(attrs.get("aria-checked"), "true");
+  assert.match(status.textContent, /Try again/);
+  submit();
+  calls[2].resolve({status: 204});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(attrs.get("aria-checked"), "false");
+  assert.equal(button.value, "pin");
+});

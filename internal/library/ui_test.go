@@ -75,7 +75,7 @@ func TestGalleryPermissions(t *testing.T) {
 				fmt.Sprintf(`data-limit="%d"`, exportLimit):    hot,
 				fmt.Sprintf(`data-limit="%d"`, selectionLimit): hot || tc.edit,
 				`data-viewer-trash`:                            hot && tc.edit, `data-zoom`: false, `data-info`: true,
-				`data-settings>`: settings, `value="rename"`: hot && tc.edit, `value="album-trash"`: settings,
+				`role="switch"`: tc.manage, `data-settings>`: settings, `value="rename"`: hot && tc.edit, `value="album-trash"`: settings,
 				`class="usage"`:         settings,
 				`class="gallery-trash"`: tc.edit, `class="select-mode"`: false, `class="select-start"`: false, `data-edit-date`: tc.edit, ">Photos and videos": false,
 				`aria-label="Select Beach.jpg"`: hot || tc.edit, `aria-label="Select Trip.mp4"`: hot || tc.edit,

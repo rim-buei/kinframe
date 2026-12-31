@@ -301,13 +301,21 @@
     <button name="action" value="rename">{{t "Save"}}</button>
   </div>
 </form>
-{{if and .Edit .Album.Cover}}
+{{end}}
+{{if .Manage}}
+<form method="post" class="pin-setting">
+  <h3 id="pin-title">{{template "icon" "pin"}}{{t "Pin album"}}</h3>
+  <p class="meta" id="pin-description">{{t "Keep this album at the top of everyone’s list in this space."}}</p>
+  <button name="action" value="{{if .Album.Pinned}}unpin{{else}}pin{{end}}" role="switch" aria-checked="{{.Album.Pinned}}" aria-labelledby="pin-title" aria-describedby="pin-description"></button>
+  <span role="status" class="meta"></span>
+</form>
+{{end}}
+{{if and $hot .Edit .Album.Cover}}
 <section>
   <h3>{{t "Cover"}}</h3>
   <p class="meta">{{t "Return to automatic cover selection. Existing cover previews will stop working."}}</p>
   {{template "unset-cover" .Album.Cover}}
 </section>
-{{end}}
 {{end}}
 {{template "usage" .}}
 {{if .Manage}}
@@ -496,16 +504,8 @@
       {{if eq .State "glacier"}}
       <span class="state" title="{{.ArchiveOption.Name}}">{{template "icon" "archive"}}{{template "archive-access" .}}</span>
       {{else if ne .State "hot"}}<span class="state">{{t .State}}</span>{{end}}
+      {{if .Pinned}}<span class="album-pin" role="img" aria-label="{{t "Pinned"}}" title="{{t "Pinned"}}">{{template "icon" "pin"}}</span>{{end}}
     </a>
-    {{if $.Manage}}
-    {{$label := t "Pin album for everyone"}}{{if .Pinned}}{{$label = t "Unpin album for everyone"}}{{end}}
-    <form method="post">
-      <input type="hidden" name="item" value="{{.SK}}">
-      <button class="album-pin" name="action" value="{{if .Pinned}}unpin{{else}}pin{{end}}" aria-label="{{$label}} · {{.Name}}" title="{{$label}}">{{template "icon" "pin"}}</button>
-    </form>
-    {{else if .Pinned}}
-    <span class="album-pin" role="img" aria-label="{{t "Pinned"}}" title="{{t "Pinned"}}">{{template "icon" "pin"}}</span>
-    {{end}}
     </div>
     {{end}}{{end}}
   </div>

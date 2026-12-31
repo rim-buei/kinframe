@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/url"
 	"strings"
 )
 
@@ -113,35 +112,6 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 		return a.redirect(w, r, ui.Path)
 	case "membership":
 		return a.changeMembership(w, r, ui)
-	case "pin", "unpin":
-		if !ui.Manage {
-			return denied
-		}
-		key := r.PostFormValue("item")
-		if !albumID.MatchString(key) {
-			return invalid
-		}
-		al, err := get[album](ctx, a, sp, key)
-		if err != nil {
-			return err
-		}
-		if al.hidden() {
-			return missing
-		}
-		if pin := action == "pin"; al.Pinned != pin {
-			al.Pinned = pin
-			if err := a.save(ctx, checkRevision(ui.Space), al); err != nil {
-				return err
-			}
-		}
-		// The old cursor may now refer to a different page.
-		if !ui.Trash {
-			ui.applyAlbumSort(a, w, r)
-		}
-		if term := strings.TrimSpace(r.URL.Query().Get("q")); term != "" {
-			ui.Path += "&q=" + url.QueryEscape(term)
-		}
-		return a.redirect(w, r, ui.Path)
 	case "album":
 		if !ui.Edit || name == "" {
 			return denied

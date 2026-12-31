@@ -176,8 +176,6 @@ function prepareReceipt(action, counts) {
     "empty-trash": localize("Started emptying trash.", "ゴミ箱を空にする処理を開始しました。"),
     purge: localize("Permanent deletion started.", "完全削除を開始しました。"),
     cleanup: localize("Deletion started.", "削除を開始しました。"),
-    pin: localize("Album pinned for everyone.", "全員の一覧にピン留めしました。"),
-    unpin: localize("Album unpinned for everyone.", "全員の一覧からピン留めを解除しました。"),
     album: localize("Album created.", "アルバムを作成しました。"),
     space: localize("Space created.", "スペースを作成しました。"),
     rename: localize("Album name saved.", "アルバム名を保存しました。"),
@@ -1518,11 +1516,13 @@ function bindSwipe(media, navigate) {
     try { sessionStorage.setItem(prefix + name, JSON.stringify(value)); } catch { /* Storage may be disabled. */ }
   }
 
-  // A history snapshot may still reference media under its old album key.
+  // A history snapshot may contain an old album order or a moved item.
   const lastMove = read("lastMove");
+  const lastPin = read("lastPin");
+  document.addEventListener("album-pin-changed", () => write("lastPin", Date.now()));
   document.addEventListener("media-moved", () => write("lastMove", Date.now()));
   window.addEventListener("pageshow", event => {
-    if (event.persisted && lastMove !== read("lastMove")) {
+    if (event.persisted && (lastMove !== read("lastMove") || lastPin !== read("lastPin"))) {
       location.reload();
     }
   });
@@ -1646,6 +1646,42 @@ function bindSwipe(media, navigate) {
 document.querySelector("#album-sort")?.addEventListener("change", event => {
   event.target.form.requestSubmit();
 });
+
+// Keep the settings dialog open and preserve other unsaved fields.
+(() => {
+  const form = document.querySelector(".pin-setting");
+  if (!form) return;
+  const button = form.querySelector("button");
+  const status = form.querySelector("[role=status]");
+  let timer;
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (button.hasAttribute("aria-disabled")) return;
+    const action = button.value;
+    button.setAttribute("aria-disabled", "true");
+    clearTimeout(timer);
+    status.textContent = localize("Saving…", "保存中…");
+    try {
+      const response = await fetch(location.href, {
+        method: "POST", body: new URLSearchParams({action, inline: "1"}),
+        redirect: "error", signal: AbortSignal.timeout?.(15000)
+      });
+      if (response.status !== 204) throw Error("Pin update failed");
+      const pinned = action === "pin";
+      button.setAttribute("aria-checked", String(pinned));
+      button.value = pinned ? "unpin" : "pin";
+      document.dispatchEvent(new Event("album-pin-changed"));
+      status.textContent = pinned
+        ? localize("Album pinned for everyone.", "全員の一覧にピン留めしました。")
+        : localize("Album unpinned for everyone.", "全員の一覧からピン留めを解除しました。");
+      timer = setTimeout(() => { status.textContent = ""; }, 4500);
+    } catch {
+      status.textContent = localize("Could not update the pin. Try again.", "ピン留めを変更できませんでした。もう一度お試しください。");
+    } finally {
+      button.removeAttribute("aria-disabled");
+    }
+  });
+})();
 
 // Keep the inline disclosure usable when modal dialogs are unavailable.
 (() => {

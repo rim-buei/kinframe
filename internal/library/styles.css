@@ -206,17 +206,11 @@ summary:has(> .action-icon) { list-style: none; }
 .album-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,245px),1fr)); gap: 32px 20px; list-style: none; }
 .album-tile { position: relative; min-width: 0; }
 .album-pin {
-  position: absolute; top: 6px; right: 6px; display: grid; place-items: center;
-  width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; border: 0;
-  background: var(--ink); color: var(--paper); box-shadow: 0 1px 5px #0003;
+  position: absolute; top: 8px; right: 8px; display: grid; place-items: center;
+  width: 26px; height: 26px; border-radius: 50%; color: white; background: rgb(0 0 0 / 64%);
 }
-.album-pin .action-icon { fill: currentColor; }
-.album-pin[value="pin"] { background: var(--paper); color: var(--ink); }
-.album-pin[value="pin"] .action-icon { fill: none; }
-.album-tile:has(.album-pin) .state { max-width: calc(100% - 62px); }
-@media (hover: hover) and (pointer: fine) {
-  .album-tile:not(:hover):not(:focus-within) .album-pin[value="pin"] { opacity: 0; }
-}
+.album-pin .action-icon { width: 15px; height: 15px; fill: currentColor; }
+.album-tile:has(.album-pin) .state { max-width: calc(100% - 52px); }
 .album-card { display: grid; grid-template-columns: minmax(0,1fr); gap: 3px; align-content: start; position: relative; min-width: 0; }
 .album-card strong { margin-top: 6px; font: 600 1.125rem/1.4 var(--display); letter-spacing: var(--label-spacing); }
 .album-info { text-wrap: balance; }
@@ -491,11 +485,11 @@ html:has(.viewer[open]) { overflow: hidden; }
 }
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
   /* Transparent borders keep the full tap area around the smaller circles. */
-  .album-tile .album-pin, .photo-actions > summary {
+  .photo-actions > summary {
     border: 8px solid transparent; background-clip: padding-box;
     box-shadow: none; filter: drop-shadow(0 1px 3px #0003);
   }
-  .album-pin { top: 2px; right: 2px; width: 44px; height: 44px; }
+  .album-pin { top: 6px; right: 6px; width: 22px; height: 22px; }
   .photo-actions { inset: 0 0 auto; }
   .photo-actions > summary { width: 40px; height: 40px; border-width: 10px; }
   .album-pin .action-icon, .photo-actions > summary .action-icon { width: 14px; height: 14px; }
@@ -613,6 +607,23 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
 .settings-panel .icon-close { width: 22px; height: 22px; }
 .settings-panel [data-settings-close]:hover { background: var(--soft); }
 .settings-panel h3, .rename label { font-size: 15px; font-weight: 600; margin: 0; }
+.pin-setting { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; align-items: center; }
+.pin-setting h3 { display: flex; align-items: center; gap: 6px; }
+.pin-setting .meta { grid-column: 1; }
+.pin-setting [role=status] { grid-column: 1 / -1; color: var(--ink); }
+.pin-setting [role=status]:not(:empty) { margin-top: 8px; }
+.pin-setting button {
+  grid-area: 1 / 2 / 3; position: relative; padding: 0; border: 0;
+  width: 46px; height: 44px; background: transparent;
+}
+.pin-setting button::before, .pin-setting button::after {
+  content: ""; position: absolute; left: 1px; top: 9px; width: 44px; height: 26px;
+  border-radius: 20px; background: var(--muted);
+}
+.pin-setting button::after { left: 4px; top: 12px; width: 20px; height: 20px; background: var(--paper); }
+.pin-setting [aria-checked=true]::before { background: var(--ink); }
+.pin-setting [aria-checked=true]::after { left: 22px; }
+.pin-setting [aria-disabled=true] { opacity: .55; cursor: progress; }
 .rename .stack { margin-top: 8px; }
 .rename .stack input { flex: 1; font-size: 16px; }
 .settings-panel > :is(section, form) + :is(section, form) {

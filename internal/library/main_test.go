@@ -153,23 +153,23 @@ func TestCloudWorkflow(t *testing.T) {
 	request(albumURL, "action=edit-date&mode=reset&item=M-test&rev=1", "guest", 403)
 	request(albumURL, "action=archive", "guest", 403)
 	request(albumURL, "action=auto-archive&mode=off", "guest", 403)
-	summer := strings.Split(albumURL, "&album=")[1]
-	request(space, "action=pin&item="+summer, guest, 403)
+	request(albumURL, "action=pin", guest, 403)
 	request(space, "action=pin&item=usage", "owner", 400)
-	pinnedURL := request(space+"&sort=name&q=Sum&after=A-old", "action=pin&item="+summer, "owner", 303).Header().Get("Location")
-	if pinnedURL != space+"&sort=name&q=Sum" {
+	request(albumURL, "action=pin&inline=1", "owner", 204)
+	request(albumURL+"&set="+newCode(), "action=unpin", "owner", 403)
+	if pinnedURL := request(albumURL, "action=pin", "owner", 303).Header().Get("Location"); pinnedURL != albumURL {
 		t.Fatal(pinnedURL)
 	}
 	viewerGrid := request(space+"&view=albums", "", guest, 200).Body.String()
 	if !strings.Contains(viewerGrid, `aria-label="Pinned"`) || strings.Contains(viewerGrid, `value="unpin"`) {
 		t.Fatal("expected read-only pin for viewer")
 	}
-	request(space, "action=unpin&item="+summer, guest, 403)
+	request(albumURL, "action=unpin", guest, 403)
 	request(space, "action=membership&user=U-guest&role=editor", "owner", 303)
-	request(space, "action=unpin&item="+summer, guest, 403)
+	request(albumURL, "action=unpin", guest, 403)
 	request(space, "action=membership&user=U-guest&role=admin", "owner", 303)
-	request(space, "action=unpin&item="+summer, guest, 303)
-	if strings.Contains(request(space+"&view=albums", "", "owner", 200).Body.String(), `value="unpin"`) {
+	request(albumURL, "action=unpin", guest, 303)
+	if strings.Contains(request(space+"&view=albums", "", "owner", 200).Body.String(), `class="album-pin"`) {
 		t.Fatal("admin unpin was not reflected for owner")
 	}
 	request(space, "action=rename-space&name=Denied", guest, 403)
@@ -759,6 +759,11 @@ func TestCloudWorkflow(t *testing.T) {
 		if unchangedAlbum.Rev != albumRow.Rev+2 || unchangedAlbum.UpdatedAt != albumRow.UpdatedAt || unchangedAlbum.LastMediaChangeAt != albumRow.LastMediaChangeAt {
 			t.Fatal("changed album activity")
 		}
+		request(albumURL, "action=pin&inline=1", "owner", 204)
+		if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), `value="unpin" role="switch" aria-checked="true"`) {
+			t.Fatal("missing checked pin switch for archived album")
+		}
+		request(albumURL, "action=unpin&inline=1", "owner", 204)
 		if albumRow.State != stateGlacier || albumRow.ArchiveClass != tc.class {
 			t.Fatal(albumRow)
 		}
@@ -835,10 +840,10 @@ func TestCloudWorkflow(t *testing.T) {
 		many = append(many, album{task: task{metadata: metadata{PK: m.Space, SK: fmt.Sprintf("A-zz%03d", i)}, State: stateHot, Space: m.Space}, Name: fmt.Sprintf("Extra %d", i)})
 	}
 	check(a.save(ctx, many...))
-	request(space, "action=pin&item="+to, "owner", 303)
+	request(target, "action=pin", "owner", 303)
 	checkFirst("&sort=name", "Winter")
 	checkFirst("&sort=captured", "Winter")
-	request(space, "action=unpin&item="+to, "owner", 303)
+	request(target, "action=unpin", "owner", 303)
 	checkFirst("&sort=updated", "Summer2")
 	matches := request(space+"&view=albums&sort=name&q=WiNT", "", "owner", 200).Body.String()
 	if strings.Count(matches, `class="album-card"`) != 1 || !strings.Contains(matches, ">Winter</strong>") || strings.Contains(matches, "<main") {
