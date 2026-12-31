@@ -183,6 +183,19 @@ func TestFormatSize(t *testing.T) {
 	}
 }
 
+func TestFilterResultCounts(t *testing.T) {
+	ui := screen{User: session{User: "user"}, Album: album{task: task{metadata: metadata{SK: "A-1"}, State: stateHot}}, Filter: mediaFilter{Kind: "photo"}, MediaTotal: 1234}
+	for lang, label := range map[string]string{"ja": "1,234件", "en": "1,234 matches"} {
+		var out strings.Builder
+		if err := localizedTemplate(lang).Execute(&out, ui); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out.String(), label) || !strings.Contains(out.String(), `data-total="1234"`) {
+			t.Error("expected localized match count and numeric viewer total", lang)
+		}
+	}
+}
+
 func TestHomeIcons(t *testing.T) {
 	for _, size := range []int{180, 192, 512} {
 		w := httptest.NewRecorder()

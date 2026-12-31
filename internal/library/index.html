@@ -606,11 +606,11 @@
 {{else if eq .ExportState "export"}}<p class="zip-export flash job" role="status" data-job="export"><span>{{t "Preparing ZIP"}}…</span> <a href="">{{t "Refresh status"}}</a></p>
 {{else if .ExportState}}<p class="zip-export flash flash-err">{{t "Export failed"}}</p>{{end}}
 {{if .Album.Work}}<p class="flash job" role="status" data-job="{{.Album.State}}"><span>{{if eq .Album.State "archiving"}}{{t "Archiving originals…"}}{{else}}{{t "Restoring originals…"}}{{end}} {{t "Preview only"}}</span> <a href="">{{t "Refresh status"}}</a></p>{{end}}
-{{if .PendingUploads}}<p class="flash job" role="status" data-job="previews" data-pending="{{range .PendingUploads}}{{.}} {{end}}"><span>{{t "Preparing previews"}} (<b>{{len .PendingUploads}}</b>)</span> <a href="">{{t "Refresh status"}}</a></p>{{end}}
+{{if .PendingUploads}}<p class="flash job" role="status" data-job="previews" data-pending="{{range .PendingUploads}}{{.}} {{end}}"><span>{{t "Preparing previews"}} (<b>{{formatInt (len .PendingUploads)}}</b>)</span> <a href="">{{t "Refresh status"}}</a></p>{{end}}
 </div>
 {{if not .Selection}}
 <details class="media-filter"{{if .Filter.Active}} open{{end}}>
-  <summary>{{template "icon" "filter"}}{{t "Filter"}}{{if .Filter.Active}} <span class="meta">{{if eq lang "ja"}}{{.MediaTotal}}件{{else}}{{.MediaTotal}} {{if eq .MediaTotal 1}}match{{else}}matches{{end}}{{end}}</span>{{end}}{{template "icon" "chevron"}}</summary>
+  <summary>{{template "icon" "filter"}}{{t "Filter"}}{{if .Filter.Active}} <span class="meta">{{if eq lang "ja"}}{{formatInt .MediaTotal}}件{{else}}{{formatInt .MediaTotal}} {{if eq .MediaTotal 1}}match{{else}}matches{{end}}{{end}}</span>{{end}}{{template "icon" "chevron"}}</summary>
   <form method="get" action="{{.Prefix}}/">
     <input type="hidden" name="space" value="{{.Space.SK}}">
     <input type="hidden" name="album" value="{{.Album.SK}}">

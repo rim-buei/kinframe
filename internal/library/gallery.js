@@ -3,6 +3,22 @@ function localize(english, japanese) {
   return document.documentElement.lang === "ja" ? japanese : english;
 }
 
+const countFormat = new Intl.NumberFormat(document.documentElement.lang);
+const captureFormat = new Intl.DateTimeFormat(document.documentElement.lang, {
+  year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+  second: "2-digit", hourCycle: "h23", timeZone: "UTC"
+});
+
+// Format the recorded wall clock without converting it to the viewer's time zone.
+function cameraTime(value) {
+  const parts = value?.match(/^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d:\d\d(?:\.\d+)?)(Z|[+-]\d\d:\d\d)?$/);
+  if (!parts) return value;
+  const stamp = Date.parse(parts[1] + "T" + parts[2] + "Z");
+  if (!Number.isFinite(stamp)) return value;
+  const zone = parts[3];
+  return captureFormat.format(stamp) + (zone ? " UTC" + (zone === "Z" ? "" : zone) : "");
+}
+
 function formatBytes(size) {
   const units = ["B", "kB", "MB", "GB", "TB"];
   let unit = 0;
@@ -241,6 +257,12 @@ function onMedia(callback) {
   grid.addEventListener("media-added", event => callback(event.detail));
 }
 
+onMedia(batch => {
+  for (const time of batch.querySelectorAll(".media-item figcaption > time")) {
+    time.textContent = cameraTime(time.textContent);
+  }
+});
+
 // A failed lazy image can stay broken across dialog closes and history restores.
 // Retry the authenticated URL, never a previously signed S3 redirect.
 function watchThumbnails() {
@@ -369,7 +391,7 @@ if ("IntersectionObserver" in window) watchThumbnails();
         return imported + duplicates ? "upload" : "previews-done";
       }
       if (pending.size < before) {
-        panel.querySelector("b").textContent = pending.size;
+        panel.querySelector("b").textContent = countFormat.format(pending.size);
         delay = 1500;
       }
     }
@@ -816,11 +838,6 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     list.append(dt, dd);
   }
 
-  // Preserve the camera clock even when viewed from a different time zone.
-  function cameraTime(value) {
-    return value?.replace("T", " ").replace(/Z$/, " UTC").replace(/([+-]\d\d:\d\d)$/, " UTC$1");
-  }
-
   function showDetails() {
     const data = links[current].dataset;
     panel.querySelector("h2").textContent = data.filename;
@@ -831,7 +848,7 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
     if (edited) detail(localize("Original capture time", "元の撮影日時"), cameraTime(data.camera) || localize("Unknown", "不明"));
     if (!data.captured && data.uploaded) {
       detail(localize("Album order", "アルバムの並び順"),
-        localize("Uses upload time", "アップロード日時を使用") + " · " + data.uploaded.slice(0, 19).replace("T", " ") + " UTC");
+        localize("Uses upload time", "アップロード日時を使用") + " · " + cameraTime(data.uploaded));
     }
     if (data.device) detail(localize("Camera", "撮影機種"), data.device);
     if (data.lens) detail(localize("Lens", "レンズ"), data.lens);
@@ -948,8 +965,8 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
   function updatePosition() {
     const more = timeline?.hasMore();
     const loaded = offset + links.length;
-    const total = more ? Math.max(loaded, Number(viewer.dataset.total)) : loaded;
-    const number = offset + current + 1;
+    const total = countFormat.format(more ? Math.max(loaded, Number(viewer.dataset.total)) : loaded);
+    const number = countFormat.format(offset + current + 1);
     count.textContent = `${number} / ${total}`;
     const link = links[current];
     const movie = link.hasAttribute("data-video");
@@ -1355,7 +1372,7 @@ function dayTarget(total, count, remaining) {
         box.parentElement.querySelector("small").hidden = total <= limit;
         continue;
       }
-      let text = localize(total.toLocaleString("en") + (total === 1 ? " item" : " items"), total.toLocaleString("ja") + "件");
+      let text = countFormat.format(total) + localize(total === 1 ? " item" : " items", "件");
       if (partial) text = "";
       else if (group.loading) text += localize(" · Loading…", " · 読み込み中…");
       else if (blocked && count) text += localize(" · Clear " + count + " selected", " · 選択中の" + count + "件を解除");
@@ -2012,7 +2029,7 @@ for (const linkResult of document.querySelectorAll(".invite-result, .link-result
     const shift = fields.mode.value === "shift";
     group.hidden = group.disabled = fields.mode.value === "reset";
     legend.textContent = shift
-      ? localize("Earliest item: ", "最も早い撮影日時：") + first
+      ? localize("Earliest item: ", "最も早い撮影日時：") + cameraTime(first)
       : multiple ? localize("Apply to all selected items", "選択した全件に適用") : "";
     const seconds = String(fields.seconds.valueAsNumber).padStart(2, "0");
     const value = fields.day.value + " " + fields.clock.value.slice(0, 5) + ":" + seconds;

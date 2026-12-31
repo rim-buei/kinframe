@@ -29,6 +29,7 @@ func localizedTemplate(lang string) *template.Template {
 	return template.Must(template.New("library").Funcs(template.FuncMap{
 		"selectionLimit": func() int { return selectionLimit },
 		"exportLimit":    func() int { return exportLimit },
+		"formatInt":      func(n int) string { return formatCount(int64(n)) },
 		"hidden":         album.hidden, "formatSize": formatSize, "formatCount": formatCount, "t": translate, "lang": func() string { return lang },
 	}).Parse(markup))
 }

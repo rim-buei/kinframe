@@ -16,6 +16,7 @@ function gallery({storage = new Map(), cards = [], button, reduced = false, elem
       "main[data-browse]": {dataset: {browse: "scope"}}})[name]
   });
   grid.dataset = {};
+  grid.querySelectorAll = () => [];
   window.IntersectionObserver = class {
     constructor(callback) { intersect = callback; }
     observe(img) { intersect([{target: img, isIntersecting: true}]); }
@@ -233,7 +234,7 @@ test("preview status waits for the tab and selection, preserving counts", async 
   p.document.hidden = false;
   p.document.dispatchEvent(new Event("visibilitychange"));
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(p.count.textContent,1);
+  assert.equal(p.count.textContent,"1");
   p.edit(true);
   await p.tick();
   assert.deepEqual(p.requests[1].searchParams.getAll("watch"),["M-01"]);
@@ -414,6 +415,19 @@ for (const fail of [true, false]) test("mobile can skip a batch after " + (fail 
   assert.equal(ui.skip.hidden, true);
 });
 
+test("capture labels preserve the camera day, unknown zones and explicit offsets", () => {
+  const helpers = script.slice(script.indexOf("const countFormat"), script.indexOf("function formatBytes"));
+  for (const lang of ["ja", "en"]) {
+    const format = vm.runInNewContext(helpers + "\ncameraTime", {document:{documentElement:{lang}}});
+    const date = lang === "ja" ? "2026年12月31日" : "Dec 31, 2026";
+    const clock = format("2026-12-31 00:01:02");
+    assert.ok(clock.startsWith(date) && clock.endsWith("00:01:02"), clock);
+    assert.equal(format("2026-12-31T00:01:02+09:00"), clock+" UTC+09:00");
+    assert.equal(format("2026-12-31T00:01:02Z"), clock+" UTC");
+    assert.equal(format(""), "");
+  }
+});
+
 test("date selection fills the remaining slots in display order or clears only that day", () => {
   const start = script.indexOf("function dayTarget");
   const target = vm.runInNewContext(script.slice(start, script.indexOf("\n}", start) + 2) + "\ndayTarget");
@@ -471,7 +485,7 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
     thumb.removeAttribute = () => {};
     stage.getBoundingClientRect = () => ({width: 400});
     const viewer = Object.assign(new EventTarget(), {
-      dataset: {offset: "0"}, showModal() { this.open = true; },
+      dataset: {offset: "1233"}, showModal() { this.open = true; },
       querySelector: key => parts[key], querySelectorAll: () => [next]
     });
     const links = ["photo", "photo", "video"].map((kind, i) => Object.assign(new EventTarget(), {
@@ -505,6 +519,7 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
     next.onclick();
     locked(true);
     assert.equal(input.value, "id1");
+    assert.equal(parts["[aria-live]"].textContent, "1,235 / 1,236");
     assert.equal(image.src, undefined);
     assert.equal(thumb.src, "thumb1");
     await flush();
