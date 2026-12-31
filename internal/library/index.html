@@ -734,7 +734,10 @@
         <div class="swipe-strip">
           <img alt="" draggable="false">
           <video controls playsinline preload="metadata" hidden></video>
+          <img class="viewer-placeholder" alt="" draggable="false" hidden>
+          <p data-loading hidden>{{t "Loading…"}}</p>
           <p role="alert" hidden>{{t "Could not load this preview."}}</p>
+          <button type="button" data-retry hidden>{{t "Retry"}}</button>
           <img class="swipe-neighbor" alt="" draggable="false" aria-hidden="true" hidden>
         </div>
       </div>

@@ -411,13 +411,21 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
     const image = medium(false), video = medium(true);
     const next = {dataset: {step: "1"}};
     const stage = Object.assign(new EventTarget(), {querySelector: () => ({style: {}, removeAttribute() {}})});
-    const parts = {".photo-stage": stage, img: image, video, "[aria-live]": {}, "[role=alert]": {}, "[data-close]": {},
+    const save = {querySelector: () => ({})}, remove = {}, input = {}, retry = {}, thumb = {};
+    const trash = Object.assign(new EventTarget(), {dataset: {}, querySelector: key => key === "input" ? input : remove});
+    const parts = {"[data-save-current]": save, "[data-viewer-trash]": trash, ".photo-stage": stage, img: image, video, "[aria-live]": {}, "[role=alert]": {}, "[data-close]": {},
       "[data-info]": {setAttribute() {}}, ".photo-info": {hidden: true, querySelector() {}}};
+    stage.querySelector = key => key === "[data-retry]" ? retry : key === ".viewer-placeholder" ? thumb :
+      {style: {}, removeAttribute() {}};
+    thumb.removeAttribute = () => {};
+    stage.getBoundingClientRect = () => ({width: 400});
     const viewer = Object.assign(new EventTarget(), {
       dataset: {offset: "0"}, showModal() { this.open = true; },
       querySelector: key => parts[key], querySelectorAll: () => [next]
     });
     const links = ["photo", "photo", "video"].map((kind, i) => Object.assign(new EventTarget(), {
+      querySelector: () => ({naturalWidth: 42, currentSrc: "thumb" + i}),
+      closest: () => ({querySelector: () => ({value: "id" + i})}),
       dataset: {kind}, href: String(i), hasAttribute: key => key === "data-video" && kind === "video",
       scrollIntoView() {}
     }));
@@ -427,14 +435,38 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
     const flush = () => new Promise(resolve => setImmediate(resolve));
     const key = key => viewer.dispatchEvent(Object.assign(new Event("keydown"), {key}));
     links[0].dispatchEvent(new Event("click", {cancelable: true}));
+    const locked = expected => {
+      assert.equal(save.disabled, expected);
+      assert.equal(remove.disabled, expected);
+    };
     key("ArrowLeft");
+    await flush();
+    image.onload();
+    locked(false);
+    if (!reduced) {
+      stage.dispatchEvent(Object.assign(new Event("touchstart"), {touches: [{clientX: 200, clientY: 80}]}));
+      stage.dispatchEvent(Object.assign(new Event("touchmove"), {touches: [{clientX: 164, clientY: 80}]}));
+      locked(true);
+      stage.dispatchEvent(new Event("touchcancel"));
+      locked(false);
+    }
     assert.equal(motions.length, 0);
     next.onclick();
+    locked(true);
+    assert.equal(input.value, "id1");
+    assert.equal(image.src, undefined);
+    assert.equal(thumb.src, "thumb1");
     await flush();
     assert.equal(motions.length, 0);
     image.onload?.();
+    locked(!reduced);
     key("ArrowRight");
+    locked(true);
     assert.equal(video.src, "2");
+    video.readyState = 1;
+    video.currentSrc = "2";
+    video.dispatchEvent(new Event("loadedmetadata"));
+    locked(!reduced);
     stage.dispatchEvent(Object.assign(new Event("touchstart"), {touches: [{clientX: 50, clientY: 90}]}));
     stage.dispatchEvent(Object.assign(new Event("touchend"), {touches: [], changedTouches: [{clientX: 150, clientY: 90}]}));
     await flush();
@@ -447,11 +479,23 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
         m.frames[0].opacity === 0.8 && m.frames[1].opacity === 1));
       assert.ok(motions[0].cancelled && motions[1].cancelled);
     }
+    motions.at(-1)?.onfinish();
+    locked(false);
     key("ArrowLeft");
+    await flush();
+    image.onerror();
+    locked(true);
+    assert.equal(retry.hidden, false);
+    retry.onclick();
+    await flush();
+    locked(true);
+    image.onload();
+    locked(false);
+    assert.equal(input.value, "id0");
     viewer.open = false;
     viewer.dispatchEvent(new Event("close"));
     assert.equal(image.onload, null);
-    assert.ok(motions.every(m => m.cancelled));
+    assert.ok(motions.slice(0, -1).every(m => m.cancelled));
   }
 });
 

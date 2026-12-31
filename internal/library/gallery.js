@@ -709,12 +709,13 @@ function bindSwipe(stage, navigate, drag) {
 }
 
 // Move both frames on one strip. Only the centered item ever owns a player.
-function swipeStrip(stage, reducedMotion, adjacent, commit) {
+function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => {}) {
   const strip = stage.querySelector(".swipe-strip");
   const neighbor = stage.querySelector(".swipe-neighbor");
   let distance = 0, side = 0, animation, destination, revision = 0;
   const translate = x => `translate3d(${x}px,0,0)`;
   function reset() {
+    setDragging(false);
     revision++;
     animation?.cancel();
     animation = null;
@@ -732,6 +733,7 @@ function swipeStrip(stage, reducedMotion, adjacent, commit) {
   }
   function move(dx) {
     if (reducedMotion.matches) return;
+    setDragging(true);
     if (!distance) distance = stage.getBoundingClientRect().width + 8;
     const step = -Math.sign(dx);
     if (step && side !== step) {
@@ -777,6 +779,7 @@ function swipeStrip(stage, reducedMotion, adjacent, commit) {
   const count = viewer.querySelector("[aria-live]");
   const save = viewer.querySelector("[data-save-current]");
   if (save) save.onclick = () => {
+    if (save.disabled) return;
     video.pause();
     const input = links[current].closest("figure").querySelector(".pick input");
     save.dispatchEvent(new CustomEvent("save-original", {detail: input}));
@@ -873,6 +876,21 @@ function swipeStrip(stage, reducedMotion, adjacent, commit) {
   let request = 0;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const stage = viewer.querySelector(".photo-stage");
+  const placeholder = stage.querySelector(".viewer-placeholder");
+  const retry = stage.querySelector("[data-retry]");
+  const loading = stage.querySelector("[data-loading]");
+  let dragging = false, paging = false, ready = false, transition;
+  function updateActions() {
+    const locked = !ready || dragging || paging || !!transition;
+    if (save) save.disabled = locked;
+    if (trash) trash.querySelector("button").disabled = locked;
+  }
+  trash?.addEventListener("submit", event => {
+    if (trash.querySelector("button").disabled) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  });
   const drag = swipeStrip(stage, reducedMotion, (step, display) => {
     const index = current + step;
     const link = links[index];
@@ -880,18 +898,20 @@ function swipeStrip(stage, reducedMotion, adjacent, commit) {
     cancelTransition();
     previews.peek(index, display);
     return true;
-  }, (step, poster) => show(current + step, {poster}));
+  }, (step, poster) => show(current + step, {poster}), active => {
+    dragging = active;
+    updateActions();
+  });
   const cancelGesture = bindSwipe(stage, navigate, drag);
   function resetSwipe() {
     cancelGesture();
     drag.reset();
   }
   reducedMotion.addEventListener?.("change", resetSwipe);
-  let transition;
   function cancelTransition() {
-    image.onload = null;
     transition?.cancel();
     transition = null;
+    updateActions();
   }
   reducedMotion.addEventListener?.("change", cancelTransition);
   function enter(media, direction) {
@@ -900,6 +920,15 @@ function swipeStrip(stage, reducedMotion, adjacent, commit) {
       {transform: `translateX(${direction * 36}px)`, opacity: 0.8},
       {transform: "translateX(0)", opacity: 1}
     ], {duration: 160, easing: "ease-out"});
+    if (transition) {
+      const motion = transition;
+      motion.onfinish = () => {
+        if (motion !== transition) return;
+        transition = null;
+        updateActions();
+      };
+      updateActions();
+    }
   }
   function updatePosition() {
     const more = timeline?.hasMore();
@@ -924,33 +953,44 @@ function swipeStrip(stage, reducedMotion, adjacent, commit) {
   }
   async function show(index, {play = false, direction = 0, poster = ""} = {}) {
     const id = ++request;
+    paging = false;
     resetSwipe();
     cancelTransition();
     if (index < 0) return crossPage(prev, "view-last");
     while (index >= links.length && timeline?.hasMore()) {
+      paging = true;
+      updateActions();
       count.textContent = localize("Loading…", "読み込み中…");
       const ok = await timeline.load();
       if (!viewer.open || request !== id) return;
+      paging = false;
+      updateActions();
       if (!ok) {
         count.textContent = localize("Load failed. Try Next again.", "読み込み失敗。次へで再試行");
         return;
       }
     }
-    if (index >= links.length) return;
+    if (index >= links.length) return updatePosition();
+    ready = false;
+    updateActions();
+    image.onload = image.onerror = null;
+    image.removeAttribute("src");
     stopVideo();
     current = index;
     const link = links[index];
     const movie = link.hasAttribute("data-video");
     if (save) save.querySelector("span").textContent = movie ? localize("Save video", "動画を保存") : localize("Save image", "画像を保存");
     updatePosition();
-    error.hidden = true;
-    image.hidden = movie;
-    if (movie) image.removeAttribute("src");
+    error.hidden = retry.hidden = true;
+    image.hidden = true;
     video.hidden = !movie;
-    if (poster) {
-      if (movie) video.poster = poster;
-      else image.src = poster;
-    }
+    const thumb = link.querySelector("img");
+    if (!poster && thumb?.naturalWidth) poster = thumb.currentSrc;
+    placeholder.hidden = movie || !poster;
+    loading.hidden = movie || !!poster;
+    if (movie && poster) video.poster = poster;
+    placeholder.removeAttribute("src");
+    if (!placeholder.hidden) placeholder.src = poster;
     if (trash) {
       trash.querySelector("input").value = link.closest("figure").querySelector(".pick input").value;
       trash.dataset.subject = link.dataset.filename;
@@ -963,12 +1003,19 @@ function swipeStrip(stage, reducedMotion, adjacent, commit) {
       if (movie) {
         if (!video.hidden) video.poster = url;
       } else {
-        // A slow preview may leave the previous photo visible until load.
-        if (direction) image.onload = () => {
-          image.onload = null;
+        image.onload = () => {
+          if (!viewer.open || image.src !== url) return;
+          image.onload = image.onerror = null;
+          placeholder.hidden = loading.hidden = true;
+          image.hidden = false;
+          ready = true;
           enter(image, direction);
+          updateActions();
         };
-        if (image.src !== url) image.src = url;
+        image.onerror = () => {
+          if (viewer.open && image.src === url) failPreview(false);
+        };
+        image.src = url;
       }
     });
     previews.warm(index);
@@ -1001,6 +1048,9 @@ function swipeStrip(stage, reducedMotion, adjacent, commit) {
   viewer.addEventListener("close", () => {
     if (viewer.open) return;
     request++;
+    ready = false;
+    image.onload = image.onerror = null;
+    placeholder.removeAttribute("src");
     resetSwipe();
     cancelTransition();
     stopVideo();
@@ -1010,20 +1060,27 @@ function swipeStrip(stage, reducedMotion, adjacent, commit) {
     toggleInfo(false);
     links[current]?.scrollIntoView({block: "nearest"});
   });
+  video.addEventListener("loadedmetadata", () => {
+    if (!viewer.open || video.hidden || !video.readyState || video.currentSrc !== links[current].href) return;
+    ready = true;
+    updateActions();
+  });
   video.addEventListener("error", () => {
-    if (video.hidden || !video.hasAttribute("src")) return;
-    cancelTransition();
-    video.hidden = true;
-    error.textContent = localize("Cannot play the original in this browser.", "このブラウザでは原本を再生できません。");
-    error.hidden = false;
+    if (viewer.open && !video.hidden && video.error && video.hasAttribute("src")) failPreview(true);
   });
-  image.addEventListener("error", () => {
-    if (image.hidden) return;
+  function failPreview(movie) {
+    ready = false;
     cancelTransition();
-    error.textContent = localize("Could not load this preview.", "プレビューを読み込めませんでした。");
-    image.hidden = true;
-    error.hidden = false;
-  });
+    image.hidden = video.hidden = placeholder.hidden = loading.hidden = true;
+    error.textContent = movie
+      ? localize("Cannot play the original in this browser.", "このブラウザでは原本を再生できません。")
+      : localize("Could not load this preview.", "プレビューを読み込めませんでした。");
+    error.hidden = retry.hidden = false;
+  }
+  retry.onclick = () => {
+    previews.clear();
+    show(current);
+  };
   viewer.querySelector("[data-close]").onclick = () => viewer.close();
   for (const button of steps) {
     button.onclick = () => navigate(Number(button.dataset.step));
