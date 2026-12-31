@@ -29,7 +29,7 @@ func TestGalleryPermissions(t *testing.T) {
 		edit, manage bool
 	}{
 		{"viewer", stateHot, false, false}, {"editor", stateHot, true, false}, {"admin", stateHot, true, true}, {"admin", stateGlacier, true, true},
-		{"viewer", stateGlacier, false, false},
+		{"viewer", stateGlacier, false, false}, {"editor", stateGlacier, true, false},
 	} {
 		t.Run(tc.role+"-"+tc.state, func(t *testing.T) {
 			ui.Edit, ui.Manage, ui.Album.State = tc.edit, tc.manage, tc.state
@@ -52,39 +52,36 @@ func TestGalleryPermissions(t *testing.T) {
 			}
 			hot := tc.state == stateHot
 			wantReset := 0
-			if hot && tc.edit {
+			if tc.edit {
 				wantReset = 2 // Album settings and the current cover's menu.
 			}
 			if got := strings.Count(out.String(), `value="unset-cover"`); got != wantReset {
 				t.Errorf("got %d cover reset controls, want %d", got, wantReset)
 			}
-			wantPicks := 0
-			if hot || tc.edit {
-				wantPicks = 2
-			}
+			wantPicks := 2
 			if picks := strings.Count(out.String(), `form="selection"`); picks != wantPicks {
 				t.Errorf("got %d selectable items, want %d", picks, wantPicks)
 			}
-			settings := (hot && tc.edit) || tc.manage
+			settings := tc.edit
 			for token, want := range map[string]bool{
-				`class="photo-actions"`: hot, `id="photo-sheet"`: hot, `<time>2025-08-12 14:30:00</time>`: true,
-				`data-exit`: hot || tc.edit, `data-actions`: hot || tc.edit, `data-all`: hot || tc.edit,
-				`value="share-selection"`: hot, "Share selection": hot, `data-move`: hot && tc.edit,
+				`class="photo-actions"`: hot || tc.edit, `id="photo-sheet"`: hot || tc.edit, `<time>2025-08-12 14:30:00</time>`: true,
+				`data-exit`: true, `data-actions`: true, `data-all`: true,
+				`value="share-selection"`: true, "Share selection": true, `data-move`: hot && tc.edit,
 				`id="move-items"`: hot && tc.edit, `placeholder="Search albums by name"`: hot && tc.edit, `<fieldset disabled aria-label="Destination album">`: hot && tc.edit,
 				`name="target" required value="A-dest"><span translate="no">Autumn</span><span class="album-info">Sep 3–8, 2025</span>`: hot && tc.edit,
 				fmt.Sprintf(`data-limit="%d"`, exportLimit):    hot,
-				fmt.Sprintf(`data-limit="%d"`, selectionLimit): hot || tc.edit,
+				fmt.Sprintf(`data-limit="%d"`, selectionLimit): true,
 				`data-viewer-trash`:                            hot && tc.edit, `data-zoom`: false, `data-info`: true,
-				`role="switch"`: tc.manage, `data-settings>`: settings, `value="rename"`: hot && tc.edit, `value="album-trash"`: settings,
+				`role="switch"`: tc.manage, `data-settings>`: settings, `value="rename"`: tc.edit, `value="album-trash"`: hot && tc.edit || tc.manage,
 				`class="usage"`:         settings,
 				`class="gallery-trash"`: tc.edit, `class="select-mode"`: false, `class="select-start"`: false, `data-edit-date`: tc.edit, ">Photos and videos": false,
-				`aria-label="Select Beach.jpg"`: hot || tc.edit, `aria-label="Select Trip.mp4"`: hot || tc.edit,
-				"Share album": true, "Share link": true, "Save files": hot, "Clear selection": hot || tc.edit, "Save / Share": false, "Create 14-day link": false,
+				`aria-label="Select Beach.jpg"`: true, `aria-label="Select Trip.mp4"`: true,
+				"Share album": true, "Share link": true, "Save files": hot, "Clear selection": true, "Save / Share": false, "Create 14-day link": false,
 				">Original</a>": false, `data-original="/?space=S-family&amp;album=A-trip&amp;file=M-photo&amp;view=original"`: hot, `href="/?space=S-family&amp;album=A-trip&amp;file=M-video&amp;view=original"`: hot,
 				"data-photo": true, "data-video": hot, "view=original": hot, "view=preview": true,
 				"Removed.jpg": false, "M-trash&amp;view": false, "/zip.js": hot && tc.edit, "/upload.js": hot && tc.edit,
 				`value="archive"`: hot && tc.manage, `value="restore"`: !hot && tc.manage,
-				`id="selection"`: hot || tc.edit, "#ZgotmplZ": false, "data-save-current": hot, "data-save": hot, "data-download": false, "Save image": hot, "view=download": false, "data-save-item": hot, "Save video": hot, "value=\"zip\"": hot,
+				`id="selection"`: true, "#ZgotmplZ": false, "data-save-current": hot, "data-save": hot, "data-download": false, "Save image": hot, "view=download": false, "data-save-item": hot, "Save video": hot, "value=\"zip\"": hot,
 			} {
 				if strings.Contains(out.String(), token) != want {
 					t.Errorf("expected %q present: %t", token, want)
@@ -218,7 +215,7 @@ func TestArchiveControls(t *testing.T) {
 		html = render()
 		for token, want := range map[string]bool{
 			"Glacier Instant Retrieval": true, "data-video": true, "data-save-item": true, "data-save-current": true, `value="zip"`: true,
-			`value="restore"`: manage, `value="archive"`: false, `value="set-cover"`: false, `value="trash"`: false, `id="upload"`: false,
+			`value="restore"`: manage, `value="archive"`: false, `value="set-cover"`: manage, `value="trash"`: false, `id="upload"`: false,
 		} {
 			if strings.Contains(html, token) != want {
 				t.Errorf("manage=%t: %q present should be %t", manage, token, want)

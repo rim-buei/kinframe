@@ -245,7 +245,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 	case "empty-trash":
 		return a.emptyTrash(w, r, ui)
 	case "set-cover", "unset-cover":
-		if al.State != stateHot || r.URL.Query().Has("set") {
+		if !ui.CanEditMetadata() || r.URL.Query().Has("set") {
 			return denied
 		}
 		sk := r.PostFormValue("item")
@@ -274,7 +274,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 			return err
 		}
 	case "rename":
-		if al.State != stateHot || name == "" {
+		if !ui.CanEditMetadata() || r.URL.Query().Has("set") || name == "" {
 			return invalid
 		}
 		al.Name = name

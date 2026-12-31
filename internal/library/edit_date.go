@@ -7,10 +7,6 @@ import (
 	"time"
 )
 
-func (ui screen) CanEditDates() bool {
-	return ui.Edit && ui.Selection == "" && (ui.Album.State == stateHot || ui.Album.State == stateGlacier) && ui.Album.Work == ""
-}
-
 func (m mediaItem) DisplayCapture() string {
 	if m.CapturedOverride != "" {
 		return m.CapturedOverride
@@ -22,7 +18,7 @@ func (m mediaItem) DisplayCapture() string {
 func (m mediaItem) DateInput() string { return m.captureClock().Format(time.DateTime) }
 
 func (a *app) editDate(w http.ResponseWriter, r *http.Request, ui screen) error {
-	if !ui.CanEditDates() || r.URL.Query().Has("set") {
+	if !ui.CanEditMetadata() || r.URL.Query().Has("set") {
 		return denied
 	}
 	ids, revs := r.PostForm["item"], r.PostForm["rev"]

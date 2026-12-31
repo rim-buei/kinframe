@@ -269,7 +269,10 @@ Choose a class, select **Archive originals** and confirm the class name.
 Archived album cards show **Instant access** when originals are available and
 **Preview only** when playback and downloads require a restore. Open the
 album to see its storage class. Restore before adding, moving
-or deleting media. You can still edit capture dates in archived albums.
+or deleting media. Editors can rename archived albums, set or reset their
+covers and edit capture dates. Members can share a selection in any Glacier
+class. Until originals are available, recipients see photo previews and
+video stills.
 
 | Glacier class | Original access | Minimum storage |
 | --- | --- | --- |

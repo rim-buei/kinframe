@@ -222,6 +222,7 @@ var japanese = map[string]string{
 	"Space invitation": "スペースへの招待",
 	"Space name":       "スペース名",
 	"Instant access":   "原本利用可",
+	"Until originals are restored, members can view photos and video stills only.": "原本を復元するまでは、メンバーは写真のプレビューと動画の静止画のみ閲覧できます。",
 	"Preview only":     "プレビューのみ",
 	"Storage status":   "保存状態",
 	"Storage usage":    "ストレージ使用量",

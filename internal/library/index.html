@@ -293,7 +293,7 @@
 
 {{define "album-settings"}}
 {{$hot := eq .Album.State "hot"}}
-{{if $hot}}
+{{if .CanEditMetadata}}
 <form class="rename" method="post">
   <label for="album-title">{{t "Album title"}}</label>
   <div class="stack">
@@ -310,7 +310,7 @@
   <span role="status" class="meta"></span>
 </form>
 {{end}}
-{{if and $hot .Edit .Album.Cover}}
+{{if and .CanEditMetadata .Album.Cover}}
 <section>
   <h3>{{t "Cover"}}</h3>
   <p class="meta">{{t "Return to automatic cover selection. Existing cover previews will stop working."}}</p>
@@ -320,7 +320,7 @@
 {{template "usage" .}}
 {{if .Manage}}
 <section>
-  {{if not $hot}}<p class="meta" translate="no">{{.Album.Name}}</p>{{end}}
+  {{if not .CanEditMetadata}}<p class="meta" translate="no">{{.Album.Name}}</p>{{end}}
   <h3>{{t "Storage class"}}</h3>
   {{if $hot}}
   <p class="meta">S3 Standard</p>
@@ -354,7 +354,7 @@
 </section>
 {{if or $hot (eq .Album.State "glacier")}}{{template "auto-archive" .}}{{end}}
 {{end}}
-{{if or $hot (eq .Album.State "glacier")}}
+{{if or $hot (and .Manage (eq .Album.State "glacier"))}}
 <form class="album-removal" method="post" data-subject="{{.Album.Name}}" data-confirm="{{t "Move this album and its contents to trash?"}} {{t "The album and its contents will be permanently deleted after 30 days."}}">
   <button class="danger" name="action" value="album-trash">{{template "icon" "trash"}}{{t "Move album to trash"}}</button>
   <p class="meta">{{t "The album and its contents will be permanently deleted after 30 days."}}</p>
@@ -515,7 +515,7 @@
 {{define "album"}}
 {{$hot := eq .Album.State "hot"}}
 {{$readable := .Album.OriginalsAvailable}}
-{{$dates := .CanEditDates}}
+{{$metadata := .CanEditMetadata}}
 <div class="trail">
   {{if .FromLinks}}
   <a class="back" data-back-links href="{{.Path}}&amp;view=links">{{template "icon" "back"}}{{t "Sharing links"}}</a>
@@ -537,6 +537,7 @@
   {{else}}
   <p>{{t "No thumbnail is available yet. Only space members can view this link."}}</p>
   {{end}}
+  {{if not $readable}}<p class="meta">{{t "Until originals are restored, members can view photos and video stills only."}}</p>{{end}}
   {{if .Selection}}<p class="link-expiry">{{template "expiry" .SelectionExpiry}}</p>{{end}}
   <button type="button" data-share="{{if .Selection}}{{.Prefix}}/s/{{.Selection}}{{else}}{{.Path}}{{end}}"{{if .Selection}} data-selection{{else}} data-proof="{{.PreviewKey}}"{{end}}>{{template "icon" "share"}}<span>{{t "Share link"}}</span></button>
   <button type="button" class="ghost" data-copy-share hidden>{{template "icon" "copy"}}{{t "Copy link"}}</button>
@@ -571,7 +572,7 @@
     <script defer src="{{$.Prefix}}/upload.js"></script>
   </details>
   {{end}}
-  {{if or (and .Edit $hot) (and .Manage (or (eq .Album.State "glacier") (and (eq .Album.State "failed") (not .Busy))))}}
+  {{if or .CanEditMetadata (and .Manage (eq .Album.State "failed") (not .Busy))}}
   {{template "settings" .}}
   {{end}}
   {{if .Edit}}
@@ -614,7 +615,7 @@
   </form>
 </details>
 {{end}}
-{{if and (or $readable $dates) .Media}}
+{{if and (or $readable .CanShareSelection) .Media}}
 <dialog id="selection-progress" aria-labelledby="selection-status">
   <p id="selection-status" role="status"></p>
   <button type="button" hidden>{{t "Close"}}</button>
@@ -624,8 +625,8 @@
     {{template "icon" "close"}}
   </button>
   <output><strong></strong><small></small>{{if $readable}}<small data-zip-note hidden></small>{{end}}</output>
+  {{if .CanShareSelection}}<button name="action" value="share-selection" title="{{t "Share selection"}}">{{template "icon" "share"}}<span>{{t "Share selection"}}</span><b aria-hidden="true">{{t "Share"}}</b></button>{{end}}
   {{if $readable}}
-    {{if not .Selection}}<button name="action" value="share-selection" title="{{t "Share selection"}}">{{template "icon" "share"}}<span>{{t "Share selection"}}</span><b aria-hidden="true">{{t "Share"}}</b></button>{{end}}
     <button class="ghost" type="button" data-save hidden title="{{t "Save files"}}">{{template "icon" "save"}}<span>{{t "Save files"}}</span><b aria-hidden="true">{{t "Save"}}</b></button>
     <button class="ghost" name="action" value="zip" data-limit="{{exportLimit}}" hidden title="{{t "Download ZIP"}}">{{template "icon" "download"}}<span>{{t "Download ZIP"}}</span><b aria-hidden="true">ZIP</b></button>
   {{end}}
@@ -640,7 +641,7 @@
       {{t "Move to album"}}
     </button>
     {{end}}
-    {{if $dates}}<button type="button" class="ghost" data-edit-date hidden>
+    {{if $metadata}}<button type="button" class="ghost" data-edit-date hidden>
       {{template "icon" "calendar"}}
       {{t "Edit date & time"}}
     </button>{{end}}
@@ -688,7 +689,7 @@
 </dialog>
 <script defer src="{{$.Prefix}}/save.js"></script>
 {{end}}
-{{if and $dates .Media}}
+{{if and $metadata .Media}}
 <dialog id="date-editor" aria-labelledby="date-title">
   <form method="post">
     <h2 id="date-title">{{t "Edit date & time"}}</h2>
@@ -717,7 +718,7 @@
 </dialog>
 {{end}}
 {{template "media-grid" .}}
-{{if $readable}}{{template "photo-sheet" .}}{{end}}
+{{if or $readable $metadata}}{{template "photo-sheet" .}}{{end}}
   {{if .Selection}}<div class="pager"><a class="outline" href="{{.Path}}">{{t "View full album"}}{{template "icon" "forward"}}</a></div>{{end}}
   <dialog class="viewer" data-total="{{.MediaTotal}}" data-offset="{{.MediaOffset}}" aria-label="{{t "Media viewer"}}">
     <div class="viewer-bar">
@@ -773,12 +774,12 @@
 {{define "media-grid"}}
 {{$hot := eq .Album.State "hot"}}
 {{$readable := .Album.OriginalsAvailable}}
-{{$dates := .CanEditDates}}
-<section id="photos" class="media-grid" data-context="{{.Album.SK}}/{{.Album.State}}/{{.Album.OriginalsAvailable}}/{{.CanEditDates}}/{{.Edit}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}">
+{{$metadata := .CanEditMetadata}}
+<section id="photos" class="media-grid" data-context="{{.Album.SK}}/{{.Album.State}}/{{.Album.OriginalsAvailable}}/{{.CanEditMetadata}}/{{.Edit}}/{{.Manage}}/{{lang}}" data-after="{{.Next}}">
   {{range .Media}}{{if eq .State "ready"}}
   {{with index $.MediaDays .SK}}{{if not .IsZero}}<h2 class="media-day" data-total="{{.Count}}"><time datetime="{{.Format "2006-01-02"}}">{{if eq lang "ja"}}{{.Format "2006年1月2日"}}{{else}}{{.Format "Mon, Jan 2, 2006"}}{{end}}</time></h2>{{end}}{{end}}
   <figure class="media-item" data-key="{{.SK}}">
-    {{if or $readable $dates}}<label class="pick"><input {{if $dates}}data-clock="{{.DateInput}}" data-rev="{{.Rev}}" {{if .CapturedOverride}}data-edited{{end}} {{if not .DisplayCapture}}data-upload-time{{end}}{{end}} data-size="{{.Size}}" data-name="{{.Name}}" aria-label="{{t "Select"}} {{.Name}}" type="checkbox" name="item" value="{{.SK}}" form="selection"></label>{{end}}
+    {{if or $readable $.CanShareSelection}}<label class="pick"><input {{if $metadata}}data-clock="{{.DateInput}}" data-rev="{{.Rev}}" {{if .CapturedOverride}}data-edited{{end}} {{if not .DisplayCapture}}data-upload-time{{end}}{{end}} data-size="{{.Size}}" data-name="{{.Name}}" aria-label="{{t "Select"}} {{.Name}}" type="checkbox" name="item" value="{{.SK}}" form="selection"></label>{{end}}
     <a data-filename="{{.Name}}" data-kind="{{.Kind}}" data-format="{{.MIME}}" data-filesize="{{formatSize .Size}}"
       {{with .Details}}data-device="{{.Camera}}" data-lens="{{.Lens}}" data-exposure="{{.Exposure}}" data-width="{{.Width}}" data-height="{{.Height}}" data-seconds="{{.Seconds}}"{{end}}
       data-captured="{{.DisplayCapture}}" {{if .CapturedOverride}}data-camera="{{.Captured}}"{{end}}
@@ -797,13 +798,13 @@
     <figcaption>
       {{if eq .SK $.Album.Cover}}<strong>{{t "Cover"}}</strong>{{end}}
       {{if .DisplayCapture}}<time>{{.DisplayCapture}}</time>{{end}}
-      {{if $readable}}
-      <details class="photo-actions" name="photo-actions"{{if not (and $hot $.Edit)}} hidden{{end}}>
+      {{if or $readable $metadata}}
+      <details class="photo-actions" name="photo-actions"{{if not $metadata}} hidden{{end}}>
         <summary aria-label="{{t "Options for"}} {{.Name}}">{{template "icon" "more"}}</summary>
         <div class="menu">
           <strong translate="no">{{.Name}}</strong>
-          <button type="button" data-save-item hidden>{{template "icon" "save"}}{{if eq .Kind "video"}}{{t "Save video"}}{{else}}{{t "Save image"}}{{end}}</button>
-          {{if and $hot $.Edit}}
+          {{if $readable}}<button type="button" data-save-item hidden>{{template "icon" "save"}}{{if eq .Kind "video"}}{{t "Save video"}}{{else}}{{t "Save image"}}{{end}}</button>{{end}}
+          {{if $metadata}}
           {{if eq .SK $.Album.Cover}}
           {{template "unset-cover" .SK}}
           {{else}}

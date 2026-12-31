@@ -29,7 +29,20 @@ func archiveOptionFor(class string) archiveOption {
 
 func (al album) ArchiveOption() archiveOption { return archiveOptionFor(al.ArchiveClass) }
 
-// Access to originals never grants edit access to an archived album.
+// Covers, capture dates and links use metadata and previews only.
+func (al album) metadataAvailable() bool {
+	return al.Work == "" && (al.State == stateHot || al.State == stateGlacier)
+}
+
+func (ui screen) CanShareSelection() bool {
+	return ui.Selection == "" && ui.Album.metadataAvailable()
+}
+
+func (ui screen) CanEditMetadata() bool {
+	return ui.Edit && ui.Selection == "" && ui.Album.metadataAvailable()
+}
+
+// Reading originals does not grant permission to move or delete them.
 func (al album) OriginalsAvailable() bool {
 	return al.State == stateHot || (al.State == stateGlacier && al.ArchiveClass == storage.ClassInstant)
 }

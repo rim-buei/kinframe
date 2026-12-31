@@ -775,15 +775,22 @@ func TestCloudWorkflow(t *testing.T) {
 		}
 		request(albumURL+"&file="+signed.ID+"&view=preview", "", "owner", 302)
 		request(albumURL+"&view=cover", "", "owner", 302)
+		request(albumURL, "action=rename&name="+url.QueryEscape(albumRow.Name), "owner", 303)
+		request(albumURL, "action=unset-cover&item="+signed.ID, "owner", 303)
+		request(albumURL, "action=set-cover&item="+signed.ID, "owner", 303)
+		shared := strings.TrimSuffix(request(albumURL, "action=share-selection&item="+signed.ID, "owner", 303).Header().Get("Location"), "#share")
+		selection := request(shared, "", "owner", 200).Body.String()
+		if !strings.Contains(selection, "Shared selection") || strings.Contains(selection, "data-save-current") != (tc.class == storage.ClassInstant) {
+			t.Fatal("wrong access for archived selection", tc.class)
+		}
+		request(shared, "action=share-selection&item="+signed.ID, "owner", 403)
+		request(shared, "action=unset-cover&item="+signed.ID, "owner", 403)
 		status := 403
 		if tc.class == storage.ClassInstant {
 			status = 302
 			request(albumURL, "action=trash&item="+signed.ID, "owner", 403)
 			request(albumURL, "action=move&item="+signed.ID, "owner", 403)
 			request(albumURL, "action=upload&name=blocked.jpg", "owner", 400)
-			request(albumURL, "action=set-cover&item="+signed.ID, "owner", 403)
-			request(albumURL, "action=unset-cover&item="+signed.ID, "owner", 403)
-			request(albumURL, "action=share-selection&item="+signed.ID, "owner", 303)
 			request(export, "", "owner", 200)
 			zipURL := request(albumURL, "action=zip&item="+signed.ID, "owner", 303).Header().Get("Location")
 			zipQuery, err := url.Parse(zipURL)

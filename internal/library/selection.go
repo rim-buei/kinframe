@@ -73,7 +73,11 @@ func (a *app) selection(w http.ResponseWriter, r *http.Request, ui screen, actio
 	ctx := r.Context()
 	al := ui.Album
 	items := r.PostForm["item"]
-	if !al.OriginalsAvailable() {
+	if action == "share-selection" {
+		if !ui.CanShareSelection() || r.URL.Query().Has("set") {
+			return denied
+		}
+	} else if !al.OriginalsAvailable() {
 		return invalid
 	}
 	if (!ui.Edit || al.State != stateHot) && action != "zip" && action != "share-selection" {
