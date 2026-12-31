@@ -710,6 +710,21 @@ function bindSwipe(media, navigate) {
 
   const offset = Number(viewer.dataset.offset);
   let request = 0;
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let transition;
+  function cancelTransition() {
+    image.onload = null;
+    transition?.cancel();
+    transition = null;
+  }
+  reducedMotion.addEventListener?.("change", cancelTransition);
+  function enter(media, direction) {
+    if (!direction || reducedMotion.matches || !viewer.open || media.hidden) return;
+    transition = media.animate?.([
+      {transform: `translateX(${direction * 24}px)`, opacity: 0.8},
+      {transform: "translateX(0)", opacity: 1}
+    ], {duration: 160, easing: "ease-out"});
+  }
   function updatePosition() {
     const more = timeline?.hasMore();
     const loaded = offset + links.length;
@@ -728,8 +743,12 @@ function bindSwipe(media, navigate) {
       button.disabled = (target < 0 && !prev) || (target >= links.length && !more);
     }
   }
-  async function show(index, play = false) {
+  function navigate(direction) {
+    show(current + direction, {direction});
+  }
+  async function show(index, {play = false, direction = 0} = {}) {
     const id = ++request;
+    cancelTransition();
     if (index < 0) return crossPage(prev, "view-last");
     while (index >= links.length && timeline?.hasMore()) {
       count.textContent = localize("Loading…", "読み込み中…");
@@ -760,10 +779,17 @@ function bindSwipe(media, navigate) {
     if (movie) {
       video.poster = link.dataset.poster;
       video.src = link.href;
+      // The poster is visible independently of video metadata or playback.
+      enter(video, direction);
       if (play) video.play().catch(() => {
         // Native controls remain available if the browser blocks autoplay.
       });
     } else {
+      // A slow preview may leave the previous photo visible until load.
+      if (direction) image.onload = () => {
+        image.onload = null;
+        enter(image, direction);
+      };
       image.src = link.href;
     }
   }
@@ -775,7 +801,7 @@ function bindSwipe(media, navigate) {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         viewer.showModal();
-        show(index, true);
+        show(index, {play: true});
       });
     }
     if (viewer.open) updatePosition();
@@ -783,6 +809,7 @@ function bindSwipe(media, navigate) {
   viewer.addEventListener("close", () => {
     if (viewer.open) return;
     request++;
+    cancelTransition();
     stopVideo();
     image.hidden = true;
     image.removeAttribute("src");
@@ -791,19 +818,21 @@ function bindSwipe(media, navigate) {
   });
   video.addEventListener("error", () => {
     if (video.hidden || !video.hasAttribute("src")) return;
+    cancelTransition();
     video.hidden = true;
     error.textContent = localize("Cannot play the original in this browser.", "このブラウザでは原本を再生できません。");
     error.hidden = false;
   });
   image.addEventListener("error", () => {
     if (image.hidden) return;
+    cancelTransition();
     error.textContent = localize("Could not load this preview.", "プレビューを読み込めませんでした。");
     image.hidden = true;
     error.hidden = false;
   });
   viewer.querySelector("[data-close]").onclick = () => viewer.close();
   for (const button of steps) {
-    button.onclick = () => show(current + Number(button.dataset.step));
+    button.onclick = () => navigate(Number(button.dataset.step));
   }
   viewer.addEventListener("keydown", event => {
     if (event.target === video || event.altKey || event.metaKey || event.ctrlKey) return;
@@ -811,10 +840,10 @@ function bindSwipe(media, navigate) {
       event.preventDefault();
       show(event.key === "Home" ? 0 : links.length - 1);
     }
-    if (event.key === "ArrowLeft") show(current - 1);
-    if (event.key === "ArrowRight") show(current + 1);
+    if (event.key === "ArrowLeft") navigate(-1);
+    if (event.key === "ArrowRight") navigate(1);
   });
-  for (const media of [image, video]) bindSwipe(media, step => show(current + step));
+  for (const media of [image, video]) bindSwipe(media, navigate);
   if (links.length && ["#view-first", "#view-last"].includes(location.hash)) {
     viewer.showModal();
     show(location.hash === "#view-first" ? 0 : links.length - 1);

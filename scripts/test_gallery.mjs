@@ -392,3 +392,60 @@ test("swipe between photos and videos without hijacking the video controls", () 
     assert.deepEqual(steps, controls ? [1, -1] : [1, -1, 1]);
   }
 });
+
+test("viewer transitions follow navigation, cancel on replacement and respect reduced motion", () => {
+  for (const reduced of [false, true]) {
+    const motions = [];
+    function medium(controls) {
+      return Object.assign(new EventTarget(), {
+        controls, hasAttribute(key) { return !!this[key]; }, setAttribute() {},
+        removeAttribute(key) { delete this[key]; }, pause() {}, load() {},
+        getBoundingClientRect: () => ({bottom: 400}),
+        animate(frames, timing) {
+          const motion = {frames, timing, cancel() { this.cancelled = true; }};
+          motions.push(motion);
+          return motion;
+        }
+      });
+    }
+    const image = medium(false), video = medium(true);
+    const next = {dataset: {step: "1"}};
+    const parts = {img: image, video, "[aria-live]": {}, "[role=alert]": {}, "[data-close]": {},
+      "[data-info]": {setAttribute() {}}, ".photo-info": {hidden: true, querySelector() {}}};
+    const viewer = Object.assign(new EventTarget(), {
+      dataset: {offset: "0"}, showModal() { this.open = true; },
+      querySelector: key => parts[key], querySelectorAll: () => [next]
+    });
+    const links = ["photo", "photo", "video"].map((kind, i) => Object.assign(new EventTarget(), {
+      dataset: {kind}, href: String(i), hasAttribute: key => key === "data-video" && kind === "video",
+      scrollIntoView() {}
+    }));
+    const grid = Object.assign(new EventTarget(), {dataset: {}, querySelectorAll: () => links});
+    gallery({reduced, elements: {".viewer": viewer, ".media-grid": grid}});
+    const key = key => viewer.dispatchEvent(Object.assign(new Event("keydown"), {key}));
+    links[0].dispatchEvent(new Event("click", {cancelable: true}));
+    key("ArrowLeft");
+    assert.equal(motions.length, 0);
+    next.onclick();
+    assert.equal(motions.length, 0);
+    image.onload?.();
+    key("ArrowRight");
+    assert.equal(video.src, "2");
+    video.dispatchEvent(Object.assign(new Event("touchstart"), {touches: [{clientX: 50, clientY: 90}]}));
+    video.dispatchEvent(Object.assign(new Event("touchend"), {touches: [], changedTouches: [{clientX: 150, clientY: 90}]}));
+    assert.equal(image.src, "1");
+    image.onload?.();
+    if (reduced) assert.equal(motions.length, 0);
+    else {
+      assert.deepEqual(motions.map(m => m.frames[0].transform), ["translateX(24px)", "translateX(24px)", "translateX(-24px)"]);
+      assert.ok(motions.every(m => m.timing.duration === 160 && m.timing.easing === "ease-out" &&
+        m.frames[0].opacity === 0.8 && m.frames[1].opacity === 1));
+      assert.ok(motions[0].cancelled && motions[1].cancelled);
+    }
+    key("ArrowLeft");
+    viewer.open = false;
+    viewer.dispatchEvent(new Event("close"));
+    assert.equal(image.onload, null);
+    assert.ok(motions.every(m => m.cancelled));
+  }
+});
