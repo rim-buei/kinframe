@@ -437,7 +437,9 @@ html:has(.viewer[open]) { overflow: hidden; }
 .photo-info form { margin-top: 20px; border-top: 1px solid var(--line); padding-block: 16px 4px; }
 .photo-info button { width: 100%; }
 .viewer-body { display: flex; min-height: 0; }
-.photo-stage { flex: 1; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; overflow: clip; }
+.photo-stage { flex: 1; position: relative; min-width: 0; min-height: 0; overflow: clip; }
+.swipe-strip { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.swipe-neighbor { position: absolute; inset: 0; pointer-events: none; }
 .photo-stage img, .viewer video { display: block; width: 100%; height: 100%; object-fit: contain; min-height: 0; }
 .photo-stage img { user-select: none; touch-action: pan-y pinch-zoom; }
 .viewer p { place-self: center; }

@@ -626,6 +626,16 @@ function previewWindow(links) {
     return entry;
   }
   return {
+    peek(index, display) {
+      const entry = entries.get(index) || (!navigator.connection?.saveData && load(index, "low"));
+      if (entry?.url) return display(entry.url);
+      // A quick swipe can beat the preview. Use the grid thumbnail until it arrives.
+      const thumb = links[index].querySelector("img");
+      if (thumb?.naturalWidth) display(thumb.currentSrc);
+      entry?.pending?.then(() => {
+        if (entries.get(index) === entry && entry.url) display(entry.url);
+      });
+    },
     show(index, display) {
       activeDisplay = display;
       trim(index);
@@ -651,29 +661,108 @@ function previewWindow(links) {
   };
 }
 
-function bindSwipe(media, navigate) {
-  let start;
-  media.addEventListener("touchstart", event => {
+function bindSwipe(stage, navigate, drag) {
+  let start, dragging;
+  function cancel() {
     start = null;
-    if (event.touches.length !== 1) return;
+    if (dragging) drag.release(0);
+    dragging = false;
+  }
+  stage.addEventListener("touchstart", event => {
+    cancel();
+    if (event.touches.length !== 1 || window.visualViewport?.scale > 1) return;
+    drag.finish();
     const touch = event.touches[0];
+    const media = event.target;
     // Leave native video scrubbing and fullscreen controls alone.
     if (media.controls && (document.fullscreenElement || media.webkitDisplayingFullscreen ||
         touch.clientY >= media.getBoundingClientRect().bottom - 64)) return;
     start = touch;
-  });
-  media.addEventListener("touchcancel", () => { start = null; });
-  media.addEventListener("touchend", event => {
-    const gesture = start;
-    start = null;
-    if (!gesture || event.touches.length) return;
-    const end = event.changedTouches[0];
-    const dx = end.clientX - gesture.clientX;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(end.clientY - gesture.clientY)) {
-      if (event.cancelable) event.preventDefault();
-      navigate(-Math.sign(dx));
+  }, {passive: true});
+  stage.addEventListener("touchmove", event => {
+    if (!start || event.touches.length !== 1) return cancel();
+    const dx = event.touches[0].clientX - start.clientX;
+    const dy = event.touches[0].clientY - start.clientY;
+    if (!dragging) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 7) return;
+      if (Math.abs(dx) <= 2 * Math.abs(dy)) return cancel();
+      dragging = true;
     }
+    if (event.cancelable) event.preventDefault();
+    drag.move(dx);
   }, {passive: false});
+  stage.addEventListener("touchcancel", cancel);
+  stage.addEventListener("touchend", event => {
+    if (!start || event.touches.length) return cancel();
+    const end = event.changedTouches[0];
+    const dx = end.clientX - start.clientX;
+    const dy = end.clientY - start.clientY;
+    const step = Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(dy) ? -Math.sign(dx) : 0;
+    start = null;
+    if ((dragging || step) && event.cancelable) event.preventDefault();
+    if (dragging) {
+      dragging = false;
+      drag.release(step);
+    } else if (step) navigate(step);
+  }, {passive: false});
+  return () => { start = null; dragging = false; };
+}
+
+// Move both frames on one strip. Only the centered item ever owns a player.
+function swipeStrip(stage, reducedMotion, adjacent, commit) {
+  const strip = stage.querySelector(".swipe-strip");
+  const neighbor = stage.querySelector(".swipe-neighbor");
+  let distance = 0, side = 0, animation, destination, revision = 0;
+  const translate = x => `translate3d(${x}px,0,0)`;
+  function reset() {
+    revision++;
+    animation?.cancel();
+    animation = null;
+    side = destination = distance = 0;
+    strip.style.transform = "";
+    neighbor.hidden = true;
+    neighbor.removeAttribute("src");
+  }
+  function finish() {
+    if (!animation) return;
+    const step = destination;
+    const poster = neighbor.complete && neighbor.naturalWidth ? neighbor.currentSrc : "";
+    reset();
+    if (step) commit(step, poster);
+  }
+  function move(dx) {
+    if (reducedMotion.matches) return;
+    if (!distance) distance = stage.getBoundingClientRect().width + 8;
+    const step = -Math.sign(dx);
+    if (step && side !== step) {
+      const id = ++revision;
+      neighbor.hidden = true;
+      neighbor.removeAttribute("src");
+      neighbor.style.transform = translate(step * distance);
+      const available = adjacent(step, url => {
+        if (revision !== id) return;
+        neighbor.src = url;
+        neighbor.hidden = false;
+      });
+      side = available ? step : 0;
+    }
+    const shift = side ? Math.min(distance, Math.abs(dx)) : Math.min(32, Math.abs(dx) * 0.2);
+    strip.style.transform = translate(Math.sign(dx) * shift);
+  }
+  function release(step) {
+    if (reducedMotion.matches || !distance || !strip.animate || (step && step !== side)) {
+      reset();
+      if (step) commit(step);
+      return;
+    }
+    destination = step;
+    const end = translate(-step * distance);
+    animation = strip.animate([{transform: strip.style.transform}, {transform: end}],
+      {duration: step ? 180 : 140, easing: "ease-out", fill: "forwards"});
+    const id = revision;
+    animation.onfinish = () => { if (revision === id) finish(); };
+  }
+  return {move, release, finish, reset};
 }
 
 (() => {
@@ -783,6 +872,21 @@ function bindSwipe(media, navigate) {
   const offset = Number(viewer.dataset.offset);
   let request = 0;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const stage = viewer.querySelector(".photo-stage");
+  const drag = swipeStrip(stage, reducedMotion, (step, display) => {
+    const index = current + step;
+    const link = links[index];
+    if (!link) return false;
+    cancelTransition();
+    previews.peek(index, display);
+    return true;
+  }, (step, poster) => show(current + step, {poster}));
+  const cancelGesture = bindSwipe(stage, navigate, drag);
+  function resetSwipe() {
+    cancelGesture();
+    drag.reset();
+  }
+  reducedMotion.addEventListener?.("change", resetSwipe);
   let transition;
   function cancelTransition() {
     image.onload = null;
@@ -818,8 +922,9 @@ function bindSwipe(media, navigate) {
   function navigate(direction) {
     show(current + direction, {direction});
   }
-  async function show(index, {play = false, direction = 0} = {}) {
+  async function show(index, {play = false, direction = 0, poster = ""} = {}) {
     const id = ++request;
+    resetSwipe();
     cancelTransition();
     if (index < 0) return crossPage(prev, "view-last");
     while (index >= links.length && timeline?.hasMore()) {
@@ -842,6 +947,10 @@ function bindSwipe(media, navigate) {
     image.hidden = movie;
     if (movie) image.removeAttribute("src");
     video.hidden = !movie;
+    if (poster) {
+      if (movie) video.poster = poster;
+      else image.src = poster;
+    }
     if (trash) {
       trash.querySelector("input").value = link.closest("figure").querySelector(".pick input").value;
       trash.dataset.subject = link.dataset.filename;
@@ -859,10 +968,11 @@ function bindSwipe(media, navigate) {
           image.onload = null;
           enter(image, direction);
         };
-        image.src = url;
+        if (image.src !== url) image.src = url;
       }
     });
     previews.warm(index);
+    if (index === links.length - 1 && timeline?.hasMore() && !navigator.connection?.saveData) timeline.load();
     if (movie) {
       video.src = link.href;
       // The poster is visible independently of video metadata or playback.
@@ -891,6 +1001,7 @@ function bindSwipe(media, navigate) {
   viewer.addEventListener("close", () => {
     if (viewer.open) return;
     request++;
+    resetSwipe();
     cancelTransition();
     stopVideo();
     image.hidden = true;
@@ -926,7 +1037,6 @@ function bindSwipe(media, navigate) {
     if (event.key === "ArrowLeft") navigate(-1);
     if (event.key === "ArrowRight") navigate(1);
   });
-  for (const media of [image, video]) bindSwipe(media, navigate);
   if (links.length && ["#view-first", "#view-last"].includes(location.hash)) {
     viewer.showModal();
     show(location.hash === "#view-first" ? 0 : links.length - 1);

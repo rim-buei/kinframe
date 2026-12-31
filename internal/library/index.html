@@ -731,9 +731,12 @@
     </div>
     <div class="viewer-body">
       <div class="photo-stage">
-        <img alt="" draggable="false">
-        <video controls playsinline preload="metadata" hidden></video>
-        <p role="alert" hidden>{{t "Could not load this preview."}}</p>
+        <div class="swipe-strip">
+          <img alt="" draggable="false">
+          <video controls playsinline preload="metadata" hidden></video>
+          <p role="alert" hidden>{{t "Could not load this preview."}}</p>
+          <img class="swipe-neighbor" alt="" draggable="false" aria-hidden="true" hidden>
+        </div>
       </div>
       <aside class="photo-info" id="photo-info" aria-label="{{t "Info"}}" hidden tabindex="0"
         data-album="{{.Album.Name}}" data-storage="{{if $hot}}S3 Standard{{else if eq .Album.State "glacier"}}{{.Album.ArchiveOption.Name}}{{end}}">

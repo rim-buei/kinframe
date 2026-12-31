@@ -375,11 +375,11 @@ for (const fail of [true, false]) test("mobile can skip a batch after " + (fail 
 });
 
 test("swipe between photos and videos without hijacking the video controls", () => {
-  const bind = vm.runInNewContext(script.slice(script.indexOf("function bindSwipe"), script.indexOf("\n}", script.indexOf("function bindSwipe")) + 2) + "\nbindSwipe", {document: {}});
+  const bind = vm.runInNewContext(script.slice(script.indexOf("function bindSwipe"), script.indexOf("\n}", script.indexOf("function bindSwipe")) + 2) + "\nbindSwipe", {document: {}, window: {}});
   for (const controls of [true, false]) {
     const media = Object.assign(new EventTarget(), {controls, getBoundingClientRect: () => ({bottom: 400})});
     const steps = [];
-    bind(media, step => steps.push(step));
+    bind(media, step => steps.push(step), {finish() {}});
     function swipe(y, x, dy = 0) {
       media.dispatchEvent(Object.assign(new Event("touchstart"), {touches: [{clientX: 100, clientY: y}]}));
       media.dispatchEvent(Object.assign(new Event("touchend"), {touches: [], changedTouches: [{clientX: x, clientY: y + dy}]}));
@@ -410,7 +410,8 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
     }
     const image = medium(false), video = medium(true);
     const next = {dataset: {step: "1"}};
-    const parts = {img: image, video, "[aria-live]": {}, "[role=alert]": {}, "[data-close]": {},
+    const stage = Object.assign(new EventTarget(), {querySelector: () => ({style: {}, removeAttribute() {}})});
+    const parts = {".photo-stage": stage, img: image, video, "[aria-live]": {}, "[role=alert]": {}, "[data-close]": {},
       "[data-info]": {setAttribute() {}}, ".photo-info": {hidden: true, querySelector() {}}};
     const viewer = Object.assign(new EventTarget(), {
       dataset: {offset: "0"}, showModal() { this.open = true; },
@@ -434,8 +435,8 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
     image.onload?.();
     key("ArrowRight");
     assert.equal(video.src, "2");
-    video.dispatchEvent(Object.assign(new Event("touchstart"), {touches: [{clientX: 50, clientY: 90}]}));
-    video.dispatchEvent(Object.assign(new Event("touchend"), {touches: [], changedTouches: [{clientX: 150, clientY: 90}]}));
+    stage.dispatchEvent(Object.assign(new Event("touchstart"), {touches: [{clientX: 50, clientY: 90}]}));
+    stage.dispatchEvent(Object.assign(new Event("touchend"), {touches: [], changedTouches: [{clientX: 150, clientY: 90}]}));
     await flush();
     assert.equal(image.src, "1");
     image.onload?.();
@@ -457,7 +458,8 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
 test("viewer reuses neighboring previews, including video posters, and releases offscreen data", async () => {
   const requests = [], revoked = [], decoded = [], shown = [];
   const links = ["left", "center", "original", "right"].map(href => ({
-    href, dataset: {poster: "poster"}, hasAttribute: key => key === "data-video" && href === "original"
+    href, dataset: {poster: "poster"}, hasAttribute: key => key === "data-video" && href === "original",
+    querySelector: () => ({naturalWidth: 120, currentSrc: "thumb:" + href})
   }));
   const connection = {saveData: false};
   let timer;
@@ -479,8 +481,13 @@ test("viewer reuses neighboring previews, including video posters, and releases 
   await flush();
   timer();
   assert.deepEqual(requests.map(r => [r.src, r.priority]), [["center", "high"], ["left", "low"], ["poster", "low"]]);
+  const peeked = [];
+  cache.peek(2, url => peeked.push(url));
+  assert.deepEqual(peeked, ["thumb:original"]);
   requests[2].finish();
   await flush();
+  assert.deepEqual(peeked, ["thumb:original", "blob:poster"]);
+  assert.deepEqual(shown, ["blob:center"]);
   assert.deepEqual(decoded, ["blob:poster"]);
   show(2);
   assert.ok(requests[1].signal.aborted);
@@ -543,4 +550,81 @@ test("pin switch commits once, keeps its state on failure and refreshes stale hi
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(attrs.get("aria-checked"), "false");
   assert.equal(button.value, "pin");
+});
+
+test("drag shows the adjacent frame, reverses, snaps back and finishes once on a fast second swipe", () => {
+  const helpers = script.slice(script.indexOf("function bindSwipe"), script.indexOf("\n(() => {", script.indexOf("function swipeStrip")));
+  const {bindSwipe, swipeStrip} = vm.runInNewContext(helpers + "\n({bindSwipe, swipeStrip})", {window: {}, document: {}});
+  const commits = [], pending = [];
+  let settle;
+  const strip = {style: {}, animate(frames) {
+    settle = {frames, cancel() {}};
+    return settle;
+  }};
+  const neighbor = {style: {}, removeAttribute() { delete this.src; }};
+  const stage = Object.assign(new EventTarget(), {
+    getBoundingClientRect: () => ({width: 320}),
+    querySelector: selector => selector === ".swipe-strip" ? strip : neighbor
+  });
+  const motion = {matches: false};
+  const drag = swipeStrip(stage, motion, (step, display) => {
+    if (atEdge) return false;
+    pending.push(display);
+    display(step === 1 ? "next" : "previous");
+    return true;
+  }, step => commits.push(step));
+  let atEdge = false;
+  bindSwipe(stage, step => commits.push(step), drag);
+  function touch(type, x, y = 100) {
+    const point = {clientX: x, clientY: y};
+    stage.dispatchEvent(Object.assign(new Event("touch" + type, {cancelable: true}),
+      {touches: type === "end" ? [] : [point], changedTouches: [point]}));
+  }
+  touch("start", 160);
+  touch("move", 90);
+  assert.equal(strip.style.transform, "translate3d(-70px,0,0)");
+  assert.equal(neighbor.style.transform, "translate3d(328px,0,0)");
+  assert.equal(neighbor.src, "next");
+  touch("move", 185);
+  pending[0]("late");
+  assert.equal(neighbor.src, "previous");
+  touch("end", 185);
+  assert.equal(settle.frames[1].transform, "translate3d(0px,0,0)");
+  settle.onfinish();
+  assert.equal(strip.style.transform, "");
+  assert.equal(neighbor.hidden, true);
+  touch("start", 180);
+  touch("move", 60);
+  touch("end", 40);
+  assert.deepEqual(commits, []);
+  assert.equal(settle.frames[1].transform, "translate3d(-328px,0,0)");
+  const previous = settle;
+  touch("start", 160);
+  touch("move", 260);
+  previous.onfinish();
+  touch("end", 260);
+  settle.onfinish();
+  assert.deepEqual(commits, [1, -1]);
+  touch("start", 160);
+  touch("move", 60);
+  touch("cancel", 60);
+  settle.onfinish();
+  touch("start", 160);
+  touch("move", 150, 50);
+  touch("end", 10);
+  assert.deepEqual(commits, [1, -1]);
+  atEdge = true;
+  touch("start", 160);
+  touch("move", 60);
+  assert.equal(neighbor.hidden, true);
+  assert.equal(strip.style.transform, "translate3d(-20px,0,0)");
+  touch("cancel", 60);
+  settle.onfinish();
+  atEdge = false;
+  motion.matches = true;
+  touch("start", 160);
+  touch("move", 30);
+  assert.equal(strip.style.transform, "");
+  touch("end", 30);
+  assert.deepEqual(commits, [1, -1, 1]);
 });
