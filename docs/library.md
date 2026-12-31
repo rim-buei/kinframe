@@ -203,7 +203,11 @@ panel and link list show the expiry in your device’s time zone or UTC without
 JavaScript.
 
 Owners and admins can open **Sharing links** at the top of the album to
-copy or revoke links without creating one. The count shown for each selection
+copy or revoke links without creating one. Each page groups full albums and
+selections separately, newest first within each group. Check the public cover
+and creation time, or expand **URL** to identify a specific link. Older album
+links without a recorded creation time show the last six characters of the URL.
+The count shown for each selection
 is the number of items at creation. Open the selection to see what is still
 available. Revoking a link also disables its public thumbnail.
 After upgrading, share albums and selections again. Older preview URLs

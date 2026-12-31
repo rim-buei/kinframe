@@ -174,6 +174,29 @@ test("selection sharing copies the existing short URL without creating another l
   assert.deepEqual(copied, [short]);
 });
 
+test("management copies a collapsed URL and reveals it for manual copy on failure", async () => {
+  const details = {open: false};
+  const input = {value: short, closest: () => details,
+    focus() { assert.ok(details.open); }, select() { this.selected = true; }};
+  const button = {hidden: true}, status = {};
+  const result = {querySelector: s => ({"input[readonly]": input, button, "[role=status]": status})[s]};
+  const document = Object.assign(new EventTarget(), {
+    documentElement: {lang: "en"}, getElementsByClassName: () => [], querySelector: () => null,
+    querySelectorAll: s => s.includes(".link-result") ? [result] : []
+  });
+  const copied = [];
+  const navigator = {clipboard: {writeText: value => copied.push(value)}};
+  gallery({globals: {document, navigator}});
+  assert.equal(button.hidden, false);
+  await button.onclick();
+  assert.deepEqual(copied, [short]);
+  assert.equal(details.open, false);
+  navigator.clipboard = undefined;
+  await button.onclick();
+  assert.ok(input.selected);
+  assert.match(status.textContent, /Copy the selected link/);
+});
+
 function jobPanel(job, replies) {
   const link = {href:"https://example.org/?album=A-one"}, label = {}, count = {};
   const panel = {dataset:{job}, classList:{add(){}}, querySelector:s=>({"a":link,"span":label,"b":count})[s]};

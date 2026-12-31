@@ -42,6 +42,10 @@ func (s sharingLink) target(space string) shortTarget {
 }
 
 func (a *app) saveLink(r *http.Request, ui screen, link sharingLink) error {
+	link.CreatedAt = now()
+	if !link.Full() {
+		link.CreatedAt = link.Expires - selectionLifetime
+	}
 	return a.save(r.Context(), checkRevision(ui.Space), checkRevision(ui.Album), link, link.target(ui.Space.SK))
 }
 

@@ -146,28 +146,43 @@
     <a class="back" translate="no" href="{{.GalleryReturn}}">{{template "icon" "back"}}{{.Album.Name}}</a>
     <h1>{{t "Sharing links"}}</h1>
     <p class="meta">{{t "Album links have no expiry. Selections expire after 14 days. Revoking a link does not change membership."}}</p>
+    {{range .LinkGroups}}
+    <section class="link-group">
+    <h2>{{t .Title}}</h2>
     {{range .Links}}
-    <article class="sharing-link">
+    <article class="sharing-link link-result">
+      <div class="link-cover">
+        {{if and .Cover (eq .CoverToken $.Album.CoverToken)}}
+        <img loading="lazy" alt="{{t "Public link preview"}}" src="{{$.Link}}{{.Code}}?view=shared-cover">
+        <small hidden>{{t "Preview unavailable"}}</small>
+        {{else}}
+        {{template "icon" "cover"}}
+        <small>{{if .Cover}}{{t "Public cover disabled"}}{{else}}{{t "No public cover"}}{{end}}</small>
+        {{end}}
+      </div>
       <header>
         {{if .Full}}
-        <a href="{{$.Link}}{{.Code}}">{{t "Full album"}}</a> <small>{{t "No expiry"}}</small>
+        <a href="{{$.Link}}{{.Code}}">{{t "View album"}}</a> <small>{{t "No expiry"}}</small>
         {{else}}
         <a href="{{$.Prefix}}/?space={{$.Space.SK}}&amp;album={{$.Album.SK}}&amp;set={{.Code}}&amp;from=links">{{t "View selection"}} · {{if eq lang "ja"}}作成時{{len .Items}}件{{else}}{{len .Items}} {{if eq (len .Items) 1}}item{{else}}items{{end}} at creation{{end}}</a>
         <small>{{template "expiry" .Expiry}}</small>
         {{end}}
-      </header>
-      <div class="link-result">
-        <div class="stack">
+        {{if .Created.IsZero}}<small>{{t "Creation time unknown"}} · <span translate="no">…{{.Suffix}}</span></small>
+        {{else}}<small>{{t "Created"}} <time data-created datetime="{{.Created.Format "2006-01-02T15:04:05Z07:00"}}">{{.Created.Format "2006-01-02 15:04:05 UTC"}}</time></small>{{end}}
+        <details>
+          <summary>URL{{template "icon" "chevron"}}</summary>
           <input readonly translate="no" aria-label="{{t "Sharing link"}}" value="{{$.Link}}{{.Code}}">
-          <button type="button" class="ghost" hidden>{{template "icon" "copy"}}{{t "Copy link"}}</button>
-        </div>
-        <span class="meta" role="status"></span>
-      </div>
+        </details>
+      </header>
       <form method="post" data-subject="{{$.Link}}{{.Code}}" data-confirm="{{t "Revoke this link?"}}">
+        <button type="button" class="ghost" hidden>{{template "icon" "copy"}}{{t "Copy link"}}</button>
         <input type="hidden" name="code" value="{{.Code}}">
         <button class="danger" name="action" value="revoke-link">{{template "icon" "unlink"}}{{t "Revoke link"}}</button>
       </form>
+      <span class="meta" role="status"></span>
     </article>
+    {{end}}
+    </section>
     {{else}}<p class="empty">{{template "icon" "link"}}{{if .After}}{{t "No active links on this page."}}{{else}}{{t "No active sharing links."}}{{end}}</p>{{end}}
   {{else if .Trash}}{{template "trash" .}}{{else if .Album.SK}}{{template "album" .}}
   {{else if .Space.SK}}{{template "space" .}}

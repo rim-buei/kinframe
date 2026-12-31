@@ -594,6 +594,23 @@ func TestArchiveAccessLabels(t *testing.T) {
 	}
 }
 
+func TestLinkGroups(t *testing.T) {
+	ui := screen{Links: []sharingLink{
+		{metadata: metadata{SK: "H-first", Expires: selectionLifetime + 100}},
+		{metadata: metadata{SK: "H-album.old"}, Code: "0123456789abcdef"},
+		{metadata: metadata{SK: "H-album.new"}, CreatedAt: 200},
+		{metadata: metadata{SK: "H-last", Expires: selectionLifetime + 300}},
+	}}
+	groups := ui.LinkGroups()
+	if len(groups) != 2 || groups[0].Links[0].SK != "H-album.new" || groups[1].Links[0].SK != "H-last" || ui.Links[0].SK != "H-first" {
+		t.Fatal("expected newest first per group without reordering the cursor", groups)
+	}
+	legacy := groups[0].Links[1]
+	if !legacy.Created().IsZero() || legacy.Suffix() != "abcdef" || groups[1].Links[1].Created().Unix() != 100 {
+		t.Fatal("incorrect legacy creation details")
+	}
+}
+
 func TestLinkPaginationSkipsExpiredSelections(t *testing.T) {
 	var ui screen
 	const cutoff = 100

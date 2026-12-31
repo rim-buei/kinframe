@@ -21,7 +21,7 @@ function nameNode(value) {
   return span;
 }
 
-for (const element of document.querySelectorAll("time[data-expiry], time[data-archive-date]")) {
+for (const element of document.querySelectorAll("time[data-expiry], time[data-archive-date], time[data-created]")) {
   element.textContent = new Date(element.dateTime).toLocaleString(document.documentElement.lang, {
     year: "numeric", month: "short", day: "numeric",
     hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short"
@@ -1888,8 +1888,17 @@ document.querySelector("#album-sort")?.addEventListener("change", event => {
   };
 })();
 
+for (const image of document.querySelectorAll(".link-cover img")) {
+  const unavailable = () => {
+    image.hidden = true;
+    image.nextElementSibling.hidden = false;
+  };
+  image.addEventListener("error", unavailable, {once: true});
+  if (image.complete && !image.naturalWidth) unavailable();
+}
+
 for (const linkResult of document.querySelectorAll(".invite-result, .link-result")) {
-  const input = linkResult.querySelector("input");
+  const input = linkResult.querySelector("input[readonly]");
   const button = linkResult.querySelector("button");
   const status = linkResult.querySelector("[role=status]");
   button.hidden = false;
@@ -1899,6 +1908,8 @@ for (const linkResult of document.querySelectorAll(".invite-result, .link-result
       status.textContent = "";
       notify(localize("Link copied.", "リンクをコピーしました。"));
     } catch {
+      const details = input.closest("details");
+      if (details) details.open = true;
       input.focus();
       input.select();
       status.textContent = localize("Copy the selected link.", "選択したリンクをコピーしてください。");

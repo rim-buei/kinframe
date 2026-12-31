@@ -85,6 +85,7 @@ type mediaItem struct {
 
 type sharingLink struct {
 	metadata
+	CreatedAt  int64 `dynamodbav:",omitempty"`
 	Items      []string
 	Code       string `dynamodbav:",omitempty"`
 	Cover      string `dynamodbav:",omitempty"`

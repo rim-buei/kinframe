@@ -580,12 +580,23 @@ func TestCloudWorkflow(t *testing.T) {
 	_, autoCode, _ := strings.Cut(subset, "&set=")
 	autoSelection, err := get[sharingLink](ctx, &a, al, "H-"+autoCode)
 	check(err)
+	if autoSelection.CreatedAt != autoSelection.Expires-selectionLifetime {
+		t.Fatal("missing selection creation time")
+	}
 	if autoSelection.Cover != second.SK {
 		t.Fatal("wrong selection preview")
+	}
+	beforeCover := request(albumURL+"&view=links", "", "owner", 200).Body.String()
+	if !strings.Contains(beforeCover, full+"?view=shared-cover") || strings.Contains(beforeCover, "Creation time unknown") {
+		t.Fatal("missing full link preview or creation time")
 	}
 	public(full+"?view=shared-cover", 200)
 	request(albumURL, "action=set-cover&item="+signed.ID, "owner", 303)
 	public(full+"?view=shared-cover", 404)
+	afterCover := request(albumURL+"&view=links", "", "owner", 200).Body.String()
+	if strings.Contains(afterCover, full+"?view=shared-cover") || !strings.Contains(afterCover, "Public cover disabled") {
+		t.Fatal("old public cover still shown in sharing links")
+	}
 	request(full, "", "owner", 303)
 	if strings.Contains(public(full, 200).Body.String(), "og:image") {
 		t.Fatal("old cover still published")

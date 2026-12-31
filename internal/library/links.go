@@ -2,6 +2,7 @@ package library
 
 import (
 	"net/http"
+	"slices"
 	"time"
 )
 
@@ -9,6 +10,45 @@ const selectionLifetime = 14 * 86400
 
 func (s sharingLink) Expiry() time.Time {
 	return time.Unix(s.Expires, 0).UTC()
+}
+
+func (s sharingLink) Created() time.Time {
+	at := s.CreatedAt
+	// Old selections used the same fixed lifetime. Full links had no timestamp.
+	if at == 0 && !s.Full() {
+		at = s.Expires - selectionLifetime
+	}
+	if at <= 0 {
+		return time.Time{}
+	}
+	return time.Unix(at, 0).UTC()
+}
+
+func (s sharingLink) Suffix() string {
+	return s.Code[max(0, len(s.Code)-6):]
+}
+
+type linkGroup struct {
+	Title string
+	Links []sharingLink
+}
+
+// Group only after pagination so the DynamoDB cursor stays in key order.
+func (ui screen) LinkGroups() []linkGroup {
+	groups := []linkGroup{{Title: "Full album"}, {Title: "Selected photos and videos"}}
+	for _, link := range ui.Links {
+		i := 0
+		if !link.Full() {
+			i = 1
+		}
+		groups[i].Links = append(groups[i].Links, link)
+	}
+	for _, group := range groups {
+		slices.SortStableFunc(group.Links, func(a, b sharingLink) int {
+			return b.Created().Compare(a.Created())
+		})
+	}
+	return slices.DeleteFunc(groups, func(g linkGroup) bool { return len(g.Links) == 0 })
 }
 
 func (a *app) sharingLinks(w http.ResponseWriter, r *http.Request, ui screen) error {
