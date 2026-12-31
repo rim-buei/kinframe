@@ -721,7 +721,7 @@ function bindSwipe(media, navigate) {
   function enter(media, direction) {
     if (!direction || reducedMotion.matches || !viewer.open || media.hidden) return;
     transition = media.animate?.([
-      {transform: `translateX(${direction * 24}px)`, opacity: 0.8},
+      {transform: `translateX(${direction * 36}px)`, opacity: 0.8},
       {transform: "translateX(0)", opacity: 1}
     ], {duration: 160, easing: "ease-out"});
   }

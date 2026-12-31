@@ -437,7 +437,7 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
     image.onload?.();
     if (reduced) assert.equal(motions.length, 0);
     else {
-      assert.deepEqual(motions.map(m => m.frames[0].transform), ["translateX(24px)", "translateX(24px)", "translateX(-24px)"]);
+      assert.deepEqual(motions.map(m => m.frames[0].transform), ["translateX(36px)", "translateX(36px)", "translateX(-36px)"]);
       assert.ok(motions.every(m => m.timing.duration === 160 && m.timing.easing === "ease-out" &&
         m.frames[0].opacity === 0.8 && m.frames[1].opacity === 1));
       assert.ok(motions[0].cancelled && motions[1].cancelled);
