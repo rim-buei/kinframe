@@ -109,7 +109,7 @@ func (a *app) spacePage(w http.ResponseWriter, r *http.Request, ui screen, actio
 		if err = a.save(ctx, ui.Space, profile); err != nil {
 			return err
 		}
-		return a.redirect(w, r, ui.Path)
+		return a.settingSaved(w, r, ui.Path)
 	case "membership":
 		return a.changeMembership(w, r, ui)
 	case "album":

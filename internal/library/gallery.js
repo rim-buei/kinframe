@@ -21,12 +21,15 @@ function nameNode(value) {
   return span;
 }
 
-for (const element of document.querySelectorAll("time[data-expiry], time[data-archive-date], time[data-created]")) {
-  element.textContent = new Date(element.dateTime).toLocaleString(document.documentElement.lang, {
-    year: "numeric", month: "short", day: "numeric",
-    hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short"
-  });
+function localizeTimes(root) {
+  for (const element of root.querySelectorAll("time[data-expiry], time[data-archive-date], time[data-created]")) {
+    element.textContent = new Date(element.dateTime).toLocaleString(document.documentElement.lang, {
+      year: "numeric", month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", timeZoneName: "short"
+    });
+  }
 }
+localizeTimes(document);
 
 // Keep the original forms and submitters so browser validation and the
 // server's permission, title and revision checks still apply.
@@ -164,6 +167,8 @@ function prepareReceipt(action, counts) {
 
 (() => {
   const messages = {
+    pin: localize("Album pinned for everyone.", "全員の一覧にピン留めしました。"),
+    unpin: localize("Album unpinned for everyone.", "全員の一覧からピン留めを解除しました。"),
     "set-cover": localize("Cover updated.", "カバーを変更しました。"),
     "unset-cover": localize("Automatic cover restored.", "カバーを自動選択に戻しました。"),
     "edit-date": localize("Capture date and time updated.", "撮影日時を更新しました。"),
@@ -197,6 +202,7 @@ function prepareReceipt(action, counts) {
     "interrupted": localize("Some uploads were interrupted.", "中断されたアップロードがあります。"),
     "job-failed": localize("Processing failed. Check the status.", "処理に失敗しました。状態をご確認ください。"),
   };
+  bindSettings(messages);
   document.addEventListener("submit", event => {
     const form = event.target;
     if (event.defaultPrevented || form.method !== "post") return;
@@ -1694,11 +1700,11 @@ function swipeStrip(stage, reducedMotion, adjacent, commit, setDragging = () => 
 
   // A history snapshot may contain an old album order or a moved item.
   const lastMove = read("lastMove");
-  const lastPin = read("lastPin");
-  document.addEventListener("album-pin-changed", () => write("lastPin", Date.now()));
+  const lastSettings = read("lastSettings");
+  document.addEventListener("settings-changed", () => write("lastSettings", Date.now()));
   document.addEventListener("media-moved", () => write("lastMove", Date.now()));
   window.addEventListener("pageshow", event => {
-    if (event.persisted && (lastMove !== read("lastMove") || lastPin !== read("lastPin"))) {
+    if (event.persisted && (lastMove !== read("lastMove") || lastSettings !== read("lastSettings"))) {
       location.reload();
     }
   });
@@ -1823,44 +1829,8 @@ document.querySelector("#album-sort")?.addEventListener("change", event => {
   event.target.form.requestSubmit();
 });
 
-// Keep the settings dialog open and preserve other unsaved fields.
-(() => {
-  const form = document.querySelector(".pin-setting");
-  if (!form) return;
-  const button = form.querySelector("button");
-  const status = form.querySelector("[role=status]");
-  let timer;
-  form.addEventListener("submit", async event => {
-    event.preventDefault();
-    if (button.hasAttribute("aria-disabled")) return;
-    const action = button.value;
-    button.setAttribute("aria-disabled", "true");
-    clearTimeout(timer);
-    status.textContent = localize("Saving…", "保存中…");
-    try {
-      const response = await fetch(location.href, {
-        method: "POST", body: new URLSearchParams({action, inline: "1"}),
-        redirect: "error", signal: AbortSignal.timeout?.(15000)
-      });
-      if (response.status !== 204) throw Error("Pin update failed");
-      const pinned = action === "pin";
-      button.setAttribute("aria-checked", String(pinned));
-      button.value = pinned ? "unpin" : "pin";
-      document.dispatchEvent(new Event("album-pin-changed"));
-      status.textContent = pinned
-        ? localize("Album pinned for everyone.", "全員の一覧にピン留めしました。")
-        : localize("Album unpinned for everyone.", "全員の一覧からピン留めを解除しました。");
-      timer = setTimeout(() => { status.textContent = ""; }, 4500);
-    } catch {
-      status.textContent = localize("Could not update the pin. Try again.", "ピン留めを変更できませんでした。もう一度お試しください。");
-    } finally {
-      button.removeAttribute("aria-disabled");
-    }
-  });
-})();
-
 // Keep the inline disclosure usable when modal dialogs are unavailable.
-(() => {
+function bindSettings(messages) {
   const settings = document.querySelector("[data-settings]");
   if (!settings || !window.HTMLDialogElement?.prototype.showModal) return;
   const summary = settings.querySelector("summary");
@@ -1883,10 +1853,99 @@ document.querySelector("#album-sort")?.addEventListener("change", event => {
   trigger.onclick = () => {
     for (const form of dialog.querySelectorAll("form")) form.reset();
     for (const section of dialog.querySelectorAll("details")) section.open = false;
+    dialog.querySelector("[data-settings-status]").textContent = "";
     dialog.showModal();
     dialog.scrollTop = 0;
   };
-})();
+  bindSettingSaves(dialog, messages);
+}
+
+function bindSettingSaves(dialog, messages) {
+  const status = dialog.querySelector("[data-settings-status]");
+  let saving = false, reload = false, timer;
+  dialog.addEventListener("cancel", event => {
+    if (saving) event.preventDefault();
+  });
+  dialog.addEventListener("close", () => {
+    // Refresh the gallery badge, detached menus and signed sharing preview together.
+    if (reload) location.reload();
+  });
+
+  // Run after confirmation (including requestSubmit), before redirect receipts.
+  document.addEventListener("submit", async event => {
+    const form = event.target;
+    const button = event.submitter;
+    if (event.defaultPrevented || !dialog.contains(form) || !button) return;
+    if (saving) return event.preventDefault();
+    if (!form.matches("[data-setting], [data-cover-setting] form")) return;
+    event.preventDefault();
+    const action = button.value;
+    const body = new URLSearchParams(new FormData(form));
+    body.set("action", action);
+    body.set("inline", "1");
+    saving = true;
+    let focus = button;
+    const controls = [...dialog.querySelectorAll("button:enabled"), ...form.querySelectorAll("input:enabled, select:enabled")];
+    for (const control of controls) control.disabled = true;
+    dialog.setAttribute("aria-busy", "true");
+    clearTimeout(timer);
+    status.removeAttribute("data-error");
+    status.textContent = localize("Saving…", "保存中…");
+    try {
+      const response = await fetch(location.href, {
+        method: "POST", body, redirect: "error", signal: AbortSignal.timeout?.(15000)
+      });
+      if (action === "auto-archive") {
+        if (response.status !== 200) throw Error("Rule update failed");
+        const template = document.createElement("template");
+        template.innerHTML = await response.text();
+        const rule = template.content.querySelector(".auto-archive");
+        if (!rule) throw Error("Missing rule");
+        localizeTimes(rule);
+        rule.querySelector("details").open = true;
+        form.closest(".auto-archive").replaceWith(rule);
+        focus = rule.querySelector("button");
+      } else {
+        if (response.status !== 204) throw Error("Settings update failed");
+        if (action === "pin" || action === "unpin") {
+          const pinned = action === "pin";
+          button.setAttribute("aria-checked", String(pinned));
+          button.value = pinned ? "unpin" : "pin";
+        } else if (action === "unset-cover") {
+          reload = true;
+          const section = form.closest("[data-cover-setting]");
+          section.querySelector("p").hidden = true;
+          section.querySelector("p + p").hidden = false;
+          form.remove();
+          focus = section.querySelector("h3");
+        } else {
+          const input = form.elements.namedItem("name");
+          const name = body.get("name").trim();
+          input.defaultValue = input.value = name;
+          document.querySelector("h1").textContent = name;
+          document.title = name + " · Kinframe";
+          const info = document.querySelector(".photo-info");
+          if (info) info.dataset.album = name;
+          const remove = dialog.querySelector(".album-removal");
+          if (remove) remove.dataset.subject = name;
+        }
+        document.dispatchEvent(new Event("settings-changed"));
+      }
+      status.textContent = messages[action];
+      timer = setTimeout(() => { status.textContent = ""; }, 4500);
+    } catch {
+      status.setAttribute("data-error", "");
+      status.textContent = localize("Could not confirm the settings change. Try again.", "保存を確認できませんでした。もう一度お試しください。");
+    } finally {
+      saving = false;
+      dialog.removeAttribute("aria-busy");
+      for (const control of controls) control.disabled = false;
+      if (focus.isConnected && (document.activeElement === dialog || !dialog.contains(document.activeElement))) {
+        focus.focus({preventScroll: true});
+      }
+    }
+  });
+}
 
 for (const image of document.querySelectorAll(".link-cover img")) {
   const unavailable = () => {

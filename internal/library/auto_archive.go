@@ -133,7 +133,7 @@ func (a *app) saveArchivePolicy(w http.ResponseWriter, r *http.Request, ui scree
 	}
 	p.Since = previous.Since
 	if p == previous {
-		return a.redirect(w, r, ui.GalleryReturn())
+		return a.ruleSaved(w, r, ui, s.Policy)
 	}
 	// A new or changed rule never counts time before it was selected.
 	p.Since = now()
@@ -149,7 +149,23 @@ func (a *app) saveArchivePolicy(w http.ResponseWriter, r *http.Request, ui scree
 		return err
 	}
 	a.notify(r.Context(), s)
-	return a.redirect(w, r, ui.GalleryReturn())
+	return a.ruleSaved(w, r, ui, s.Policy)
+}
+
+// Only the rule changes. Reuse the page template without loading the gallery.
+func (a *app) ruleSaved(w http.ResponseWriter, r *http.Request, ui screen, space archivePolicy) error {
+	if r.PostFormValue("inline") != "1" {
+		return a.redirect(w, r, ui.GalleryReturn())
+	}
+	ui.Policy, ui.SpacePolicy = space, space
+	if ui.Album.SK != "" {
+		ui.Policy = ui.Album.Auto
+		if due := ui.Album.archiveDue(space); due != 0 {
+			ui.ArchiveDate = time.Unix(due, 0).UTC()
+		}
+	}
+	ui.RuleOnly = true
+	return a.localizedPage(w, r, ui)
 }
 
 func (a *app) loadArchivePolicy(r *http.Request, ui *screen) error {

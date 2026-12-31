@@ -217,11 +217,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 				return err
 			}
 		}
-		if r.PostFormValue("inline") == "1" {
-			w.WriteHeader(http.StatusNoContent)
-			return nil
-		}
-		return a.redirect(w, r, ui.GalleryReturn())
+		return a.settingSaved(w, r, ui.GalleryReturn())
 	}
 	al.touch()
 	if action == "edit-date" {
@@ -261,7 +257,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 			if err := a.save(ctx, checkRevision(ui.Space), al); err != nil {
 				return err
 			}
-			break
+			return a.settingSaved(w, r, ui.GalleryReturn())
 		}
 		m, err := get[mediaItem](ctx, a, al.SK, sk)
 		if err != nil {
@@ -282,6 +278,7 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		if err := a.save(ctx, checkRevision(ui.Space), al); err != nil {
 			return err
 		}
+		return a.settingSaved(w, r, ui.GalleryReturn())
 	case "archive", "restore":
 		if !ui.Manage {
 			return denied

@@ -630,8 +630,9 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
 .pin-setting { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; align-items: center; }
 .pin-setting h3 { display: flex; align-items: center; gap: 6px; }
 .pin-setting .meta { grid-column: 1; }
-.pin-setting [role=status] { grid-column: 1 / -1; color: var(--ink); }
-.pin-setting [role=status]:not(:empty) { margin-top: 8px; }
+[data-settings-status]:empty { margin: 0; }
+[data-settings-status][data-error] { color: var(--danger); }
+.settings-dialog[aria-busy=true] button { cursor: progress; }
 .pin-setting button {
   grid-area: 1 / 2 / 3; position: relative; padding: 0; border: 0;
   width: 46px; height: 44px; background: transparent;
@@ -643,7 +644,6 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
 .pin-setting button::after { left: 4px; top: 12px; width: 20px; height: 20px; background: var(--paper); }
 .pin-setting [aria-checked=true]::before { background: var(--ink); }
 .pin-setting [aria-checked=true]::after { left: 22px; }
-.pin-setting [aria-disabled=true] { opacity: .55; cursor: progress; }
 .rename .stack { margin-top: 8px; }
 .rename .stack input { flex: 1; font-size: 16px; }
 .settings-panel > :is(section, form) + :is(section, form) {
@@ -693,6 +693,7 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
   .album-tile:has(.album-pin) .icon-archive { display: none; }
 }
 
+[data-no-schedule] .rule-date { display: none; }
 .auto-archive summary {
   display: flex; align-items: center; justify-content: space-between; width: 100%;
   font-weight: 600; padding: 0; min-height: 36px; list-style: none;

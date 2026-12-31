@@ -599,16 +599,88 @@ test("viewer reuses neighboring previews, including video posters, and releases 
   cache.clear();
 });
 
-test("pin switch commits once, keeps its state on failure and refreshes stale history", async () => {
+function settingUI(action) {
   const attrs = new Map([["aria-checked", "false"]]);
-  const button = {value: "pin", setAttribute: (k,v) => attrs.set(k,v),
-    removeAttribute: k => attrs.delete(k), hasAttribute: k => attrs.has(k)};
-  const status = {};
-  const form = Object.assign(new EventTarget(), {querySelector: key => key === "button" ? button : status});
+  const button = {value: action, setAttribute: (k,v) => attrs.set(k,v)};
+  const status = {setAttribute() {}, removeAttribute() {}};
+  const input = {value: " Draft ", defaultValue: "Old"};
+  const title = {}, info = {dataset: {}}, removal = {dataset: {}};
+  const details = {open: false};
+  const rule = {querySelector: key => key === "details" ? details : button};
+  const section = {querySelector: () => ({focus() {}}), replaceWith(node) { this.rule = node; }};
+  const dialog = Object.assign(new EventTarget(), {
+    querySelector: key => key === ".album-removal" ? removal : status,
+    querySelectorAll: () => [button], contains: () => true, setAttribute() {}, removeAttribute() {}
+  });
+  const form = {
+    matches: () => true, querySelectorAll: () => [], elements: {namedItem: () => input},
+    closest: () => section, remove() { this.removed = true; }
+  };
   const calls = [];
-  const ui = gallery({elements: {".pin-setting": form}, globals: {clearTimeout, AbortSignal, Event,
-    fetch: (url, options) => new Promise(resolve => calls.push({body: options.body.toString(), resolve}))}});
-  const submit = () => assert.equal(form.dispatchEvent(new Event("submit", {cancelable: true})), false);
+  const ui = gallery({elements: {h1: title, ".photo-info": info}});
+  ui.document.createElement = () => ({content: {querySelector: () => rule}});
+  const begin = script.indexOf("function bindSettingSaves");
+  const bind = vm.runInNewContext(script.slice(begin, script.indexOf("\n}", begin) + 2) + "\nbindSettingSaves", {
+    document: ui.document, localizeTimes: () => {}, location: {reload: () => ui.window.dispatchEvent(new Event("refresh"))},
+    clearTimeout, setTimeout: () => {}, AbortSignal, Event, localize: en => en, URLSearchParams,
+    FormData: class extends Map { constructor() { super(action.startsWith("rename") ? [["name", input.value]] : []); } },
+    fetch: (url, options) => new Promise(resolve => calls.push({body: options.body.toString(), resolve}))
+  });
+  bind(dialog, {pin:"Album pinned for everyone.", unpin:"Album unpinned for everyone.", rename:"Saved."});
+  const submit = () => {
+    const event = Object.assign(new Event("submit", {cancelable: true}), {submitter: button});
+    Object.defineProperty(event, "target", {value: form});
+    assert.equal(ui.document.dispatchEvent(event), false);
+  };
+  return {attrs, button, status, calls, ui, submit, dialog, input, title, info, removal, form, section, rule, details};
+}
+
+test("name saves keep pending edits after failure and update reset defaults on success", async () => {
+  for (const action of ["rename", "rename-space"]) {
+    const {submit, calls, input, status, title, info, removal, dialog} = settingUI(action);
+    submit();
+    assert.equal(dialog.dispatchEvent(new Event("cancel", {cancelable:true})), false);
+    calls[0].resolve({status: 409});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(input.value, " Draft ");
+    assert.equal(input.defaultValue, "Old");
+    assert.match(status.textContent, /Try again/);
+    submit();
+    calls[1].resolve({status: 204});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(input.defaultValue, "Draft");
+    assert.equal(title.textContent, "Draft");
+    assert.equal(info.dataset.album, "Draft");
+    assert.equal(removal.dataset.subject, "Draft");
+  }
+});
+
+test("rule save replaces just the rule and preserves the open editor and name draft", async () => {
+  const {submit, calls, section, rule, details, input} = settingUI("auto-archive");
+  submit();
+  calls[0].resolve({status: 200, text: async () => "<section></section>"});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(section.rule, rule);
+  assert.equal(details.open, true);
+  assert.equal(input.value, " Draft ");
+  assert.equal(input.defaultValue, "Old");
+});
+
+test("cover reset leaves the dialog open and refreshes the gallery only on close", async () => {
+  const {submit, calls, dialog, form, ui} = settingUI("unset-cover");
+  let refreshes = 0;
+  ui.window.addEventListener("refresh", () => refreshes++);
+  submit();
+  calls[0].resolve({status:204});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(form.removed, true);
+  assert.equal(refreshes, 0);
+  dialog.dispatchEvent(new Event("close"));
+  assert.equal(refreshes, 1);
+});
+
+test("pin switch commits once, keeps its state on failure and refreshes stale history", async () => {
+  const {attrs, button, status, calls, ui, submit, input} = settingUI("pin");
   submit();
   submit();
   assert.equal(calls.length, 1);
@@ -618,6 +690,7 @@ test("pin switch commits once, keeps its state on failure and refreshes stale hi
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(attrs.get("aria-checked"), "true");
   assert.match(status.textContent, /pinned for everyone/);
+  assert.equal(input.value, " Draft ");
   ui.window.dispatchEvent(Object.assign(new Event("pageshow"), {persisted:true}));
   assert.equal(ui.reloads(), 1);
   submit();

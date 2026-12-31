@@ -41,6 +41,11 @@ its own counts and storage usage. Both counts and storage include items
 and albums in trash until permanent deletion completes. Each photo or video
 counts once. Storage includes originals, previews and thumbnails.
 
+The settings dialog stays open when you save a name or an auto-archive
+rule, pin an album or reset its cover. The message at the top confirms each
+save. You can finish editing other fields before closing the dialog.
+After a cover reset, closing the dialog refreshes the gallery and sharing preview.
+
 ## Organize an album
 
 Owners and admins can open an album’s **Settings** and toggle **Pin album**

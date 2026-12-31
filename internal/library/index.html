@@ -221,9 +221,12 @@
     {{template "icon" "settings"}}
     {{t "Settings"}}
   </summary>
-  <div class="settings-panel">
+  <div class="settings-panel"{{if and .Album.SK (or .Busy (not .PreviewItem))}} data-no-schedule{{end}}>
     <header>
-      <h2 id="settings-title">{{if .Album.SK}}{{t "Album settings"}}{{else}}{{t "Space settings"}}{{end}}</h2>
+      <div>
+        <h2 id="settings-title">{{if .Album.SK}}{{t "Album settings"}}{{else}}{{t "Space settings"}}{{end}}</h2>
+        <div class="meta" data-settings-status role="status"></div>
+      </div>
       <button type="button" hidden autofocus aria-label="{{t "Close"}}" data-settings-close>{{template "icon" "close"}}</button>
     </header>
     {{if .Album.SK}}{{template "album-settings" .}}{{else}}{{template "space-settings" .}}{{end}}
@@ -240,7 +243,7 @@
 <section class="auto-archive">
   <details>
     <summary>{{t "Auto-archive"}}{{template "icon" "chevron"}}</summary>
-    <form method="post">
+    <form method="post" data-setting>
       <p class="meta">{{t "The countdown starts when you enable or change the rule. Adding, moving, removing or restoring media restarts it."}}</p>
       <label>{{t "Rule"}}
         <select name="mode">
@@ -267,12 +270,12 @@
   <div class="meta rule-status">
     {{if $inherit}}{{t "Use space settings"}} · {{end}}{{if $effective.Enabled}}{{template "days" $effective.Days}} · {{$effective.Option.Name}}{{else}}{{t "Off"}}{{end}}
   </div>
-  {{if not .ArchiveDate.IsZero}}<div class="meta">{{t "Scheduled for"}} <time data-archive-date datetime="{{.ArchiveDate.Format "2006-01-02T15:04:05Z07:00"}}">{{.ArchiveDate.Format "2006-01-02 15:04 UTC"}}</time></div>{{end}}
+  {{if not .ArchiveDate.IsZero}}<div class="meta rule-date">{{t "Scheduled for"}} <time data-archive-date datetime="{{.ArchiveDate.Format "2006-01-02T15:04:05Z07:00"}}">{{.ArchiveDate.Format "2006-01-02 15:04 UTC"}}</time></div>{{end}}
 </section>
 {{end}}
 
 {{define "space-settings"}}
-<form class="rename" method="post">
+<form class="rename" method="post" data-setting>
   <label for="space-name">{{t "Space name"}}</label>
   <div class="stack">
     <input id="space-name" name="name" translate="no" required value="{{.Space.Name}}">
@@ -314,7 +317,7 @@
 <p class="flash" role="status">{{if eq .Album.State "archiving"}}{{t "Archiving originals…"}}{{else}}{{t "Restoring originals…"}}{{end}} {{t "You can change settings when processing finishes."}}</p>
 {{end}}
 {{else}}
-<form class="rename" method="post">
+<form class="rename" method="post" data-setting>
   <label for="album-title">{{t "Album title"}}</label>
   <div class="stack">
     <input id="album-title" name="name" translate="no" required value="{{.Album.Name}}">
@@ -323,17 +326,17 @@
 </form>
 {{end}}
 {{if .Manage}}
-<form method="post" class="pin-setting">
+<form method="post" class="pin-setting" data-setting>
   <h3 id="pin-title">{{template "icon" "pin"}}{{t "Pin album"}}</h3>
   <p class="meta" id="pin-description">{{t "Keep this album at the top of everyone’s list in this space."}}</p>
   <button name="action" value="{{if .Album.Pinned}}unpin{{else}}pin{{end}}" role="switch" aria-checked="{{.Album.Pinned}}" aria-labelledby="pin-title" aria-describedby="pin-description"{{if .Album.Work}} disabled{{end}}></button>
-  <span role="status" class="meta"></span>
 </form>
 {{end}}
 {{if and .CanEditMetadata .Album.Cover}}
-<section>
-  <h3>{{t "Cover"}}</h3>
+<section data-cover-setting>
+  <h3 tabindex="-1">{{t "Cover"}}</h3>
   <p class="meta">{{t "Use the most recently captured item as the automatic cover."}}</p>
+  <p class="meta" hidden>{{t "Automatic cover selection is on."}}</p>
   {{template "unset-cover" .Album.Cover}}
 </section>
 {{end}}

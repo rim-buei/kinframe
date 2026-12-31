@@ -76,6 +76,10 @@ func testAutoArchive(t *testing.T, a *app, request func(string, string, string, 
 	r.LastMediaChangeAt = old
 	save(r)
 	request(space, enable, "owner", 303)
+	rule := request(space, enable+"&inline=1", "owner", 200).Body.String()
+	if !strings.Contains(rule, "30 days · Glacier Instant Retrieval") || strings.Contains(rule, "<html") {
+		t.Fatal("expected saved space rule fragment")
+	}
 	run(sp, autoArchiveKey)
 	s := schedule()
 	if read().State != stateHot || s.Policy.Since <= old || s.Due <= now() {
@@ -84,7 +88,10 @@ func testAutoArchive(t *testing.T, a *app, request func(string, string, string, 
 	if !strings.Contains(request(albumURL, "", "owner", 200).Body.String(), "data-archive-date") {
 		t.Fatal("missing archive date")
 	}
-	request(albumURL, "action=auto-archive&mode=off", "owner", 303)
+	rule = request(albumURL, "action=auto-archive&mode=off&inline=1", "owner", 200).Body.String()
+	if !strings.Contains(rule, "rule-status") || strings.Contains(rule, "data-archive-date") {
+		t.Fatal("disabled rule should remove schedule")
+	}
 	s = schedule()
 	s.Policy.Since = old
 	empty := album{task: task{metadata: metadata{PK: sp, SK: "A-auto-empty"}, Space: sp, State: stateHot}}
@@ -99,7 +106,10 @@ func testAutoArchive(t *testing.T, a *app, request func(string, string, string, 
 	if read().State != stateHot {
 		t.Fatal("ignored opt-out")
 	}
-	request(albumURL, "action=auto-archive&mode=inherit", "owner", 303)
+	rule = request(albumURL, "action=auto-archive&mode=inherit&inline=1", "owner", 200).Body.String()
+	if !strings.Contains(rule, "data-archive-date") || !strings.Contains(rule, "Use space settings · 30 days") {
+		t.Fatal("missing inherited schedule", rule)
+	}
 	run(sp, autoArchiveKey)
 	if read().State != stateHot {
 		t.Fatal("inheritance backdated")

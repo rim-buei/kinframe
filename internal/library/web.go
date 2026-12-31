@@ -29,6 +29,7 @@ type screen struct {
 	LinksView, FromLinks      bool
 	After, GalleryAfter       string
 	TimelineOnly, AlbumsOnly  bool
+	RuleOnly                  bool
 	Links                     []sharingLink
 	Prefix                    string
 	Sort, BrowseKey           string
@@ -219,6 +220,15 @@ func (ui screen) listPage(view string) string {
 	return path
 }
 
+// Inline settings use the same validation and writes as the native forms.
+func (a *app) settingSaved(w http.ResponseWriter, r *http.Request, to string) error {
+	if r.PostFormValue("inline") != "1" {
+		return a.redirect(w, r, to)
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 var receiptID = regexp.MustCompile("^" + uuidPattern + "$")
 
 func (a *app) redirect(w http.ResponseWriter, r *http.Request, to string) error {
@@ -250,6 +260,9 @@ func (a *app) renderPage(w http.ResponseWriter, ui screen) error {
 	tmpl := page
 	if ui.Language == "ja" {
 		tmpl = japanesePage
+	}
+	if ui.RuleOnly {
+		return tmpl.ExecuteTemplate(w, "auto-archive", ui)
 	}
 	if ui.TrashOnly {
 		return tmpl.ExecuteTemplate(w, "trash-grid", ui)

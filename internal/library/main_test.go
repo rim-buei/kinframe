@@ -85,7 +85,8 @@ func TestCloudWorkflow(t *testing.T) {
 		t.Fatal("missing invitation")
 	}
 	request(space, "action=rename-space&name=+", "owner", 400)
-	request(space, "action=rename-space&name=Family2026", "owner", 303)
+	request(space, "action=rename-space&name=Family2026&inline=1", "owner", 204)
+	request(albumURL, "action=rename&name=Summer&inline=1", "owner", 204)
 	guest := googleLogin(t, &a, "guest", "invite="+token[1])
 	request("/?invite="+token[1], "action=accept", guest, 303)
 	request(space+"&view=trash", "", "guest", 403)
@@ -611,7 +612,7 @@ func TestCloudWorkflow(t *testing.T) {
 	manual := prepare(albumURL)
 	request(albumURL, "action=unset-cover&item=M-second", "owner", 409)
 	public(manual+"?view=shared-cover", 200)
-	request(albumURL, "action=unset-cover&item="+signed.ID, "owner", 303)
+	request(albumURL, "action=unset-cover&inline=1&item="+signed.ID, "owner", 204)
 	public(manual+"?view=shared-cover", 404)
 	resetHTML := request(albumURL, "", "owner", 200).Body.String()
 	if strings.Contains(resetHTML, `value="unset-cover"`) || strings.Contains(resetHTML, "<strong>Cover</strong>") {
