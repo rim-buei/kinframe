@@ -1917,7 +1917,7 @@ function bindSettingSaves(dialog, messages) {
           section.querySelector("p").hidden = true;
           section.querySelector("p + p").hidden = false;
           form.remove();
-          focus = section.querySelector("h3");
+          focus = section.querySelector("[tabindex]");
         } else {
           const input = form.elements.namedItem("name");
           const name = body.get("name").trim();

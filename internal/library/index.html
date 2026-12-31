@@ -229,6 +229,7 @@
       </div>
       <button type="button" hidden autofocus aria-label="{{t "Close"}}" data-settings-close>{{template "icon" "close"}}</button>
     </header>
+    <h3 class="settings-group">{{t "General"}}</h3>
     {{if .Album.SK}}{{template "album-settings" .}}{{else}}{{template "space-settings" .}}{{end}}
   </div>
 </details>
@@ -287,8 +288,9 @@
 {{end}}
 
 {{define "usage"}}
+<h3 class="settings-group">{{t "Storage"}}</h3>
 <section class="usage">
-  <h3>{{t "Storage usage"}}</h3>
+  <h4>{{t "Storage usage"}}</h4>
   <dl class="media-counts">
     <div><dt>{{t "Photos"}}</dt><dd>{{formatCount .Usage.Photos}}</dd></div>
     <div><dt>{{t "Videos"}}</dt><dd>{{formatCount .Usage.Videos}}</dd></div>
@@ -327,14 +329,14 @@
 {{end}}
 {{if .Manage}}
 <form method="post" class="pin-setting" data-setting>
-  <h3 id="pin-title">{{template "icon" "pin"}}{{t "Pin album"}}</h3>
+  <h4 id="pin-title">{{template "icon" "pin"}}{{t "Pin album"}}</h4>
   <p class="meta" id="pin-description">{{t "Keep this album at the top of everyone’s list in this space."}}</p>
   <button name="action" value="{{if .Album.Pinned}}unpin{{else}}pin{{end}}" role="switch" aria-checked="{{.Album.Pinned}}" aria-labelledby="pin-title" aria-describedby="pin-description"{{if .Album.Work}} disabled{{end}}></button>
 </form>
 {{end}}
 {{if and .CanEditMetadata .Album.Cover}}
 <section data-cover-setting>
-  <h3 tabindex="-1">{{t "Cover"}}</h3>
+  <h4 tabindex="-1">{{t "Cover"}}</h4>
   <p class="meta">{{t "Use the most recently captured item as the automatic cover."}}</p>
   <p class="meta" hidden>{{t "Automatic cover selection is on."}}</p>
   {{template "unset-cover" .Album.Cover}}
@@ -343,7 +345,7 @@
 {{template "usage" .}}
 {{if .Manage}}
 <section>
-  <h3>{{t "Storage class"}}</h3>
+  <h4>{{t "Storage class"}}</h4>
   {{if $hot}}
   <p class="meta">S3 Standard</p>
   <details class="archive-picker">

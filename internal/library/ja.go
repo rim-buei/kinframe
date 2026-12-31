@@ -21,10 +21,13 @@ var japanese = map[string]string{
 	"Off":                "無効",
 	"Space default":      "スペースの設定",
 
-	"After the last media change":      "写真・動画の最終変更から",
-	"Storage class":                    "保存クラス",
-	"Save rule":                        "自動アーカイブ設定を保存",
-	"Scheduled for":                    "アーカイブ予定日",
+	"After the last media change": "写真・動画の最終変更から",
+	"Storage class":               "保存クラス",
+	"Save rule":                   "自動アーカイブ設定を保存",
+	"Scheduled for":               "アーカイブ予定日",
+
+	"General":                          "基本設定",
+	"Storage":                          "ストレージ",
 	"Automatic cover selection is on.": "カバーは自動選択に設定されています。",
 	"Album settings":                   "アルバム設定",
 	"Space settings":                   "スペース設定",

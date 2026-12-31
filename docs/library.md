@@ -41,6 +41,8 @@ its own counts and storage usage. Both counts and storage include items
 and albums in trash until permanent deletion completes. Each photo or video
 counts once. Storage includes originals, previews and thumbnails.
 
+**General** groups the name, pin and cover controls available to your role.
+**Storage** groups usage, storage class and auto-archive rules.
 The settings dialog stays open when you save a name or an auto-archive
 rule, pin an album or reset its cover. The message at the top confirms each
 save. You can finish editing other fields before closing the dialog.

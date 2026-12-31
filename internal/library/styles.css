@@ -626,9 +626,9 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
 }
 .settings-panel .icon-close { width: 22px; height: 22px; }
 .settings-panel [data-settings-close]:hover { background: var(--soft); }
-.settings-panel h3, .rename label { font-size: 15px; font-weight: 600; margin: 0; }
+.settings-panel h4, .rename label { font-size: 15px; font-weight: 600; margin: 0; }
 .pin-setting { display: grid; grid-template-columns: 1fr auto; column-gap: 16px; align-items: center; }
-.pin-setting h3 { display: flex; align-items: center; gap: 6px; }
+.pin-setting h4 { display: flex; align-items: center; gap: 6px; }
 .pin-setting .meta { grid-column: 1; }
 [data-settings-status]:empty { margin: 0; }
 [data-settings-status][data-error] { color: var(--danger); }
@@ -646,8 +646,12 @@ html:has(.settings-dialog[open]) { overflow: hidden; }
 .pin-setting [aria-checked=true]::after { left: 22px; }
 .rename .stack { margin-top: 8px; }
 .rename .stack input { flex: 1; font-size: 16px; }
-.settings-panel > :is(section, form) + :is(section, form) {
-  margin-top: 22px; border-top: 1px solid var(--line); padding-top: 20px;
+.settings-panel > :is(section, form) + :is(section, form) { margin-top: 20px; }
+.settings-panel .settings-group {
+  margin: 4px 0 14px; font-size: 13px; font-weight: 600; color: var(--muted);
+}
+.settings-panel .settings-group ~ .settings-group, .settings-panel .album-removal {
+  margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line);
 }
 .settings-panel section form > button { margin-top: 14px; }
 .usage dl { display: grid; margin: 10px 0; font-size: 14px; }
