@@ -219,7 +219,8 @@ Anyone with the URL can see it without signing in. A manual album cover
 takes priority, even outside the selection. Otherwise the first available
 selected item or the full album’s automatic cover is used. Check the
 thumbnail in the Share panel before sending. Later uploads do not change
-the image on an existing link. Changing the cover invalidates old previews.
+the image on an existing link. Before setting or resetting the cover, Kinframe asks you to confirm.
+Existing links keep working, but their public previews disappear.
 Share the full album again or create a new selection to publish the new cover.
 Messaging apps may retain cached copies.
 

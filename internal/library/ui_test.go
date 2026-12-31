@@ -58,6 +58,15 @@ func TestGalleryPermissions(t *testing.T) {
 			if got := strings.Count(out.String(), `value="unset-cover"`); got != wantReset {
 				t.Errorf("got %d cover reset controls, want %d", got, wantReset)
 			}
+			// Changing a cover from the thumbnail menu and resetting it from
+			// either entry point must explain the same impact before submitting.
+			if tc.edit {
+				if strings.Count(out.String(), "Existing sharing links will still work") != 3 ||
+					!strings.Contains(out.String(), `data-subject="Trip.mp4" data-confirm="Anyone with a new sharing link`) ||
+					strings.Count(out.String(), `data-confirm="Return to automatic cover selection?`) != 2 {
+					t.Error("missing cover change confirmation")
+				}
+			}
 			wantPicks := 2
 			if picks := strings.Count(out.String(), `form="selection"`); picks != wantPicks {
 				t.Errorf("got %d selectable items, want %d", picks, wantPicks)

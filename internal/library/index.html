@@ -300,7 +300,7 @@
 {{end}}
 
 {{define "unset-cover"}}
-<form method="post">
+<form method="post" data-confirm="{{t "Return to automatic cover selection?"}} {{t "Existing sharing links will still work, but their public covers will disappear."}}">
   <input type="hidden" name="item" value="{{.}}">
   <button class="ghost" name="action" value="unset-cover">{{template "icon" "reset"}}{{t "Reset cover"}}</button>
 </form>
@@ -333,7 +333,7 @@
 {{if and .CanEditMetadata .Album.Cover}}
 <section>
   <h3>{{t "Cover"}}</h3>
-  <p class="meta">{{t "Return to automatic cover selection. Existing cover previews will stop working."}}</p>
+  <p class="meta">{{t "Use the most recently captured item as the automatic cover."}}</p>
   {{template "unset-cover" .Album.Cover}}
 </section>
 {{end}}
@@ -826,7 +826,7 @@
           {{if eq .SK $.Album.Cover}}
           {{template "unset-cover" .SK}}
           {{else}}
-          <form method="post">
+          <form method="post" data-subject="{{.Name}}" data-confirm="{{t "Anyone with a new sharing link can see this thumbnail without signing in."}} {{t "Existing sharing links will still work, but their public covers will disappear."}}">
             <input type="hidden" name="item" value="{{.SK}}">
             <button name="action" value="set-cover">{{template "icon" "cover"}}{{t "Set as cover"}}</button>
           </form>
