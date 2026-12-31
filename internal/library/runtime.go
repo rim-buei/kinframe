@@ -145,7 +145,7 @@ func (a *app) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Keep external redirects private without breaking the CSRF check.
 	w.Header().Set("Referrer-Policy", "same-origin")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https:; media-src 'self' https:; connect-src 'self' https:; style-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' https: blob:; media-src 'self' https:; connect-src 'self' https:; style-src 'self'; frame-ancestors 'none'; base-uri 'none'")
 	var ui screen
 	if r.Method != "GET" && (r.Method != "POST" || r.Header.Get("Origin") != a.origin) {
 		a.writeError(w, r, ui, 403)

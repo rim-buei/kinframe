@@ -580,6 +580,79 @@ document.addEventListener("click", event => {
   });
 })();
 
+// The authenticated redirect is no-store. Keep only the three JPEG previews
+// around the current item, including in-flight requests, for this viewer.
+function previewWindow(links) {
+  const entries = new Map();
+  let timer;
+  let activeDisplay;
+  function trim(center) {
+    clearTimeout(timer);
+    for (const [index, entry] of entries) {
+      if (center !== undefined && Math.abs(center - index) <= 1) continue;
+      entries.delete(index);
+      entry.controller.abort();
+      if (entry.url) URL.revokeObjectURL(entry.url);
+    }
+  }
+  function load(index, priority) {
+    if (entries.has(index)) return entries.get(index);
+    const link = links[index];
+    if (!link) return;
+    const src = link.hasAttribute("data-video") ? link.dataset.poster : link.href;
+    if (!src) return;
+    const controller = new AbortController();
+    const entry = {controller};
+    entries.set(index, entry);
+    entry.pending = fetch(src, {priority, signal: controller.signal})
+      .then(response => {
+        if (!response.ok) throw Error("Preview unavailable");
+        return response.blob();
+      })
+      .then(blob => {
+        if (controller.signal.aborted || blob.type !== "image/jpeg") throw Error("Invalid preview");
+        entry.url = URL.createObjectURL(blob);
+        if (priority === "low") {
+          const img = new Image();
+          img.src = entry.url;
+          img.decode?.().catch(() => {});
+          entry.image = img;
+        }
+        return entry.url;
+      })
+      .catch(() => {
+        // Fall back to a normal image request only if this item is displayed.
+        if (entries.get(index) === entry) entries.delete(index);
+        return src;
+      });
+    return entry;
+  }
+  return {
+    show(index, display) {
+      activeDisplay = display;
+      trim(index);
+      const entry = load(index, "high");
+      if (!entry) return;
+      if (entry.url) display(entry.url);
+      else entry.pending.then(url => {
+        if (activeDisplay === display) display(url);
+      });
+    },
+    warm(index) {
+      clearTimeout(timer);
+      if (navigator.connection?.saveData) return;
+      timer = setTimeout(() => {
+        load(index - 1, "low");
+        load(index + 1, "low");
+      }, 120);
+    },
+    clear() {
+      activeDisplay = null;
+      trim();
+    }
+  };
+}
+
 function bindSwipe(media, navigate) {
   let start;
   media.addEventListener("touchstart", event => {
@@ -610,6 +683,7 @@ function bindSwipe(media, navigate) {
   if (!viewer?.showModal) return;
 
   const links = [];
+  const previews = previewWindow(links);
   const image = viewer.querySelector("img");
   const video = viewer.querySelector("video");
   const error = viewer.querySelector("[role=alert]");
@@ -768,6 +842,7 @@ function bindSwipe(media, navigate) {
     updatePosition();
     error.hidden = true;
     image.hidden = movie;
+    if (movie) image.removeAttribute("src");
     video.hidden = !movie;
     if (trash) {
       trash.querySelector("input").value = link.closest("figure").querySelector(".pick input").value;
@@ -776,21 +851,27 @@ function bindSwipe(media, navigate) {
         localize("Move this item to trash? You can recover it for 30 days.", "ゴミ箱に移動しますか？30日間は元に戻せます。");
     }
     if (!panel.hidden) toggleInfo(true);
+    previews.show(index, url => {
+      if (!viewer.open || current !== index) return;
+      if (movie) {
+        if (!video.hidden) video.poster = url;
+      } else {
+        // A slow preview may leave the previous photo visible until load.
+        if (direction) image.onload = () => {
+          image.onload = null;
+          enter(image, direction);
+        };
+        image.src = url;
+      }
+    });
+    previews.warm(index);
     if (movie) {
-      video.poster = link.dataset.poster;
       video.src = link.href;
       // The poster is visible independently of video metadata or playback.
       enter(video, direction);
       if (play) video.play().catch(() => {
         // Native controls remain available if the browser blocks autoplay.
       });
-    } else {
-      // A slow preview may leave the previous photo visible until load.
-      if (direction) image.onload = () => {
-        image.onload = null;
-        enter(image, direction);
-      };
-      image.src = link.href;
     }
   }
 
@@ -804,7 +885,10 @@ function bindSwipe(media, navigate) {
         show(index, {play: true});
       });
     }
-    if (viewer.open) updatePosition();
+    if (viewer.open) {
+      updatePosition();
+      previews.warm(current);
+    }
   });
   viewer.addEventListener("close", () => {
     if (viewer.open) return;
@@ -813,6 +897,7 @@ function bindSwipe(media, navigate) {
     stopVideo();
     image.hidden = true;
     image.removeAttribute("src");
+    previews.clear();
     toggleInfo(false);
     links[current]?.scrollIntoView({block: "nearest"});
   });

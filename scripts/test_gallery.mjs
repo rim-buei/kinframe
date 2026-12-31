@@ -393,7 +393,7 @@ test("swipe between photos and videos without hijacking the video controls", () 
   }
 });
 
-test("viewer transitions follow navigation, cancel on replacement and respect reduced motion", () => {
+test("viewer transitions follow navigation, cancel on replacement and respect reduced motion", async () => {
   for (const reduced of [false, true]) {
     const motions = [];
     function medium(controls) {
@@ -421,18 +421,22 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
       scrollIntoView() {}
     }));
     const grid = Object.assign(new EventTarget(), {dataset: {}, querySelectorAll: () => links});
-    gallery({reduced, elements: {".viewer": viewer, ".media-grid": grid}});
+    gallery({reduced, elements: {".viewer": viewer, ".media-grid": grid},
+      globals: {AbortController, clearTimeout, fetch: async () => ({ok: false})}});
+    const flush = () => new Promise(resolve => setImmediate(resolve));
     const key = key => viewer.dispatchEvent(Object.assign(new Event("keydown"), {key}));
     links[0].dispatchEvent(new Event("click", {cancelable: true}));
     key("ArrowLeft");
     assert.equal(motions.length, 0);
     next.onclick();
+    await flush();
     assert.equal(motions.length, 0);
     image.onload?.();
     key("ArrowRight");
     assert.equal(video.src, "2");
     video.dispatchEvent(Object.assign(new Event("touchstart"), {touches: [{clientX: 50, clientY: 90}]}));
     video.dispatchEvent(Object.assign(new Event("touchend"), {touches: [], changedTouches: [{clientX: 150, clientY: 90}]}));
+    await flush();
     assert.equal(image.src, "1");
     image.onload?.();
     if (reduced) assert.equal(motions.length, 0);
@@ -448,4 +452,61 @@ test("viewer transitions follow navigation, cancel on replacement and respect re
     assert.equal(image.onload, null);
     assert.ok(motions.every(m => m.cancelled));
   }
+});
+
+test("viewer reuses neighboring previews, including video posters, and releases offscreen data", async () => {
+  const requests = [], revoked = [], decoded = [], shown = [];
+  const links = ["left", "center", "original", "right"].map(href => ({
+    href, dataset: {poster: "poster"}, hasAttribute: key => key === "data-video" && href === "original"
+  }));
+  const connection = {saveData: false};
+  let timer;
+  const start = script.indexOf("function previewWindow");
+  const create = vm.runInNewContext(script.slice(start, script.indexOf("function bindSwipe", start)) + "\npreviewWindow", {
+    navigator: {connection}, AbortController,
+    setTimeout: fn => { timer = fn; }, clearTimeout: () => { timer = null; },
+    fetch: (src, options) => new Promise(resolve => requests.push({src, ...options,
+      finish: (ok = true) => resolve({ok, blob: () => ({type: "image/jpeg", src})})})),
+    URL: {createObjectURL: blob => "blob:" + blob.src, revokeObjectURL: url => revoked.push(url)},
+    Image: class { async decode() { decoded.push(this.src); } }
+  });
+  const cache = create(links);
+  const show = i => { cache.show(i, url => shown.push(url)); cache.warm(i); };
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  show(1);
+  assert.deepEqual(requests.map(r => r.src), ["center"]);
+  requests[0].finish();
+  await flush();
+  timer();
+  assert.deepEqual(requests.map(r => [r.src, r.priority]), [["center", "high"], ["left", "low"], ["poster", "low"]]);
+  requests[2].finish();
+  await flush();
+  assert.deepEqual(decoded, ["blob:poster"]);
+  show(2);
+  assert.ok(requests[1].signal.aborted);
+  requests[1].finish();
+  timer();
+  show(3);
+  assert.deepEqual(revoked, ["blob:center"]);
+  assert.deepEqual(requests.map(r => r.src), ["center", "left", "poster", "right"]);
+  connection.saveData = true;
+  show(2);
+  assert.equal(timer, null);
+  cache.clear();
+  requests[3].finish();
+  await flush();
+  assert.ok(requests[3].signal.aborted);
+  assert.deepEqual(shown, ["blob:center", "blob:poster", "blob:poster"]);
+  assert.deepEqual(revoked, ["blob:center", "blob:poster"]);
+
+  // Returning to an in-flight preview should only update the latest view.
+  show(1);
+  show(0);
+  show(1);
+  requests[4].finish(false);
+  requests[5].finish();
+  await flush();
+  assert.equal(requests.length, 6);
+  assert.deepEqual(shown.slice(3), ["center"]);
+  cache.clear();
 });
