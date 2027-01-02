@@ -668,7 +668,6 @@
       {{t "Move to album"}}
     </button>
     {{end}}
-    {{if .CanCopy}}<button type="button" class="ghost" data-copy-selected aria-haspopup="dialog">{{template "icon" "copy"}}{{t "Copy to space"}}</button>{{end}}
     {{if $metadata}}<button type="button" class="ghost" data-edit-date hidden>
       {{template "icon" "calendar"}}
       {{t "Edit date & time"}}
@@ -701,7 +700,7 @@
 {{if .CanCopy}}
 <dialog id="copy-items" aria-labelledby="copy-title" data-source="{{.Path}}" data-name="{{.Album.Name}}" data-batch="{{copyBatch}}">
   <h2 id="copy-title">{{t "Copy to space"}}</h2>
-  <p class="meta" data-scope></p>
+  <p class="meta">{{t "Entire album, including items outside your filters."}}</p>
   {{if not $hot}}<p class="meta">{{t "Copying originals from Glacier Instant Retrieval incurs retrieval charges."}}</p>{{end}}
   <div data-options>
     <label>{{t "Destination space"}}<select translate="no" data-space></select></label>

@@ -328,13 +328,13 @@ input::file-selector-button { color: var(--ink); background: var(--paper); borde
 :is(#move-items, #copy-items) input[type=radio] { grid-row: 1 / span 2; width: 18px; height: 18px; margin: 0; }
 :is(#move-items, #copy-items) .empty { padding: 16px; }
 :is(#move-items, #copy-items) .stack { justify-content: flex-end; }
-@media (min-width: 1501px) {
+@media (min-width: 1351px) {
   #selection-actions { display: contents; }
   #selection [data-exit], #selection output, #selection-actions label { order: -1; }
   #selection:has(#selection-actions label:not([hidden])) output { margin-right: 0; }
   #selection-actions label { margin-right: auto; }
 }
-@media (max-width: 1500px) {
+@media (max-width: 1350px) {
   #selection [data-actions]:has(+ #selection-actions > :not([hidden])) { display: inline-flex; }
   #selection [data-actions][aria-expanded=false] + #selection-actions { display: none; }
   #selection-actions {

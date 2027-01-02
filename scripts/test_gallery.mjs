@@ -879,19 +879,10 @@ test("copy review follows the full album and skips repeats across pages", async 
     calls.push(params.cursor);
     return params.cursor ? {items: [{ID:"c", Hash:"1", Bytes:15}, {ID:"d", Hash:"3", Bytes:21}], next:""}
       : {items: [{ID:"a", Hash:"1", Bytes:15}, {ID:"b", Hash:"2", Bytes:20, Duplicate:true}], next:"M-b"};
-  }, null, 2, count => progress.push(count));
+  }, count => progress.push(count));
   assert.deepEqual(calls, ["", "M-b"]);
   assert.deepEqual(progress, [2,4]);
   assert.deepEqual([...result.ids], ["a","d"]);
   assert.equal(result.count, 4);
   assert.equal(result.bytes, 36);
-
-  const ids = Array.from({length:200}, (_,i) => "M-" + i);
-  const batches = [];
-  const selected = await review(async (_, {item}) => {
-    batches.push(item.length);
-    return {items:item.map(ID => ({ID,Hash:ID,Bytes:1}))};
-  }, ids, 48, () => {});
-  assert.deepEqual(batches, [48,48,48,48,8]);
-  assert.deepEqual([...selected.ids], ids);
 });

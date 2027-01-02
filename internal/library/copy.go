@@ -114,7 +114,7 @@ func (a *app) copyAction(w http.ResponseWriter, r *http.Request, ui screen, acti
 	}
 	var rows []mediaItem
 	var next string
-	if action == "copy-preview" && r.PostFormValue("whole") == "1" {
+	if action == "copy-preview" {
 		cursor := r.PostFormValue("cursor")
 		if len(ids) > 0 || (cursor != "" && !strings.HasPrefix(cursor, "M-")) {
 			return invalid

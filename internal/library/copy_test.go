@@ -74,7 +74,8 @@ func testCopy(t *testing.T, a *app, src mediaItem) {
 	request("action=copy-choices&destination="+src.Space, 400, nil)
 	var preview struct{ Items []copyCandidate }
 	previewBody := "action=copy-preview&destination=" + dest
-	request(previewBody+"&whole=1", 200, &preview)
+	request(previewBody+"&item="+src.SK, 400, nil)
+	request(previewBody, 200, &preview)
 	if len(preview.Items) != 1 || preview.Items[0].Duplicate || preview.Items[0].Bytes != src.Size+src.PreviewBytes {
 		t.Fatal(preview)
 	}
@@ -127,7 +128,7 @@ func testCopy(t *testing.T, a *app, src mediaItem) {
 			t.Fatal(k)
 		}
 	}
-	request(previewBody+"&item="+src.SK, 200, &preview)
+	request(previewBody, 200, &preview)
 	if !preview.Items[0].Duplicate {
 		t.Fatal(preview)
 	}
@@ -143,7 +144,7 @@ func testCopy(t *testing.T, a *app, src mediaItem) {
 	}
 	copied.State = stateTrash
 	check(a.save(ctx, copied))
-	request(previewBody+"&item="+src.SK, 200, &preview)
+	request(previewBody, 200, &preview)
 	if preview.Items[0].Duplicate {
 		t.Fatal("trash suppressed copy")
 	}

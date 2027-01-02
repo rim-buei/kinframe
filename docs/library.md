@@ -139,8 +139,7 @@ determines the position. Shared selections keep their original order.
 Editors, admins and owners with edit access in both spaces can copy media.
 
 1. Choose **Settings → Copy album to another space** for the entire album,
-   including items outside your filters. For up to 200 selected items, choose
-   **Copy to space** in the selection bar or its **•••** menu.
+   including items outside your filters.
 2. Pick a space and create a new album or search for an existing active one.
 3. Choose **Review copy** to see the number of duplicates and estimated
    additional storage including previews. Choose **Copy** and keep the page

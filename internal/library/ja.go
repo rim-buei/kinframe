@@ -1,8 +1,9 @@
 package library
 
 var japanese = map[string]string{
-	"Copy album to another space": "別のスペースにアルバムをコピー",
-	"Copy to space":               "別のスペースにコピー",
+	"Entire album, including items outside your filters.": "絞り込み対象外も含むアルバム全体をコピーします。",
+	"Copy album to another space":                         "別のスペースにアルバムをコピー",
+	"Copy to space":                                       "別のスペースにコピー",
 	"Copying originals from Glacier Instant Retrieval incurs retrieval charges.": "Glacier Instant Retrieval からのコピーには取り出し料金がかかります。",
 	"Destination space": "コピー先のスペース",
 	"Copy to":           "コピー先",

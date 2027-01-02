@@ -2104,12 +2104,11 @@ for (const linkResult of document.querySelectorAll(".invite-result, .link-result
 
 // A whole album can span many timeline pages. Only send explicit, reviewed
 // IDs for execution, even if more media arrives while the dialog is open.
-async function reviewCopies(request, selected, batch, progress) {
+async function reviewCopies(request, progress) {
   const hashes = new Set(), ids = [];
   let next = "", count = 0, bytes = 0;
   do {
-    const page = selected ? {item: selected.slice(count, count + batch)} : {whole: "1", cursor: next};
-    const result = await request("copy-preview", page);
+    const result = await request("copy-preview", {cursor: next});
     for (const item of result.items) {
       if (item.Duplicate || hashes.has(item.Hash)) continue;
       hashes.add(item.Hash);
@@ -2119,7 +2118,7 @@ async function reviewCopies(request, selected, batch, progress) {
     count += result.items.length;
     progress(count);
     next = result.next;
-  } while (selected ? count < selected.length : next);
+  } while (next);
   return {ids, count, bytes};
 }
 
@@ -2134,7 +2133,7 @@ async function reviewCopies(request, selected, batch, progress) {
   const status = find("[role=status]"), summary = find("[data-summary]");
   const dismiss = find("[data-dismiss]"), link = find("a");
   const batch = Number(dialog.dataset.batch);
-  let controller, selected, plan, choices, submitting = false;
+  let controller, plan, choices, submitting = false;
   const existing = () => mode.value === "existing";
   const target = () => existing() ? list.querySelector(":checked")?.value : "";
   function validate() {
@@ -2213,14 +2212,10 @@ async function reviewCopies(request, selected, batch, progress) {
     } catch (err) { failed(err); }
   };
 
-  async function open(items) {
-    selected = items;
+  document.querySelector("[data-copy-album]").onclick = async () => {
     restart();
     space.replaceChildren();
     title.value = dialog.dataset.name;
-    find("[data-scope]").textContent = items
-      ? localize(items.length + " selected", items.length + "件選択中")
-      : localize("Entire album, including items outside your filters.", "絞り込み対象外も含むアルバム全体をコピーします。");
     options.hidden = review.hidden = false;
     summary.hidden = confirm.hidden = link.hidden = true;
     dismiss.textContent = localize("Cancel", "キャンセル");
@@ -2231,10 +2226,7 @@ async function reviewCopies(request, selected, batch, progress) {
       space.add(new Option(localize("Choose a space", "スペースを選択"), ""));
       for (const entry of spaces) space.add(new Option(entry.Name, entry.ID));
     } catch (err) { failed(err); }
-  }
-  document.querySelector("[data-copy-album]").onclick = () => open(null);
-  const pick = document.querySelector("[data-copy-selected]");
-  if (pick) pick.onclick = () => open([...document.querySelectorAll(".pick input:checked")].map(i => i.value));
+  };
   dialog.oncancel = event => { if (submitting) event.preventDefault(); };
   dialog.onclose = () => controller.abort();
   dismiss.onclick = () => dialog.close();
@@ -2248,7 +2240,7 @@ async function reviewCopies(request, selected, batch, progress) {
     };
     progress(0);
     try {
-      plan = await reviewCopies(request, selected, batch, progress);
+      plan = await reviewCopies(request, progress);
       const total = countFormat.format(plan.count), skipped = countFormat.format(plan.count - plan.ids.length);
       const n = countFormat.format(plan.ids.length), size = formatBytes(plan.bytes);
       status.textContent = localize(
@@ -2274,7 +2266,6 @@ async function reviewCopies(request, selected, batch, progress) {
       }
       status.textContent = localize(queued + " queued. Copies will appear in the destination album as they finish.",
         queued + "件を受け付けました。処理が終わったものからコピー先に表示されます。");
-      if (selected) document.querySelector("#selection").reset();
     } catch {
       status.textContent = localize("Could not queue all copies. Check the destination before retrying. ",
         "すべての登録を確認できませんでした。コピー先を確認して再実行してください。") + queued + " / " + total;
