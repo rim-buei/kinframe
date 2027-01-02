@@ -32,6 +32,7 @@ func TestGalleryPermissions(t *testing.T) {
 		{"viewer", stateGlacier, false, false}, {"editor", stateGlacier, true, false},
 	} {
 		t.Run(tc.role+"-"+tc.state, func(t *testing.T) {
+			ui.Space.Role = tc.role
 			ui.Edit, ui.Manage, ui.Album.State = tc.edit, tc.manage, tc.state
 			ui.Album.Cover = "M-photo"
 			var out bytes.Buffer
@@ -74,6 +75,7 @@ func TestGalleryPermissions(t *testing.T) {
 			settings := tc.edit
 			for token, want := range map[string]bool{
 				`class="photo-actions"`: true, `id="photo-sheet"`: true, `data-select-item`: true, `<time>2025-08-12 14:30:00</time>`: true,
+				`data-copy-album`: hot && tc.edit, `data-copy-selected`: hot && tc.edit, `id="copy-items"`: hot && tc.edit,
 				`data-exit`: true, `data-actions`: true, `data-all`: true,
 				`value="share-selection"`: true, "Share selection": true, `data-move`: hot && tc.edit,
 				`id="move-items"`: hot && tc.edit, `placeholder="Search albums by name"`: hot && tc.edit, `<fieldset disabled aria-label="Destination album">`: hot && tc.edit,

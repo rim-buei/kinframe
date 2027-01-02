@@ -27,6 +27,7 @@ func localizedTemplate(lang string) *template.Template {
 		return s
 	}
 	return template.Must(template.New("library").Funcs(template.FuncMap{
+		"copyBatch":      func() int { return copyBatch },
 		"selectionLimit": func() int { return selectionLimit },
 		"exportLimit":    func() int { return exportLimit },
 		"formatInt":      func(n int) string { return formatCount(int64(n)) },

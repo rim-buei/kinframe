@@ -334,6 +334,9 @@
   <button name="action" value="{{if .Album.Pinned}}unpin{{else}}pin{{end}}" role="switch" aria-checked="{{.Album.Pinned}}" aria-labelledby="pin-title" aria-describedby="pin-description"{{if .Album.Work}} disabled{{end}}></button>
 </form>
 {{end}}
+{{if .CanCopy}}
+<section><button type="button" class="ghost" data-copy-album aria-haspopup="dialog">{{template "icon" "copy"}}{{t "Copy album to another space"}}</button></section>
+{{end}}
 {{if and .CanEditMetadata .Album.Cover}}
 <section data-cover-setting>
   <h4 tabindex="-1">{{t "Cover"}}</h4>
@@ -665,6 +668,7 @@
       {{t "Move to album"}}
     </button>
     {{end}}
+    {{if .CanCopy}}<button type="button" class="ghost" data-copy-selected aria-haspopup="dialog">{{template "icon" "copy"}}{{t "Copy to space"}}</button>{{end}}
     {{if $metadata}}<button type="button" class="ghost" data-edit-date hidden>
       {{template "icon" "calendar"}}
       {{t "Edit date & time"}}
@@ -693,6 +697,32 @@
   </dialog>
   {{end}}
 </form>
+{{end}}
+{{if .CanCopy}}
+<dialog id="copy-items" aria-labelledby="copy-title" data-source="{{.Path}}" data-name="{{.Album.Name}}" data-batch="{{copyBatch}}">
+  <h2 id="copy-title">{{t "Copy to space"}}</h2>
+  <p class="meta" data-scope></p>
+  {{if not $hot}}<p class="meta">{{t "Copying originals from Glacier Instant Retrieval incurs retrieval charges."}}</p>{{end}}
+  <div data-options>
+    <label>{{t "Destination space"}}<select translate="no" data-space></select></label>
+    <div data-albums hidden>
+      <label>{{t "Copy to"}}<select data-mode><option value="new">{{t "New album"}}</option><option value="existing">{{t "Existing album"}}</option></select></label>
+      <label data-new>{{t "Album title"}}<input translate="no" maxlength="240" required></label>
+      <div data-existing hidden>
+        <div class="album-search">{{template "icon" "search"}}<input type="search" autocomplete="off" aria-label="{{t "Search albums by name"}}" placeholder="{{t "Search albums by name"}}"></div>
+        <fieldset aria-label="{{t "Existing album"}}"></fieldset>
+      </div>
+    </div>
+  </div>
+  <p data-summary translate="no" hidden></p>
+  <p role="status"></p>
+  <div class="stack">
+    <button type="button" class="ghost" data-dismiss>{{t "Cancel"}}</button>
+    <button type="button" data-review disabled>{{t "Review copy"}}</button>
+    <button type="button" data-confirm-copy hidden>{{t "Copy"}}</button>
+    <a class="btn" hidden>{{t "View album"}}</a>
+  </div>
+</dialog>
 {{end}}
 {{if and $readable .Media}}
 <dialog id="save-files" aria-labelledby="save-title">

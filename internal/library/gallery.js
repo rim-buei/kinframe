@@ -2101,3 +2101,187 @@ for (const linkResult of document.querySelectorAll(".invite-result, .link-result
   form.oninput = updateDate;
   form.onsubmit = updateDate;
 })();
+
+// A whole album can span many timeline pages. Only send explicit, reviewed
+// IDs for execution, even if more media arrives while the dialog is open.
+async function reviewCopies(request, selected, batch, progress) {
+  const hashes = new Set(), ids = [];
+  let next = "", count = 0, bytes = 0;
+  do {
+    const page = selected ? {item: selected.slice(count, count + batch)} : {whole: "1", cursor: next};
+    const result = await request("copy-preview", page);
+    for (const item of result.items) {
+      if (item.Duplicate || hashes.has(item.Hash)) continue;
+      hashes.add(item.Hash);
+      ids.push(item.ID);
+      bytes += item.Bytes;
+    }
+    count += result.items.length;
+    progress(count);
+    next = result.next;
+  } while (selected ? count < selected.length : next);
+  return {ids, count, bytes};
+}
+
+(() => {
+  const dialog = document.querySelector("#copy-items");
+  if (!dialog) return;
+  const find = key => dialog.querySelector(key);
+  const space = find("[data-space]"), mode = find("[data-mode]"), title = find("[data-new] input");
+  const albums = find("[data-albums]"), options = find("[data-options]");
+  const search = find("[type=search]"), list = find("fieldset");
+  const review = find("[data-review]"), confirm = find("[data-confirm-copy]");
+  const status = find("[role=status]"), summary = find("[data-summary]");
+  const dismiss = find("[data-dismiss]"), link = find("a");
+  const batch = Number(dialog.dataset.batch);
+  let controller, selected, plan, choices, submitting = false;
+  const existing = () => mode.value === "existing";
+  const target = () => existing() ? list.querySelector(":checked")?.value : "";
+  function validate() {
+    review.disabled = albums.hidden || (existing() ? !target() : !title.value.trim());
+  }
+  function filter() {
+    const term = search.value.trim().toLowerCase();
+    let matches = 0;
+    for (const label of list.querySelectorAll("label")) {
+      label.hidden = !label.querySelector("span").textContent.toLowerCase().includes(term);
+      if (label.hidden) label.querySelector("input").checked = false;
+      else matches++;
+    }
+    status.textContent = existing() && !matches ? localize("No matching albums.", "一致するアルバムがありません。") : "";
+    validate();
+  }
+  search.oninput = filter;
+  mode.onchange = () => {
+    find("[data-new]").hidden = existing();
+    find("[data-existing]").hidden = !existing();
+    filter();
+  };
+  title.oninput = list.onchange = validate;
+
+  async function request(action, values = {}) {
+    const body = new URLSearchParams({action, destination: space.value});
+    for (const [key, value] of Object.entries(values)) {
+      for (const part of [].concat(value)) body.append(key, part);
+    }
+    const signal = AbortSignal.any?.([controller.signal, AbortSignal.timeout(30000)]) ?? controller.signal;
+    const response = await fetch(dialog.dataset.source, {method: "POST", body, signal, redirect: "error"});
+    if (!response.ok) throw Error("Copy request failed");
+    const data = await response.json();
+    signal.throwIfAborted();
+    return data;
+  }
+  function failed(err) {
+    if (err.name === "AbortError") return;
+    status.textContent = localize("Check your access and the album status, then try again.", "権限とアルバムの状態を確認し、もう一度お試しください。");
+  }
+  function restart() {
+    controller?.abort();
+    controller = new AbortController();
+    albums.hidden = review.disabled = true;
+    status.textContent = localize("Loading…", "読み込み中…");
+  }
+  space.onchange = async () => {
+    restart();
+    if (!space.value) {
+      status.textContent = "";
+      return;
+    }
+    try {
+      choices = await request("copy-choices");
+      list.replaceChildren();
+      for (const choice of choices) {
+        const label = document.createElement("label");
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "copy-target";
+        radio.value = choice.ID;
+        label.append(radio, nameNode(choice.Name));
+        if (choice.Dates) {
+          const dates = document.createElement("small");
+          dates.className = "album-info";
+          dates.textContent = choice.Dates;
+          label.append(dates);
+        }
+        list.append(label);
+      }
+      search.value = "";
+      mode.value = "new";
+      mode.options[1].disabled = !choices.length;
+      albums.hidden = false;
+      mode.onchange();
+    } catch (err) { failed(err); }
+  };
+
+  async function open(items) {
+    selected = items;
+    restart();
+    space.replaceChildren();
+    title.value = dialog.dataset.name;
+    find("[data-scope]").textContent = items
+      ? localize(items.length + " selected", items.length + "件選択中")
+      : localize("Entire album, including items outside your filters.", "絞り込み対象外も含むアルバム全体をコピーします。");
+    options.hidden = review.hidden = false;
+    summary.hidden = confirm.hidden = link.hidden = true;
+    dismiss.textContent = localize("Cancel", "キャンセル");
+    dialog.showModal();
+    try {
+      const spaces = await request("copy-choices");
+      status.textContent = spaces.length ? "" : localize("You need edit access to another space.", "ほかに編集権限のあるスペースがありません。");
+      space.add(new Option(localize("Choose a space", "スペースを選択"), ""));
+      for (const entry of spaces) space.add(new Option(entry.Name, entry.ID));
+    } catch (err) { failed(err); }
+  }
+  document.querySelector("[data-copy-album]").onclick = () => open(null);
+  const pick = document.querySelector("[data-copy-selected]");
+  if (pick) pick.onclick = () => open([...document.querySelectorAll(".pick input:checked")].map(i => i.value));
+  dialog.oncancel = event => { if (submitting) event.preventDefault(); };
+  dialog.onclose = () => controller.abort();
+  dismiss.onclick = () => dialog.close();
+  review.onclick = async () => {
+    const name = existing() ? choices.find(album => album.ID === target()).Name : title.value.trim();
+    summary.textContent = dialog.dataset.name + " → " + space.selectedOptions[0].text + " / " + name;
+    summary.hidden = false;
+    options.hidden = review.hidden = true;
+    const progress = n => {
+      status.textContent = localize("Checking for duplicates… ", "重複を確認中… ") + countFormat.format(n);
+    };
+    progress(0);
+    try {
+      plan = await reviewCopies(request, selected, batch, progress);
+      const total = countFormat.format(plan.count), skipped = countFormat.format(plan.count - plan.ids.length);
+      const n = countFormat.format(plan.ids.length), size = formatBytes(plan.bytes);
+      status.textContent = localize(
+        total + " items · " + skipped + " duplicates\n" + n + " to copy · about " + size +
+        "\n\nDuplicates anywhere in the destination space except trash are skipped. Copies are independent and visible to its members.",
+        "対象 " + total + "件 · 重複 " + skipped + "件\nコピー予定 " + n + "件 · 約" + size +
+        "\n\nコピー先スペース全体で重複を除きます（ゴミ箱を除く）。コピー後は相手のスペースで独立して管理され、メンバー全員が閲覧できます。");
+      confirm.hidden = !plan.ids.length;
+    } catch (err) { failed(err); }
+  };
+  confirm.onclick = async () => {
+    let album = target(), queued = 0;
+    const total = plan.ids.length;
+    submitting = dismiss.disabled = confirm.hidden = true;
+    try {
+      while (queued < total) {
+        status.textContent = localize("Keep this page open while queuing copies. ", "登録中はこの画面を開いたままにしてください。") + queued + " / " + total;
+        const item = plan.ids.slice(queued, queued + batch);
+        const result = await request("copy-items", {item, target: album, name: album ? "" : title.value.trim()});
+        album = result.target;
+        link.href = result.url;
+        queued += item.length;
+      }
+      status.textContent = localize(queued + " queued. Copies will appear in the destination album as they finish.",
+        queued + "件を受け付けました。処理が終わったものからコピー先に表示されます。");
+      if (selected) document.querySelector("#selection").reset();
+    } catch {
+      status.textContent = localize("Could not queue all copies. Check the destination before retrying. ",
+        "すべての登録を確認できませんでした。コピー先を確認して再実行してください。") + queued + " / " + total;
+    } finally {
+      link.hidden = !queued;
+      submitting = dismiss.disabled = false;
+      dismiss.textContent = localize("Close", "閉じる");
+    }
+  };
+})();

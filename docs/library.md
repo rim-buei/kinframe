@@ -134,6 +134,32 @@ determines the position. Shared selections keep their original order.
   cover is the newest photo or video by capture time, including date edits.
   If the capture time is missing, Kinframe uses the upload time.
 
+### Copy to another space
+
+Editors, admins and owners with edit access in both spaces can copy media.
+
+1. Choose **Settings → Copy album to another space** for the entire album,
+   including items outside your filters. For up to 200 selected items, choose
+   **Copy to space** in the selection bar or its **•••** menu.
+2. Pick a space and create a new album or search for an existing active one.
+3. Choose **Review copy** to see the number of duplicates and estimated
+   additional storage including previews. Choose **Copy** and keep the page
+   open until all batches are queued. Open **View album** to check progress.
+
+The destination gets its own originals, thumbnails, previews and capture
+metadata, including date edits. All destination members can see the copies.
+Deleting the source or changing membership won't recall them. Album settings,
+links and trash stay separate. New albums inherit the destination space's
+auto-archive policy.
+
+Repeat the copy into an existing album to add missing files. Kinframe skips
+identical originals anywhere in the destination space except trash, including
+files in archived albums. A deleted file can be copied again. If interrupted,
+check the destination and repeat the operation into that album.
+
+Glacier Instant Retrieval sources incur retrieval fees. Restore Flexible
+Retrieval and Deep Archive originals before copying.
+
 ### View a photo or video
 
 Use the arrows below the viewer to browse, or swipe across a photo or the video above its playback controls. Choose

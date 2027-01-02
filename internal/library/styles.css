@@ -292,6 +292,10 @@ input::file-selector-button { color: var(--ink); background: var(--paper); borde
   background: var(--panel); box-shadow: 0 2px 12px #0002;
   padding: 8px 12px; gap: 6px;
 }
+#copy-items [data-options] > label, #copy-items [data-albums] > label { display: grid; gap: 6px; margin-top: 12px; font-size: 14px; }
+#copy-items :is(input:not([type=radio]), select) { width: 100%; min-width: 0; font-size: 16px; }
+#copy-items :is([role=status], [data-summary]) { white-space: pre-line; overflow-wrap: anywhere; }
+#copy-items fieldset span { overflow-wrap: anywhere; }
 #selection-progress { max-width: min(400px, 90vw); border: 0; border-radius: 12px; padding: 20px; }
 #selection-progress::backdrop { background: #1117; }
 #selection-progress p { margin: 0; }
@@ -308,29 +312,29 @@ input::file-selector-button { color: var(--ink); background: var(--paper); borde
 #selection-actions label:has(:disabled) { color: var(--muted); cursor: default; }
 #selection-actions label small { display: block; font-size: 12px; }
 #selection-actions .danger { border-color: transparent; }
-#move-items .album-search { margin-top: 16px; }
-#move-items fieldset {
+:is(#move-items, #copy-items) .album-search { margin-top: 16px; }
+:is(#move-items, #copy-items) fieldset {
   border: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain;
   max-height: min(36dvh, 300px); margin: 12px 0 18px;
 }
-#move-items label {
+:is(#move-items, #copy-items) fieldset label {
   display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px;
   align-items: center; align-content: center; padding: 10px 12px;
   min-height: 46px; cursor: pointer; border-radius: var(--radius);
 }
-#move-items label:is(:hover, :has(:checked)) { background: var(--soft); }
-#move-items label:has(:checked) { font-weight: 600; }
-#move-items .album-info { font-weight: 400; }
-#move-items input[type=radio] { grid-row: 1 / span 2; width: 18px; height: 18px; margin: 0; }
-#move-items .empty { padding: 16px; }
-#move-items .stack { justify-content: flex-end; }
-@media (min-width: 1351px) {
+:is(#move-items, #copy-items) fieldset label:is(:hover, :has(:checked)) { background: var(--soft); }
+:is(#move-items, #copy-items) fieldset label:has(:checked) { font-weight: 600; }
+:is(#move-items, #copy-items) .album-info { font-weight: 400; }
+:is(#move-items, #copy-items) input[type=radio] { grid-row: 1 / span 2; width: 18px; height: 18px; margin: 0; }
+:is(#move-items, #copy-items) .empty { padding: 16px; }
+:is(#move-items, #copy-items) .stack { justify-content: flex-end; }
+@media (min-width: 1501px) {
   #selection-actions { display: contents; }
   #selection [data-exit], #selection output, #selection-actions label { order: -1; }
   #selection:has(#selection-actions label:not([hidden])) output { margin-right: 0; }
   #selection-actions label { margin-right: auto; }
 }
-@media (max-width: 1350px) {
+@media (max-width: 1500px) {
   #selection [data-actions]:has(+ #selection-actions > :not([hidden])) { display: inline-flex; }
   #selection [data-actions][aria-expanded=false] + #selection-actions { display: none; }
   #selection-actions {
@@ -532,12 +536,12 @@ html:has(.viewer[open]) { overflow: hidden; }
 #upload output:empty { display: none; }
 #upload output { font-size: 14px; white-space: pre-line; }
 
-:is(#save-files, #date-editor, #move-items, #confirmation) {
+:is(#save-files, #date-editor, #move-items, #copy-items, #confirmation) {
   width: min(420px, 100% - 32px); max-height: 85dvh; color: var(--ink);
   border: 0; border-radius: 14px; padding: 22px;
 }
-:is(#save-files, #date-editor, #move-items, #confirmation)::backdrop { background: #1117; }
-:is(#save-files, #date-editor, #move-items, #confirmation) h2 { margin: 0; }
+:is(#save-files, #date-editor, #move-items, #copy-items, #confirmation)::backdrop { background: #1117; }
+:is(#save-files, #date-editor, #move-items, #copy-items, #confirmation) h2 { margin: 0; }
 #confirmation p { white-space: pre-line; margin-block: 14px; }
 #confirmation label { font-size: 14px; font-weight: 600; }
 #confirmation input { width: 100%; font-size: 16px; font-weight: 400; }
@@ -554,7 +558,7 @@ html:has(.viewer[open]) { overflow: hidden; }
 #save-files .stack button { flex: 1 1 auto; }
 #save-files li { list-style: none; border-top: 1px solid var(--line); }
 #save-files a { display: block; padding: 12px 0; text-decoration: underline; }
-html:has(#save-files[open], #date-editor[open], #move-items[open], #confirmation[open]) { overflow: hidden; }
+html:has(#save-files[open], #date-editor[open], #move-items[open], #copy-items[open], #confirmation[open]) { overflow: hidden; }
 
 
 .album-order { justify-content: flex-end; margin-bottom: 20px; font-size: 14px; }

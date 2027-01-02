@@ -1,6 +1,14 @@
 package library
 
 var japanese = map[string]string{
+	"Copy album to another space": "別のスペースにアルバムをコピー",
+	"Copy to space":               "別のスペースにコピー",
+	"Copying originals from Glacier Instant Retrieval incurs retrieval charges.": "Glacier Instant Retrieval からのコピーには取り出し料金がかかります。",
+	"Destination space": "コピー先のスペース",
+	"Copy to":           "コピー先",
+	"Existing album":    "既存のアルバム",
+	"Review copy":       "コピー内容を確認",
+	"Copy":              "コピー",
 	"Items without a capture date use the upload time (UTC).": "撮影日時が不明な項目にはアップロード日時（UTC）を使用します。",
 	"Edit date & time":         "撮影日時を編集",
 	"Shift dates & times":      "撮影間隔を保ってずらす",
