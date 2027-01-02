@@ -220,6 +220,9 @@ func (a *app) change(w http.ResponseWriter, r *http.Request, ui screen, action, 
 		}
 		return a.settingSaved(w, r, ui.GalleryReturn())
 	}
+	if action == "copy-choices" || action == "copy-preview" || action == "copy-items" {
+		return a.copyAction(w, r, ui, action, name)
+	}
 	al.touch()
 	if action == "edit-date" {
 		return a.editDate(w, r, ui)

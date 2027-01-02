@@ -66,7 +66,7 @@ func (s *S3Store) ReconcileOriginal(ctx context.Context, key, target string) (st
 	if head.ETag == nil {
 		return class, errors.New("missing S3 source ETag")
 	}
-	if err = s.copyClass(ctx, key, types.StorageClass(target), head.ETag); err != nil {
+	if err = s.copyObject(ctx, key, key, types.StorageClass(target), head.ETag); err != nil {
 		return class, err
 	}
 	return target, nil

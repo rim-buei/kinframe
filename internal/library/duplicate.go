@@ -93,11 +93,14 @@ func (m *mediaItem) skipDuplicate() {
 // A concurrent winner can appear while we are creating previews. Only
 // discard our objects after recording the cleanup job against our lease.
 func (a *app) publishImport(ctx context.Context, m *mediaItem, delta spaceUsage) error {
+	commit := func() error {
+		return a.commit(ctx, m.Space, delta, append([]item{*m, m.claim}, m.copyChecks...)...)
+	}
 	return retryUsageCommit(ctx, m.SK, func() error {
 		if m.Duplicate {
 			return a.save(ctx, *m)
 		}
-		err := a.commit(ctx, m.Space, delta, *m, m.claim)
+		err := commit()
 		if !writeConflict(err) || transactionConflict(err, false) {
 			return err
 		}
@@ -113,6 +116,6 @@ func (a *app) publishImport(ctx context.Context, m *mediaItem, delta spaceUsage)
 			m.skipDuplicate()
 			return a.save(ctx, *m)
 		}
-		return a.commit(ctx, m.Space, delta, *m, m.claim)
+		return commit()
 	})
 }

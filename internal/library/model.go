@@ -72,9 +72,11 @@ type album struct {
 }
 
 type mediaItem struct {
-	claim     importClaim
-	Duplicate bool           `dynamodbav:",omitempty"`
-	Details   *media.Details `dynamodbav:",omitempty"`
+	CopyFrom   *copySource `dynamodbav:",omitempty"`
+	copyChecks []item
+	claim      importClaim
+	Duplicate  bool           `dynamodbav:",omitempty"`
+	Details    *media.Details `dynamodbav:",omitempty"`
 	task
 	TrashRev, PurgeBatch                            int64 `dynamodbav:",omitempty"`
 	Album, User, Name, Kind, MIME, Captured, SHA256 string

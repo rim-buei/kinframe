@@ -110,12 +110,19 @@ func (a *app) commit(ctx context.Context, space string, delta spaceUsage, rows .
 		// Bump the album revision so a concurrent archive check cannot use
 		// a media listing taken before this import completed.
 		if m, ok := row.(mediaItem); ok && delta.Size > 0 && m.State == stateReady {
-			writes = append(writes, d.TransactWriteItem{Update: &d.Update{
+			update := &d.Update{
 				TableName: &a.table, Key: key(m.Space, m.PK),
 				ConditionExpression:       aws.String("attribute_exists(PK)"),
 				UpdateExpression:          aws.String("SET LastMediaChangeAt = :at REMOVE CaptureDates ADD Rev :one"),
 				ExpressionAttributeValues: attrs{":at": number(now()), ":one": number(1)},
-			}})
+			}
+			// Copy destinations must still accept writes when the S3 copy finishes.
+			if len(m.copyChecks) > 0 {
+				update.ConditionExpression = aws.String("#state = :hot")
+				update.ExpressionAttributeNames = map[string]string{"#state": "State"}
+				update.ExpressionAttributeValues[":hot"] = str(stateHot)
+			}
+			writes = append(writes, d.TransactWriteItem{Update: update})
 		}
 		if _, ok := row.(guard); ok {
 			writes = append(writes, d.TransactWriteItem{ConditionCheck: &d.ConditionCheck{

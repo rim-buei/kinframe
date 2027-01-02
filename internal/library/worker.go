@@ -106,6 +106,7 @@ func failTask(row interface {
 	finish(string)
 }) {
 	if m, ok := row.(*mediaItem); ok && m.State == stateUploading && !m.Accounted {
+		m.CopyFrom = nil
 		m.finish(statePurging)
 		m.FailedImport = true
 		m.schedule(0)
@@ -319,6 +320,9 @@ func (m mediaItem) objectKeys() []string {
 func (a *app) mediaStep(ctx context.Context, r *mediaItem) error {
 	switch r.State {
 	case stateUploading:
+		if r.CopyFrom != nil {
+			return a.copyMedia(ctx, r)
+		}
 		return a.ingest(ctx, r)
 	case stateTrash, statePurging:
 		keys := r.objectKeys()

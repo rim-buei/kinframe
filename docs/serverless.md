@@ -34,6 +34,19 @@ flowchart TD
 | EventBridge and SQS | Deliver upload events and queued jobs. A scheduled sweep finds overdue work. |
 | Worker Lambda | Process uploads and execute moves to cold storage, restores, exports and permanent deletion. |
 
+### Cross-space copies
+
+The web function queries OriginalSize to estimate duplicates. Each batch
+registers up to 48 pending imports in a single transaction that checks both
+memberships, both albums and every source item. SQS delivers the jobs to the
+worker. The DueWork sweep recovers missed notifications.
+
+The worker rechecks access and duplicates, then uses S3 CopyObject for
+the original and both JPEGs. It publishes with the same usage counter and
+hash claim as uploads, checking source revisions, both memberships and the
+destination album state atomically. The worker needs ConditionCheckItem on
+the library table. Failed jobs use the upload cleanup path.
+
 ### From upload to gallery
 
 1. The web function checks album access and issues a signed S3 POST

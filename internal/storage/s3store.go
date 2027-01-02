@@ -89,11 +89,16 @@ func (s *S3Store) PresignGet(ctx context.Context, key string, expiry time.Durati
 	return out.URL, nil
 }
 
-func (s *S3Store) copyClass(ctx context.Context, key string, class types.StorageClass, etag *string) error {
+// Copy creates an independent Standard object, including the source metadata.
+func (s *S3Store) Copy(ctx context.Context, source, target string) error {
+	return s.copyObject(ctx, source, target, types.StorageClassStandard, nil)
+}
+
+func (s *S3Store) copyObject(ctx context.Context, source, key string, class types.StorageClass, etag *string) error {
 	_, err := s.client.CopyObject(ctx, &s3.CopyObjectInput{
 		Bucket:            aws.String(s.bucket),
 		Key:               aws.String(key),
-		CopySource:        aws.String((&url.URL{Path: s.bucket + "/" + key}).EscapedPath()),
+		CopySource:        aws.String((&url.URL{Path: s.bucket + "/" + source}).EscapedPath()),
 		CopySourceIfMatch: etag,
 		StorageClass:      class,
 		MetadataDirective: types.MetadataDirectiveCopy,

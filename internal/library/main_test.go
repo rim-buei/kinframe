@@ -404,6 +404,9 @@ func TestCloudWorkflow(t *testing.T) {
 	t.Run("duplicate uploads", func(t *testing.T) {
 		testDuplicateUploads(t, &a, data)
 	})
+	t.Run("cross-space copy", func(t *testing.T) {
+		testCopy(t, &a, m)
+	})
 	checkUsage := func(path string, photos, videos int, size int64) {
 		t.Helper()
 		body := request(path, "", "owner", 200).Body.String()
