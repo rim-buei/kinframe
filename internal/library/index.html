@@ -334,9 +334,6 @@
   <button name="action" value="{{if .Album.Pinned}}unpin{{else}}pin{{end}}" role="switch" aria-checked="{{.Album.Pinned}}" aria-labelledby="pin-title" aria-describedby="pin-description"{{if .Album.Work}} disabled{{end}}></button>
 </form>
 {{end}}
-{{if .CanCopy}}
-<section><button type="button" class="ghost" data-copy-album aria-haspopup="dialog">{{template "icon" "copy"}}{{t "Copy album to another space"}}</button></section>
-{{end}}
 {{if and .CanEditMetadata .Album.Cover}}
 <section data-cover-setting>
   <h4 tabindex="-1">{{t "Cover"}}</h4>
@@ -381,6 +378,9 @@
   {{end}}
 </section>
 {{if or $hot (eq .Album.State "glacier")}}{{template "auto-archive" .}}{{end}}
+{{end}}
+{{if .CanCopy}}
+<section><button type="button" class="ghost" data-copy-album aria-haspopup="dialog">{{template "icon" "copy"}}{{t "Copy album to another space"}}</button></section>
 {{end}}
 {{if or $hot (and .Manage (eq .Album.State "glacier"))}}
 <form class="album-removal" method="post" data-subject="{{.Album.Name}}" data-confirm="{{t "Move this album and its contents to trash?"}} {{t "The album and its contents will be permanently deleted after 30 days."}}">
